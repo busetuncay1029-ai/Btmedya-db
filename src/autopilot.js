@@ -223,6 +223,12 @@ async function chooseMedia(env,category,policy){
     return {id:null,key,mime:"image/webp",title:"BTMEDYA kategori kapağı",ai_generated:false,media_rights:"btmedya",alt_text:String(category||"Haber")+" kategori kapağı",public_url:mediaUrl(key),cover_key:key,cover_url:mediaUrl(key),social_key:key,social_url:mediaUrl(key),social_mime:"image/webp"};
   }
   const primary=image||video;
+  // Video sosyal dağıtım için yeterli olabilir; haber sayfası yine de kapak
+  // ister. Lisanslı BTMEDYA kategori kapağıyla güvenli biçimde tamamla.
+  if(!image && video){
+    const key=categoryCoverKey(category);
+    return {id:null,key,mime:video.mime||"image/webp",title:"BTMEDYA kategori kapağı",ai_generated:false,media_rights:"btmedya",alt_text:String(category||"Haber")+" kategori kapağı",public_url:mediaUrl(key),cover_key:key,cover_url:mediaUrl(key),social_key:video.key,social_url:mediaUrl(video.key),social_mime:video.mime||""};
+  }
   return {
     id:primary.id,
     key:primary.key,
