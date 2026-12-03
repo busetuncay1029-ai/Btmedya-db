@@ -33,6 +33,7 @@ import { kaynakKaydet, kaynakListele, kaynakGuncelle, kaynakOzeti, kaynakBaglaHa
 import { sosyalTekillemeAyir, sosyalTekillemeBagla, sosyalTekillemeBirak, sosyalTekillemeSil, ensureSosyalParmakTablosu } from "./sosyal-dedupe.js";
 import { gmailIntegrationApi } from "./gmail-ingest.js";
 import { publicationGuard, appendMediaRightsNote } from "./editorial-guardrails.js";
+import { haberHavuzuApi } from "./haber-havuzu.js";
 /* BTMEDYA Worker — birleşik API
  * 1) Haber CMS  (D1 tablo: news)        — /api/news, /api/admin/news
  * 2) Medya Kasası (D1 tablo: media, R2) — /api/media*, /api/public/media, /api/export, /media/*, /api/login, /api/logout
@@ -2249,6 +2250,8 @@ export default { async scheduled(controller, env, ctx){
     if(rcc) return audit(rcc);
     const rkm = await kaynakMasasiApi(request, env, url);
     if(rkm) return audit(rkm);
+    const rhh = await haberHavuzuApi(request, env, url, (req) => validSession(req, oturumAnahtari(env)));
+    if(rhh) return audit(rhh);
     const rap = await autopilotApi(request, env, url);
     if(rap) return audit(rap);
     const r1 = await newsApi(request, env, url, ctx);
