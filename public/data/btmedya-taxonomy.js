@@ -82,6 +82,7 @@ window.BTMEDYA_TAXONOMY = {
         {
           label:"ÜRET",
           items:[
+            {label:"Haber Havuzu",href:"/admin/haber-havuzu/",note:"AI adayları, doğruluk radarı ve yayın kapısı"},
             {label:"Haber Odası",href:"/admin/editor/",note:"Kaynak + AI editör + önizleme"},
             {label:"Kategori Merkezi",href:"/admin/kategori/",note:"Haber taksonomisi ve yayın kuralları"}
           ]
