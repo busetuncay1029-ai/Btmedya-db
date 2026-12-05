@@ -2,6 +2,7 @@ node_modules/
 .wrangler/
 .dryrun/
 *.log
+.backups/
 
 # Yerel gelistirme sirlari — asla depoya girmemeli.
 # wrangler dev bu dosyayi otomatik okur; ADMIN_PASSWORD, ADMIN_SESSION_SECRET,
