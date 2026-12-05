@@ -30,6 +30,23 @@ const html=(body,s=200)=>new Response(body,{
   headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}
 });
 const clean=(v,n=500)=>String(v??"").trim().slice(0,n);
+const MEDIA_RIGHTS=new Set(["btmedya","licensed","cc0","public_domain","cc_by","cc_by_sa","ai_original"]);
+function normalizeMediaRights(value){
+  const v=clean(value,40).toLowerCase().replace(/[-\s]+/g,"_");
+  return MEDIA_RIGHTS.has(v)?v:"";
+}
+function mediaProvenanceError(job){
+  if(String(job.kind||"manual")!=="manual" || !String(job.media_key||"").trim())return "";
+  const rights=normalizeMediaRights(job.media_rights);
+  const source=clean(job.media_source_url,500);
+  const credit=clean(job.media_credit,240);
+  const note=clean(job.media_note,1000);
+  if(!rights)return "SOURCE_PHOTO_PROVENANCE_REQUIRED: medya hakkı/lisansı seçilmedi";
+  if(!credit && !note)return "SOURCE_PHOTO_PROVENANCE_REQUIRED: medya kredisi veya provenance notu eksik";
+  if(["licensed","cc_by","cc_by_sa"].includes(rights) && !/^https?:\/\//i.test(source))
+    return "SOURCE_PHOTO_PROVENANCE_REQUIRED: lisanslı medya için kaynak URL gerekli";
+  return "";
+}
 const base64url=(bytes)=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const unb64=(s)=>{s=String(s).replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";return Uint8Array.from(atob(s),c=>c.charCodeAt(0));};
 
@@ -141,11 +158,13 @@ async function ensureDirectTables(env){
     media_key TEXT NOT NULL DEFAULT '',scheduled_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'queued',
     attempts INTEGER NOT NULL DEFAULT 0,external_id TEXT NOT NULL DEFAULT '',last_error TEXT NOT NULL DEFAULT '',
     source_slug TEXT NOT NULL DEFAULT '',content_hash TEXT NOT NULL DEFAULT '',kind TEXT NOT NULL DEFAULT 'manual',
+    media_rights TEXT NOT NULL DEFAULT '',media_source_url TEXT NOT NULL DEFAULT '',
+    media_credit TEXT NOT NULL DEFAULT '',media_note TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,updated_at TEXT NOT NULL,
     FOREIGN KEY(connection_id) REFERENCES social_direct_connections(id) ON DELETE CASCADE)`).run().catch(()=>{});
   const jobCols=(await env.DB.prepare("PRAGMA table_info(social_direct_jobs)").all().catch(()=>({results:[]}))).results||[];
   const names=new Set(jobCols.map(x=>String(x.name)));
-  for(const [name,type] of [["source_slug","TEXT NOT NULL DEFAULT ''"],["content_hash","TEXT NOT NULL DEFAULT ''"],["kind","TEXT NOT NULL DEFAULT 'manual'"]]){
+  for(const [name,type] of [["source_slug","TEXT NOT NULL DEFAULT ''"],["content_hash","TEXT NOT NULL DEFAULT ''"],["kind","TEXT NOT NULL DEFAULT 'manual'"],["media_rights","TEXT NOT NULL DEFAULT ''"],["media_source_url","TEXT NOT NULL DEFAULT ''"],["media_credit","TEXT NOT NULL DEFAULT ''"],["media_note","TEXT NOT NULL DEFAULT ''"]]){
     if(!names.has(name)) await env.DB.prepare("ALTER TABLE social_direct_jobs ADD COLUMN "+name+" "+type).run().catch(()=>{});
   }
   await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_social_direct_jobs_due ON social_direct_jobs(status,scheduled_at)").run().catch(()=>{});
@@ -397,6 +416,8 @@ export async function processDirectSocialQueue(env,limit=10){
     const attempts=Number(job.attempts||0)+1;
     await env.DB.prepare("UPDATE social_direct_jobs SET status='publishing',attempts=?,updated_at=? WHERE id=?").bind(attempts,new Date().toISOString(),job.id).run();
     try{
+      const provenanceError=mediaProvenanceError(job);
+      if(provenanceError)throw new Error(provenanceError);
       const connection={id:job.connection_id,provider:job.provider,external_id:job.external_id,account_name:job.account_name,page_id:job.page_id,ig_user_id:job.ig_user_id,access_token_cipher:job.access_token_cipher,token_expires_at:job.token_expires_at};
       const externalId=await publishJob(env,connection,job);
       await env.DB.prepare("UPDATE social_direct_jobs SET status='published',external_id=?,last_error='',updated_at=? WHERE id=?").bind(externalId,new Date().toISOString(),job.id).run();
@@ -504,6 +525,9 @@ async function apiSchedule(request,env){
   const ids=Array.isArray(b.connection_ids)?[...new Set(b.connection_ids.map(x=>clean(x,120)).filter(Boolean))]:[];
   if(!ids.length)return j({ok:false,error:"En az bir hesap seçin"},400);
   const title=clean(b.title,240),body=clean(b.body||title,63206),mediaKey=clean(b.media_key,500),sourceSlug=clean(b.source_slug,240),contentHash=clean(b.content_hash,128),kind=clean(b.kind||"manual",40),taxonomyPath=clean(b.taxonomy_path,60);
+  const mediaRights=normalizeMediaRights(b.media_rights),mediaSourceUrl=clean(b.media_source_url,500),mediaCredit=clean(b.media_credit,240),mediaNote=clean(b.media_note,1000);
+  if(kind==="manual" && mediaKey && (!mediaRights || (!mediaCredit && !mediaNote) || (["licensed","cc_by","cc_by_sa"].includes(mediaRights)&&!/^https?:\/\//i.test(mediaSourceUrl))))
+    return j({ok:false,error:mediaProvenanceError({kind,media_key:mediaKey,media_rights:mediaRights,media_source_url:mediaSourceUrl,media_credit:mediaCredit,media_note:mediaNote})},400);
   const workspace_type=validWorkspaceType(b.workspace_type)?b.workspace_type:"agency";
   const workspace_id=clean(b.workspace_id,120)||"btmedya";
   if(!(await workspaceExists(env,workspace_type,workspace_id)))return j({ok:false,error:"Çalışma alanı bulunamadı"},404);
@@ -516,8 +540,8 @@ async function apiSchedule(request,env){
   for(const c of rows){
     const id=crypto.randomUUID();
     try{
-      await env.DB.prepare("INSERT INTO social_direct_jobs(id,connection_id,title,body,media_key,scheduled_at,status,attempts,external_id,last_error,source_slug,content_hash,kind,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-        .bind(id,c.id,title,body,mediaKey,scheduled.toISOString(),"queued",0,"","",sourceSlug,contentHash,kind,now,now).run();
+      await env.DB.prepare("INSERT INTO social_direct_jobs(id,connection_id,title,body,media_key,scheduled_at,status,attempts,external_id,last_error,source_slug,content_hash,kind,media_rights,media_source_url,media_credit,media_note,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+        .bind(id,c.id,title,body,mediaKey,scheduled.toISOString(),"queued",0,"","",sourceSlug,contentHash,kind,mediaRights,mediaSourceUrl,mediaCredit,mediaNote,now,now).run();
     }catch(e){
       // 0025 uygulanana kadar eski production şemasıyla geriye uyumlu kal.
       await env.DB.prepare("INSERT INTO social_direct_jobs(id,connection_id,title,body,media_key,scheduled_at,status,attempts,external_id,last_error,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")
@@ -538,7 +562,7 @@ async function apiJobs(request,env,url){
   if(type&&wid){where=" WHERE c.workspace_type=? AND c.workspace_id=?";binds.push(type,wid);}
   let q;
   try{
-    q=await env.DB.prepare(`SELECT j.id,j.connection_id,j.title,j.body,j.media_key,j.scheduled_at,j.status,j.attempts,j.external_id,j.last_error,j.source_slug,j.content_hash,j.kind,j.created_at,j.updated_at,
+    q=await env.DB.prepare(`SELECT j.id,j.connection_id,j.title,j.body,j.media_key,j.scheduled_at,j.status,j.attempts,j.external_id,j.last_error,j.source_slug,j.content_hash,j.kind,j.media_rights,j.media_source_url,j.media_credit,j.media_note,j.created_at,j.updated_at,
       c.provider,c.account_name,c.handle
       FROM social_direct_jobs j JOIN social_direct_connections c ON c.id=j.connection_id`+where+` ORDER BY j.scheduled_at DESC LIMIT 200`).bind(...binds).all();
   }catch{

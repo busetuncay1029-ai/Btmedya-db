@@ -33,6 +33,11 @@
 <input id="title" class="field" placeholder="Başlık / içerik adı">
 <textarea id="body" class="field" placeholder="Açıklama / gönderi metni"></textarea>
 <input id="media" class="field" placeholder="Medya anahtarı (ör. reels/video.mp4)">
+<div class="field"><label class="mini" for="mediaRights">Medya hakkı / lisans</label><select id="mediaRights"><option value="">Seçin</option><option value="btmedya">BTMEDYA arşiv/özgün medya</option><option value="licensed">Lisanslı kullanım izni</option><option value="cc0">CC0</option><option value="public_domain">Kamu malı</option><option value="cc_by">CC BY</option><option value="cc_by_sa">CC BY-SA</option><option value="ai_original">BTMEDYA özgün yapay zekâ görseli</option></select></div>
+<input id="mediaSourceUrl" class="field" placeholder="Kaynak veya lisans URL'si (https://…)">
+<input id="mediaCredit" class="field" placeholder="Medya kredisi (ör. BTMEDYA arşivi / Fotoğrafçı adı)">
+<textarea id="mediaNote" class="field" placeholder="Provenance notu: çekim, arşiv veya lisans açıklaması"></textarea>
+<div class="note">Görsel/video ile yayın yaparken hak/lisans ve kredi bilgisi zorunludur. CC BY, CC BY-SA veya lisanslı medya için kaynak URL'si de gerekir.</div>
 <input id="when" class="field" type="datetime-local">
 <div class="toolbar"><button class="btn primary" id="schedule">Planla</button><button class="btn" id="now">Şimdi + 10 dk</button></div>
 <div class="status" id="s2"></div>
@@ -96,7 +101,7 @@ function renderAccounts(){const names={facebook:'Facebook Page',instagram:'Insta
 function renderJobs(items){$('#jobs').innerHTML=items.length?items.slice(0,30).map(j=>'<div class="card"><b>'+esc(j.provider)+' · '+esc(j.account_name)+'</b><div class="mini">'+esc(j.title||j.body||'')+'</div><div class="mini">'+esc(new Date(j.scheduled_at).toLocaleString('tr-TR'))+' · '+esc(j.status)+(j.last_error?' · '+esc(j.last_error):'')+'</div></div>').join(''):'<div class="card">Henüz planlı iş yok.</div>'}
 $('#workspace').onchange=load;$('#refresh').onclick=load;
 $('#connect').onclick=()=>connectProvider('facebook');
-$('#schedule').onclick=async()=>{try{const ids=selectedIds();if(!ids.length)throw new Error('En az bir hesap seç.');const v=$('#workspace').value.split(':');const when=$('#when').value?new Date($('#when').value).toISOString():new Date(Date.now()+10*60000).toISOString();await api('/api/social/direct/schedule',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({connection_ids:ids,workspace_type:v[0],workspace_id:v.slice(1).join(':'),title:$('#title').value,body:$('#body').value,media_key:$('#media').value,scheduled_at:when,kind:'manual',taxonomy_path:sessionStorage.getItem('btmedya-admin-category')||'sosyal'})});$('#s2').textContent='Yayın kuyruğa alındı.';await load()}catch(e){$('#s2').textContent=e.message;$('#s2').className='status bad'}};
+$('#schedule').onclick=async()=>{try{const ids=selectedIds();if(!ids.length)throw new Error('En az bir hesap seç.');const v=$('#workspace').value.split(':');const when=$('#when').value?new Date($('#when').value).toISOString():new Date(Date.now()+10*60000).toISOString();await api('/api/social/direct/schedule',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({connection_ids:ids,workspace_type:v[0],workspace_id:v.slice(1).join(':'),title:$('#title').value,body:$('#body').value,media_key:$('#media').value,media_rights:$('#mediaRights').value,media_source_url:$('#mediaSourceUrl').value,media_credit:$('#mediaCredit').value,media_note:$('#mediaNote').value,scheduled_at:when,kind:'manual',taxonomy_path:sessionStorage.getItem('btmedya-admin-category')||'sosyal'})});$('#s2').textContent='Yayın kuyruğa alındı.';await load()}catch(e){$('#s2').textContent=e.message;$('#s2').className='status bad'}};
 $('#now').onclick=()=>{$('#when').value=new Date(Date.now()+10*60000-Date.now()%60000).toISOString().slice(0,16)};
 async function loadAutomation(){
   const v=$('#workspace').value.split(':');
