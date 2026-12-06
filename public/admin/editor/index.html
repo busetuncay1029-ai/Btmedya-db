@@ -235,25 +235,25 @@ function setStatus(t,c=''){const x=$('#status');x.textContent=t;x.className='sta
 function slugify(s){return String(s||'haber').toLocaleLowerCase('tr-TR').replace(/ı/g,'i').replace(/ğ/g,'g').replace(/ü/g,'u').replace(/ş/g,'s').replace(/ö/g,'o').replace(/ç/g,'c').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,120)}
 async function req(url,opt={}){const r=await fetch(url,{credentials:'same-origin',...opt});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j}
 const CATEGORY_RULES={
- 'Balıkesir':{minWords:250,hook:70,seo:80,label:'Yerel haber · Balıkesir',rule:'İlçe/mahalle, yerel aktör ve somut ayrıntı öncelikli.'},
- 'Marmara':{minWords:300,hook:70,seo:80,label:'Bölgesel haber · Marmara',rule:'Bölgesel etki ve Balıkesir bağlantısı mümkünse belirtilmeli.'},
- 'Türkiye':{minWords:350,hook:75,seo:85,label:'Ulusal gündem · Türkiye',rule:'Ulusal etki, kurum ve doğrulanabilir kaynak açık olmalı.'},
- 'Dünya':{minWords:350,hook:75,seo:85,label:'Dünya gündemi',rule:'Ülke/kurum, tarih ve uluslararası kaynak netleştirilmeli.'},
- 'Gündem':{minWords:350,hook:75,seo:85,label:'Gündem',rule:'Olayın ne olduğu, nerede/ne zaman olduğu ve etkisi net olmalı.'},
- 'Ekonomi':{minWords:400,hook:75,seo:85,label:'Ekonomi',rule:'Fiyat, oran, tarih ve resmi veri kaynağı mümkün olduğunca verilmeli.'},
- 'Eğitim':{minWords:350,hook:70,seo:82,label:'Eğitim',rule:'Kurum, tarih, sınıf/öğrenci etkisi ve resmi kaynak belirtilmeli.'},
- 'Sağlık':{minWords:400,hook:70,seo:85,label:'Sağlık',rule:'Tıbbi iddia kaynaklı olmalı; kesin teşhis/tedavi dili kullanılmamalı.'},
- 'Spor':{minWords:300,hook:75,seo:80,label:'Spor',rule:'Takım/oyuncu, skor, organizasyon ve tarih net olmalı.'},
- 'Kültür · Sanat':{minWords:300,hook:70,seo:80,label:'Kültür · Sanat',rule:'Etkinlik/eser, sanatçı/kurum, tarih ve mekan öne çıkarılmalı.'},
- 'Yaşam':{minWords:300,hook:72,seo:80,label:'Yaşam',rule:'İnsan hikâyesi ve somut ayrıntılar korunmalı; abartıdan kaçınılmalı.'},
- 'Teknoloji · AI':{minWords:400,hook:78,seo:88,label:'Teknoloji · AI',rule:'Ürün/model/sürüm/tarih ve mümkünse birincil teknik kaynak belirtilmeli.'},
- 'Röportaj':{minWords:500,hook:75,seo:82,label:'Röportaj',rule:'Konuşmacı kimliği, doğrudan alıntılar ve bağlam korunmalı.'},
- 'Özel Dosya':{minWords:700,hook:80,seo:88,label:'Özel dosya',rule:'Çoklu kaynak, bağlam ve özgün veri beklenir.'},
- 'AI LAB':{minWords:350,hook:78,seo:85,label:'AI LAB',rule:'AI kullanım amacı, model/araç ve gerçeklik sınırı açık tutulmalı.'},
- 'Prodüksiyon':{minWords:250,hook:75,seo:80,label:'Prodüksiyon',rule:'İşin amacı, formatı, teslimi ve görsel/video kanıtı net olmalı.'},
- 'Medya':{minWords:300,hook:72,seo:80,label:'Medya',rule:'Sektör, kişi/kurum ve yayın bağlamı kaynakla desteklenmeli.'}
+ 'Balıkesir':{minWords:250,hook:70,seo:70,label:'Yerel haber · Balıkesir',rule:'İlçe/mahalle, yerel aktör ve somut ayrıntı öncelikli.'},
+ 'Marmara':{minWords:300,hook:70,seo:70,label:'Bölgesel haber · Marmara',rule:'Bölgesel etki ve Balıkesir bağlantısı mümkünse belirtilmeli.'},
+ 'Türkiye':{minWords:350,hook:75,seo:70,label:'Ulusal gündem · Türkiye',rule:'Ulusal etki, kurum ve doğrulanabilir kaynak açık olmalı.'},
+ 'Dünya':{minWords:350,hook:75,seo:70,label:'Dünya gündemi',rule:'Ülke/kurum, tarih ve uluslararası kaynak netleştirilmeli.'},
+ 'Gündem':{minWords:350,hook:75,seo:70,label:'Gündem',rule:'Olayın ne olduğu, nerede/ne zaman olduğu ve etkisi net olmalı.'},
+ 'Ekonomi':{minWords:400,hook:75,seo:70,label:'Ekonomi',rule:'Fiyat, oran, tarih ve resmi veri kaynağı mümkün olduğunca verilmeli.'},
+ 'Eğitim':{minWords:350,hook:70,seo:70,label:'Eğitim',rule:'Kurum, tarih, sınıf/öğrenci etkisi ve resmi kaynak belirtilmeli.'},
+ 'Sağlık':{minWords:400,hook:70,seo:70,label:'Sağlık',rule:'Tıbbi iddia kaynaklı olmalı; kesin teşhis/tedavi dili kullanılmamalı.'},
+ 'Spor':{minWords:300,hook:75,seo:70,label:'Spor',rule:'Takım/oyuncu, skor, organizasyon ve tarih net olmalı.'},
+ 'Kültür · Sanat':{minWords:300,hook:70,seo:70,label:'Kültür · Sanat',rule:'Etkinlik/eser, sanatçı/kurum, tarih ve mekan öne çıkarılmalı.'},
+ 'Yaşam':{minWords:300,hook:72,seo:70,label:'Yaşam',rule:'İnsan hikâyesi ve somut ayrıntılar korunmalı; abartıdan kaçınılmalı.'},
+ 'Teknoloji · AI':{minWords:400,hook:78,seo:70,label:'Teknoloji · AI',rule:'Ürün/model/sürüm/tarih ve mümkünse birincil teknik kaynak belirtilmeli.'},
+ 'Röportaj':{minWords:500,hook:75,seo:70,label:'Röportaj',rule:'Konuşmacı kimliği, doğrudan alıntılar ve bağlam korunmalı.'},
+ 'Özel Dosya':{minWords:700,hook:80,seo:70,label:'Özel dosya',rule:'Çoklu kaynak, bağlam ve özgün veri beklenir.'},
+ 'AI LAB':{minWords:350,hook:78,seo:70,label:'AI LAB',rule:'AI kullanım amacı, model/araç ve gerçeklik sınırı açık tutulmalı.'},
+ 'Prodüksiyon':{minWords:250,hook:75,seo:70,label:'Prodüksiyon',rule:'İşin amacı, formatı, teslimi ve görsel/video kanıtı net olmalı.'},
+ 'Medya':{minWords:300,hook:72,seo:70,label:'Medya',rule:'Sektör, kişi/kurum ve yayın bağlamı kaynakla desteklenmeli.'}
 };
-function categoryRule(){return CATEGORY_RULES[val('#category')]||{minWords:350,hook:75,seo:80,label:val('#category')||'Haber',rule:'Kaynak, özgünlük, SEO ve yayın güvenliği korunmalı.'}}
+ function categoryRule(){return CATEGORY_RULES[val('#category')]||{minWords:350,hook:75,seo:70,label:val('#category')||'Haber',rule:'Kaynak, özgünlük, SEO ve yayın güvenliği korunmalı.'}}
 function renderCategoryPolicy(){
  const r=categoryRule(), el=$('#categoryPolicy'); if(!el)return;
  el.innerHTML='<div class="policy-title">'+esc(r.label)+'</div><div class="policy-rule">'+esc(r.rule)+'</div><div class="policy-grid"><span><b>'+r.minWords+'</b><small>hedef kelime</small></span><span><b>'+r.hook+'</b><small>hook hedefi</small></span><span><b>'+r.seo+'</b><small>SEO hedefi</small></span></div>';
