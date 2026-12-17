@@ -406,15 +406,26 @@ export async function processDirectSocialQueue(env,limit=10){
   if(!env.DB||!secret(env))return {enabled:false,processed:0,published:0,failed:0};
   await ensureDirectTables(env);
   const now=new Date().toISOString();
+  // A stale "publishing" marker can be safely reclaimed after 10 minutes;
+  // a live publisher holds the state so concurrent cron invocations skip it.
+  const staleBefore=new Date(Date.now()-10*60*1000).toISOString();
   const rows=(await env.DB.prepare(`SELECT j.*,c.provider,c.external_id,c.account_name,c.page_id,c.ig_user_id,c.access_token_cipher,c.token_expires_at,c.status AS connection_status
     FROM social_direct_jobs j JOIN social_direct_connections c ON c.id=j.connection_id
-    WHERE j.status='queued' AND j.scheduled_at<=? AND c.status='active'
-    ORDER BY j.scheduled_at ASC LIMIT ?`).bind(now,Math.max(1,Number(limit)||10)).all()).results||[];
-  const result={enabled:true,processed:0,published:0,failed:0,items:[]};
+    WHERE c.status='active' AND (
+      (j.status='queued' AND j.scheduled_at<=?)
+      OR (j.status='publishing' AND j.updated_at<=?)
+    )
+    ORDER BY j.scheduled_at ASC LIMIT ?`).bind(now,staleBefore,Math.max(1,Math.min(1,Number(limit)||1))).all()).results||[];
+  const result={enabled:true,processed:0,published:0,failed:0,skipped:0,items:[]};
   for(const job of rows){
     result.processed++;
     const attempts=Number(job.attempts||0)+1;
-    await env.DB.prepare("UPDATE social_direct_jobs SET status='publishing',attempts=?,updated_at=? WHERE id=?").bind(attempts,new Date().toISOString(),job.id).run();
+    const claimed=await env.DB.prepare("UPDATE social_direct_jobs SET status='publishing',attempts=?,updated_at=? WHERE id=? AND status IN ('queued','publishing') AND (status='queued' OR updated_at<=?)")
+      .bind(attempts,new Date().toISOString(),job.id,staleBefore).run();
+    if(Number(claimed.meta?.changes||0)!==1){
+      result.skipped++;
+      continue;
+    }
     try{
       const provenanceError=mediaProvenanceError(job);
       if(provenanceError)throw new Error(provenanceError);

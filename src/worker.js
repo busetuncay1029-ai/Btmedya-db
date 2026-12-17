@@ -2001,43 +2001,50 @@ export default { async scheduled(controller, env, ctx){
     return;
   }
 
+  if(cron==="*/1 * * * *"){
+    // One small Direct Social delivery per minute keeps Meta publishing
+    // isolated from discovery/AI maintenance and stays inside Worker
+    // subrequest budgets. Duplicate protection remains in the D1 job queue.
+    try{
+      const x=await processDirectSocialQueue(env,1);
+      console.log("[btmedya] Direct Social minute handoff",JSON.stringify({
+        enabled:x.enabled,processed:x.processed,published:x.published,failed:x.failed
+      }));
+    }catch(e){
+      console.error("[btmedya] Direct Social minute handoff:",e?.message||e);
+    }
+    return;
+  }
+
   if(cron==="*/5 * * * *"){
-    // Use only one delivery/discovery/maintenance lane per event. This keeps
-    // the already-active cron expression compatible while the deployment
-    // platform finishes reconciling trigger metadata.
+    // Keep discovery, drafting, Metricool delivery and housekeeping separated
+    // from the per-minute Meta publisher to avoid subrequest bursts.
     const slot=Math.floor(minute/5)%6;
     try{
       if(slot===0){
-        const x=await processMetricoolQueue(env,5);
+        const x=await processMetricoolQueue(env,1);
         console.log("[btmedya] Metricool handoff",JSON.stringify({enabled:x.enabled,processed:x.processed,scheduled:x.scheduled,failed:x.failed,skipped:x.skipped}));
         const h=await recordAutomationHeartbeat(env);
         console.log("[btmedya] scheduled heartbeat",h.heartbeatAt,"queued",h.queued,"overdue",h.overdue);
       }else if(slot===1){
-        const x=await processDirectSocialQueue(env,5);
-        console.log("[btmedya] Direct Social handoff",JSON.stringify({enabled:x.enabled,processed:x.processed,published:x.published,failed:x.failed}));
+        const x=await yayinlananlariIsaretle(env);
+        if(x) console.log("[btmedya] Metricool yayın durumu",x);
       }else if(slot===2 && minute===10){
-        // Kaynak taraması saatliktir. Cron altyapısı 5 dakikalık diğer
-        // teslimat/izleme şeritlerini korur; 40. dakikadaki ikinci slot
-        // bilinçli olarak boş bırakılır.
-        const x=await runNewsIntelligence(env,{limit:8});
+        const x=await runNewsIntelligence(env,{limit:4});
         console.log("[btmedya] haber istihbarati",JSON.stringify({scanned:x.scanned,added:x.added,hot:x.hot,errors:x.errors?.length||0}));
       }else if(slot===3){
-        const x=await runAutopilot(env,{force:false,limit:2,skipRecentIntelligence:true});
+        const x=await runAutopilot(env,{force:false,limit:1,skipRecentIntelligence:true});
         console.log("[btmedya] autopilot",JSON.stringify({ok:x.ok,scanned:x.scanned,candidates:x.candidates,news:x.created_news,published:x.published_news,social:x.social_created,blocked:x.blocked,errors:x.error_count}));
-        // Autopilot otomatik yayınladıklarını IndexNow'a bildir.
         const apSluglar=(x.items||[]).filter(it=>it.status==="published"&&it.slug).map(it=>it.slug);
         if(apSluglar.length){ aramaMotoruBildir(ctx,"https://btmedya.com.tr",apSluglar); console.log("[btmedya] indexnow autopilot",apSluglar.length,"adres"); }
       }else if(slot===4){
-        const x=await autoPrepareSocialDrafts(env,3);
+        const x=await autoPrepareSocialDrafts(env,1);
         if(x?.created) console.log("[btmedya] social drafts",x.created,"hazırlandı");
       }else{
         const settings=await ayarlariOku(env).catch(()=>({aglar:[],otomatikPlanla:false}));
         if(hour%2===0){
-          const x=await gecikenleriKaydir(env,settings,5);
+          const x=await gecikenleriKaydir(env,settings,1);
           if(x) console.log("[btmedya] geciken sosyal planlar kaydirildi",x);
-        }else{
-          const x=await yayinlananlariIsaretle(env);
-          if(x) console.log("[btmedya] Metricool yayın durumu",x);
         }
       }
     }catch(e){console.error("[btmedya] scheduled lane:",e?.message||e);}
