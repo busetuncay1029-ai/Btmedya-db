@@ -1288,7 +1288,7 @@ async function socialApi(request, env, url, ctx){
     }
     const disId=String(b.metricool_id||'').trim();
     if(disId) await disTeslimKaydet(env,id,disId);
-    if(status==='planlandi' && !disId && ctx?.waitUntil){
+    if(status==='planlandi' && !disId && ctx?.waitUntil && String(env.BTMEDYA_SOCIAL_PUBLISHER||"direct").toLowerCase()!=="direct"){
       ctx.waitUntil(
         processMetricoolQueue(env,10)
           .then(x=>console.log('[btmedya] immediate Metricool handoff',JSON.stringify(x)))
@@ -1317,7 +1317,7 @@ async function socialApi(request, env, url, ctx){
     if(!scheduledAt || new Date(scheduledAt).getTime()<=Date.now()+15000) scheduledAt=await sonrakiYuva(env,await ayarlariOku(env));
     await env.DB.prepare('UPDATE social_posts SET status=?,scheduled_at=?,updated_at=? WHERE id=?').bind('planlandi',scheduledAt,now,id).run();
     await env.DB.prepare('DELETE FROM metricool_gonderim WHERE post_id=?').bind(id).run();
-    if(ctx?.waitUntil){
+    if(ctx?.waitUntil && String(env.BTMEDYA_SOCIAL_PUBLISHER||"direct").toLowerCase()!=="direct"){
       ctx.waitUntil(processMetricoolQueue(env,1)
         .then(x=>console.log('[btmedya] manual Metricool retry',JSON.stringify(x)))
         .catch(e=>console.error('[btmedya] manual Metricool retry:',e?.message||e)));
@@ -1350,7 +1350,7 @@ async function socialApi(request, env, url, ctx){
     if(status==='planlandi' && (r.meta?.changes||0)>0){
       const teslim=await env.DB.prepare('SELECT durum FROM metricool_gonderim WHERE post_id=?').bind(id).first().catch(()=>null);
       if(teslim?.durum==='hata') await env.DB.prepare('DELETE FROM metricool_gonderim WHERE post_id=?').bind(id).run().catch(()=>{});
-      if(ctx?.waitUntil){
+      if(ctx?.waitUntil && String(env.BTMEDYA_SOCIAL_PUBLISHER||"direct").toLowerCase()!=="direct"){
         ctx.waitUntil(
           processMetricoolQueue(env,10)
             .then(x=>console.log('[btmedya] immediate Metricool handoff',JSON.stringify(x)))
@@ -2008,8 +2008,14 @@ export default { async scheduled(controller, env, ctx){
     const slot=Math.floor(minute/5)%6;
     try{
       if(slot===0){
-        const x=await processMetricoolQueue(env,5);
-        console.log("[btmedya] Metricool handoff",JSON.stringify({enabled:x.enabled,processed:x.processed,scheduled:x.scheduled,failed:x.failed,skipped:x.skipped}));
+        // Direct Social is the canonical publisher. Metricool is retained only
+        // as an optional legacy integration and is never run in direct mode.
+        if(String(env.BTMEDYA_SOCIAL_PUBLISHER||"direct").toLowerCase()!=="direct"){
+          const x=await processMetricoolQueue(env,5);
+          console.log("[btmedya] Metricool handoff",JSON.stringify({enabled:x.enabled,processed:x.processed,scheduled:x.scheduled,failed:x.failed,skipped:x.skipped}));
+        }else{
+          console.log("[btmedya] Metricool lane skipped: direct publisher is canonical");
+        }
         const h=await recordAutomationHeartbeat(env);
         console.log("[btmedya] scheduled heartbeat",h.heartbeatAt,"queued",h.queued,"overdue",h.overdue);
       }else if(slot===1){
