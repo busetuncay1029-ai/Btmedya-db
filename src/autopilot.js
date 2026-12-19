@@ -138,10 +138,20 @@ async function log(env,runId,action,target,status,reason,detail={}){
 
 function categoryFor(candidate){
   const c=String(candidate?.category||"Gündem");
-  if(/yapay|teknoloji|ai/i.test(c)) return "Yapay Zekâ";
-  if(/ekonomi|tarım|ticaret|fiyat|emlak/i.test(c)) return "Ekonomi";
-  if(/spor/i.test(c)) return "Spor";
-  if(/kultur|sanat/i.test(c)) return "Kültür";
+  const raw=String(candidate?.title||"")+" "+String(candidate?.excerpt||"");
+  const normalized=(v)=>String(v||"").toLocaleLowerCase("tr-TR").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"");
+  const category=normalized(c), story=normalized(raw), source=normalized(candidate?.source_url||candidate?.link||"");
+  // Kurumsal kaynakların teknik etiketlerini editoryal kategoriye dönüştür.
+  if(/tto|teknoloji transfer|teknopark|patent|inovasyon|yenilikci proje/.test(story)) return "Teknoloji";
+  if(/resmi universite|universite|yok baskan|rektor|fakulte|kampus|ogrenci|ogretim|egitim/.test(category)) return "Eğitim";
+  if(/resmi altyapi|altyapi|kaymakamlik|yerel yonetim|belediye|valilik/.test(category)){
+    const local=/balikesir|altieylul|karesi|ayvalik|balya|bandirma|bigadic|burhaniye|dursunbey|edremit|erdek|gomec|gonen|havran|ivrindi|kepsut|manyas|marmara|savastepe|sindirgi|susurluk/.test(story+" "+source);
+    return local ? "Balıkesir" : "Gündem";
+  }
+  if(/yapay|teknoloji|ai/.test(category)) return "Yapay Zekâ";
+  if(/ekonomi|tarim|ticaret|fiyat|emlak/.test(category)) return "Ekonomi";
+  if(/spor/.test(category)) return "Spor";
+  if(/kultur|sanat/.test(category)) return "Kültür";
   return c;
 }
 
@@ -154,8 +164,17 @@ function safeSlug(s){
 
 function sensitiveText(title,excerpt){ return SENSITIVE.test(String(title||"")+" "+String(excerpt||"")); }
 function categoryCoverKey(category){
-  const c=String(category||"").toLocaleLowerCase("tr-TR");
-  const slug=/spor/.test(c)?"spor":/ekonomi|ticaret|tarım|fiyat/.test(c)?"ekonomi":/eğitim|egitim/.test(c)?"egitim":/kültür|kultur|sanat/.test(c)?"kultur":/sağlık|saglik/.test(c)?"saglik":/teknoloji|yapay|ai/.test(c)?"teknoloji":/dünya|dunya/.test(c)?"dunya":/türkiye|turkiye/.test(c)?"turkiye":/yaşam|yasam/.test(c)?"yasam":"balikesir";
+  const c=String(category||"").toLocaleLowerCase("tr-TR").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"");
+  const slug=/spor/.test(c)?"spor"
+    :/ekonomi|ticaret|tarim|fiyat|emlak/.test(c)?"ekonomi"
+    :/egitim|universite|yok|rektor|fakulte|kampus|ogrenci|ogretim/.test(c)?"egitim"
+    :/kultur|sanat/.test(c)?"kultur"
+    :/saglik|hastane|hekim/.test(c)?"saglik"
+    :/teknoloji|yapay|ai|tto|teknopark|patent|inovasyon/.test(c)?"teknoloji"
+    :/dunya|uluslararasi/.test(c)?"dunya"
+    :/turkiye|ulusal/.test(c)?"turkiye"
+    :/yasam/.test(c)?"yasam"
+    :/balikesir|yerel|kaymakamlik|altyapi|belediye|valilik|ilce/.test(c)?"balikesir":"gundem";
   return "static/kategori-kapak/"+slug+".webp";
 }
 function mediaUrl(key){
@@ -288,7 +307,10 @@ async function createSocialDraft(env,news,media,policy,runId){
   if(policy.autoScheduleSocial){
     const direct=await queueAutopilotSocial(env,{
       title:String(news.title||"").slice(0,240),body,mediaKey,
-      sourceSlug:String(news.slug||""),networks:directNetworks
+      sourceSlug:String(news.slug||""),networks:directNetworks,
+      // Haber otomasyonu kişisel/kurumsal BTMEDYA hesabına değil, doğrulanmış
+      // haber yayın hesaplarına (Facebook BThaber + Instagram bthaber10) gider.
+      workspace_type:"agency",workspace_id:"btmedya-haber"
     }).catch(e=>({ok:false,connected:false,queued:0,reason:String(e?.message||e).slice(0,300)}));
     if(direct?.created&&direct.queued){
       await log(env,runId,"social-create",direct.items?.[0]?.id||news.slug,"planlandi","Cloudflare doğrudan yayın kuyruğu",{
