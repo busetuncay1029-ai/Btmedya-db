@@ -219,11 +219,19 @@
   // yuvada hero-story.mp4 duruyordu ve yeni filmi ezerdi.
   const EMEKLI=/\/(hero-story(-mobile)?|giris-ai(-genis)?|giris-filmi(-genis)?|btmedya-ai-film(-genis)?|btmedya-hero-web|btmedya-giris-v6-(genis|dikey)|saha-gece)\.(mp4|webm)$/;
   const panelFilmi=y=>{
-    const a=y&&y['hero-video'];
-    const url=a&&String(a.url||'');
-    if(!url||EMEKLI.test(url.split('?')[0])||/btmedya-tanitim-v5/.test(url))return false;
-    p={...p,src:url,poster:(y['hero-poster']&&y['hero-poster'].url)||'',alanlar:[],vurgular:[],sonKart:Infinity};
-    for(const k of Object.keys(PLAN))PLAN[k]=p;
+    // Masaüstü ve mobil giriş filmleri ayrı yuvalardan gelir. Böylece dikey
+    // mobil video masaüstündeki mevcut yatay filmi değiştirmez.
+    const ata=(slot,hedef)=>{
+      const a=y&&y[slot], url=a&&String(a.url||'');
+      if(!url||EMEKLI.test(url.split('?')[0])||/btmedya-tanitim-v5/.test(url))return false;
+      PLAN[hedef]={...PLAN[hedef],src:url,alanlar:[],vurgular:[],sonKart:Infinity};
+      if(hedef==='genis') PLAN[hedef].poster=(y['hero-poster']&&y['hero-poster'].url)||PLAN[hedef].poster;
+      return true;
+    };
+    const masaustu=ata('hero-video','genis');
+    const mobil=ata('hero-video-mobile','dikey');
+    if(!masaustu&&!mobil)return false;
+    p=dikeyMi()?PLAN.dikey:PLAN.genis;
     kur();
     yukle();
     if(izlendi||azHareket){bitti=false;film.addEventListener('loadedmetadata',sonaAtla,{once:true});}
