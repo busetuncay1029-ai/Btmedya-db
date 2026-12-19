@@ -2,7 +2,7 @@
    Public + admin arayüzleri aynı ağacı kullanır.
    Ana anahtarlar geriye dönük olarak haber/sosyal/tanitim tutulur. */
 window.BTMEDYA_TAXONOMY = {
-  version: "2026-10-11.2",
+  version: "2026-12-19.1",
   principle: "Müşteri niyetine göre seç, üretim türünü ikinci/üçüncü seviyede belirle, dağıtımı otomasyona bırak.",
   paths: [
     {
@@ -21,16 +21,26 @@ window.BTMEDYA_TAXONOMY = {
           adminLabel: "BALIKESİR",
           items: [
             {key:"balikesir",label:"Balıkesir",short:"Şehir ve ilçe gündemi",href:"/haberler/balikesir/",type:"news",automation:["news-intelligence","sabah-masasi","seo-aeo"]},
-            {key:"ilce-karesi",label:"Karesi",short:"Karesi haberleri",href:"/haberler/balikesir/karesi/",type:"news",automation:["news-intelligence","sabah-masasi"]},
             {key:"ilce-altieylul",label:"Altıeylül",short:"Altıeylül haberleri",href:"/haberler/balikesir/altieylul/",type:"news",automation:["news-intelligence","sabah-masasi"]},
-            {key:"ilce-edremit",label:"Edremit",short:"Edremit haberleri",href:"/haberler/balikesir/edremit/",type:"news",automation:["news-intelligence","sabah-masasi"]},
             {key:"ilce-ayvalik",label:"Ayvalık",short:"Ayvalık haberleri",href:"/haberler/balikesir/ayvalik/",type:"news",automation:["news-intelligence","sabah-masasi"]},
+            {key:"ilce-balya",label:"Balya",short:"Balya haberleri",href:"/haberler/balikesir/balya/",type:"news",automation:["news-intelligence","sabah-masasi"]},
             {key:"ilce-bandirma",label:"Bandırma",short:"Bandırma haberleri",href:"/haberler/balikesir/bandirma/",type:"news",automation:["news-intelligence","sabah-masasi"]},
+            {key:"ilce-bigadic",label:"Bigadiç",short:"Bigadiç haberleri",href:"/haberler/balikesir/bigadic/",type:"news",automation:["news-intelligence","sabah-masasi"]},
             {key:"ilce-burhaniye",label:"Burhaniye",short:"Burhaniye haberleri",href:"/haberler/balikesir/burhaniye/",type:"news",automation:["news-intelligence","sabah-masasi"]},
-            {key:"ilce-gonen",label:"Gönen",short:"Gönen haberleri",href:"/haberler/balikesir/gonen/",type:"news",automation:["news-intelligence","sabah-masasi"]},
-            {key:"ilce-susurluk",label:"Susurluk",short:"Susurluk haberleri",href:"/haberler/balikesir/susurluk/",type:"news",automation:["news-intelligence","sabah-masasi"]},
+            {key:"ilce-dursunbey",label:"Dursunbey",short:"Dursunbey haberleri",href:"/haberler/balikesir/dursunbey/",type:"news",automation:["news-intelligence","sabah-masasi"]},
+            {key:"ilce-edremit",label:"Edremit",short:"Edremit haberleri",href:"/haberler/balikesir/edremit/",type:"news",automation:["news-intelligence","sabah-masasi"]},
             {key:"ilce-erdek",label:"Erdek",short:"Erdek haberleri",href:"/haberler/balikesir/erdek/",type:"news",automation:["news-intelligence","sabah-masasi"]},
-            {key:"ilce-bigadic",label:"Bigadiç",short:"Bigadiç haberleri",href:"/haberler/balikesir/bigadic/",type:"news",automation:["news-intelligence","sabah-masasi"]}
+            {key:"ilce-gomec",label:"Gömeç",short:"Gömeç haberleri",href:"/haberler/balikesir/gomec/",type:"news",automation:["news-intelligence","sabah-masasi"]},
+            {key:"ilce-gonen",label:"Gönen",short:"Gönen haberleri",href:"/haberler/balikesir/gonen/",type:"news",automation:["news-intelligence","sabah-masasi"]},
+            {key:"ilce-havran",label:"Havran",short:"Havran haberleri",href:"/haberler/balikesir/havran/",type:"news",automation:["news-intelligence","sabah-masasi"]},
+            {key:"ilce-ivrindi",label:"İvrindi",short:"İvrindi haberleri",href:"/haberler/balikesir/ivrindi/",type:"news",automation:["news-intelligence","sabah-masasi"]},
+            {key:"ilce-karesi",label:"Karesi",short:"Karesi haberleri",href:"/haberler/balikesir/karesi/",type:"news",automation:["news-intelligence","sabah-masasi"]},
+            {key:"ilce-kepsut",label:"Kepsut",short:"Kepsut haberleri",href:"/haberler/balikesir/kepsut/",type:"news",automation:["news-intelligence","sabah-masasi"]},
+            {key:"ilce-manyas",label:"Manyas",short:"Manyas haberleri",href:"/haberler/balikesir/manyas/",type:"news",automation:["news-intelligence","sabah-masasi"]},
+            {key:"ilce-marmara",label:"Marmara",short:"Marmara haberleri",href:"/haberler/balikesir/marmara/",type:"news",automation:["news-intelligence","sabah-masasi"]},
+            {key:"ilce-savastepe",label:"Savaştepe",short:"Savaştepe haberleri",href:"/haberler/balikesir/savastepe/",type:"news",automation:["news-intelligence","sabah-masasi"]},
+            {key:"ilce-sindirgi",label:"Sındırgı",short:"Sındırgı haberleri",href:"/haberler/balikesir/sindirgi/",type:"news",automation:["news-intelligence","sabah-masasi"]},
+            {key:"ilce-susurluk",label:"Susurluk",short:"Susurluk haberleri",href:"/haberler/balikesir/susurluk/",type:"news",automation:["news-intelligence","sabah-masasi"]}
           ]
         },
         {
