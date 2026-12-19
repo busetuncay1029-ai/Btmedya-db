@@ -446,7 +446,7 @@ async function newsApi(request, env, url, ctx){
       // Sabah Masası'nın yazdığı kapak metni (ust/kanca/ana/vurgu) kapak
       // otomasyonuna (tools/kapak-otomasyonu.py) bu uçtan gider.
       const kapakMetinleri=await kapakMetinleriOku(env);
-      d1Items=(rows.results||[]).map(n=>({...n,cover_url:kapakSec(n,kapaklar),...(kapakMetinleri[n.slug]?{kapak_metni:kapakMetinleri[n.slug]}:{})}));
+      d1Items=(rows.results||[]).map(n=>({...n,cover_url:kapakSec(n,kapaklar),kapak_turu:kapaklar.get(n.slug)||'',...(kapakMetinleri[n.slug]?{kapak_metni:kapakMetinleri[n.slug]}:{})}));
     }
     try{
       const req=new Request(new URL('/data/haberler.json',url.origin));
@@ -747,7 +747,8 @@ async function adminPageInspectApi(request, env, url){
         const yid=vid?(vid[1]||vid[2]):'';
         if(env.DB && yid)vlib=await env.DB.prepare('SELECT * FROM video_library WHERE youtube_id=?').bind(yid).first();
         if(env.DB && !vlib)vlib=await env.DB.prepare('SELECT * FROM video_library WHERE news_slug=?').bind(slug).first();
-        n={...n,cover_url:kapakSec(n,await uretilmisKapaklar(env))};
+        const kapaklar=await uretilmisKapaklar(env);
+        n={...n,cover_url:kapakSec(n,kapaklar),kapak_turu:kapaklar.get(n.slug)||''};
         const related=await ilgiliHaberler(env,n); html=renderNewsPage(n,target.origin,vlib,related);
         mode='dynamic-news';
         return json({ok:true,path,status,contentType:'text/html; charset=utf-8',html:true,mode,seo:inspectHtml(html)});
@@ -1770,20 +1771,33 @@ function uzantiMime(yol){
 let kapakOnbellek={t:0,v:null};
 async function uretilmisKapaklar(env){
   if(kapakOnbellek.v && Date.now()-kapakOnbellek.t<300000) return kapakOnbellek.v;
-  // Map: slug -> kapak karesinin turu (gercek/arsiv/temsili...). kapakSec
-  // yalniz .has kullanir; ilgili haber kartlari turu etiket olarak basar.
+  // Map: slug -> kapak turu (gercek/arsiv/temsili/grafik).
   let v=new Map();
   try{
     const r=env.ASSETS && await env.ASSETS.fetch(new Request('https://btmedya.internal/data/haber-kapak-kaynagi.json'));
     if(r && r.ok) v=new Map(Object.entries(await r.json()));
   }catch{}
+  // Bir arşiv fotoğrafı üç veya daha fazla farklı haberde tekrar ediyorsa,
+  // her haber için ayrı BTMEDYA grafik kapağı mevcut olduğunda onu göster.
+  // D1 lisans/kaynak kayıtları değişmez; grafik sunum katmanında kullanılır.
+  try{
+    if(env.DB){
+      const tekrar=await env.DB.prepare(
+        "SELECT n.slug FROM news n JOIN (SELECT cover_url FROM news WHERE status='published' AND cover_url<>'' GROUP BY cover_url HAVING COUNT(*)>=3) r ON r.cover_url=n.cover_url WHERE n.status='published'"
+      ).all();
+      v.tekrarSlugs=new Set((tekrar.results||[]).filter(x=>v.has(x.slug)).map(x=>x.slug));
+    }
+  }catch{}
   kapakOnbellek={t:Date.now(),v};
   return v;
 }
-const PLAKA_KAPAK=/^\/assets\/(?:kategori-kapak|paylasim)\/[^/]+$/;
+const PLAKA_KAPAK=/^\\/assets\\/(?:kategori-kapak|paylasim)\\/[^/]+$/;
 function kapakSec(n,kapaklar){
   const c=String(n.cover_url||'');
-  return (!c || PLAKA_KAPAK.test(c)) && kapaklar.has(n.slug) ? '/assets/haber-kapak/'+encodeURIComponent(n.slug)+'.webp' : n.cover_url;
+  const tekrarGrafik=Boolean(kapaklar?.tekrarSlugs?.has(n.slug));
+  return (!c || PLAKA_KAPAK.test(c) || tekrarGrafik) && kapaklar.has(n.slug)
+    ? '/assets/haber-kapak/'+encodeURIComponent(n.slug)+'.webp'
+    : n.cover_url;
 }
 
 /* Panelden atanmis yuvalar. Anasayfa her acilista soruyor; D1'e her
@@ -2484,7 +2498,8 @@ export default { async scheduled(controller, env, ctx){
             if(yid) vlib=await env.DB.prepare('SELECT * FROM video_library WHERE youtube_id=?').bind(yid).first();
           }
           if(!vlib) vlib=await env.DB.prepare('SELECT * FROM video_library WHERE news_slug=?').bind(slug).first();
-          n={...n,cover_url:kapakSec(n,await uretilmisKapaklar(env))};
+          const kapaklar=await uretilmisKapaklar(env);
+        n={...n,cover_url:kapakSec(n,kapaklar),kapak_turu:kapaklar.get(n.slug)||''};
           const related=await ilgiliHaberler(env,n);
           return new Response(renderNewsPage(n, url.origin, vlib, related), {
             headers:{...guvenlikBasliklari(url.pathname),
