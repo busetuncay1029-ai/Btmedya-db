@@ -163,14 +163,18 @@ def main():
     haberler = akis_oku(kaynak)
     yeni = []
     guncellenecek = []
+    yeniden_uretilecek = []
     for h in haberler:
         slug = (h.get("slug") or "").strip()
         if not slug:
             continue
         if slug in mevcut:
-            # Eski planlarda spot yoksa canlı haber özetinden bir kez al;
-            # böylece yeni kapak şablonu geçmiş haberlerde de uygulanır.
-            spot = re.sub(r"\s+", " ", str(h.get("excerpt") or h.get("ozet") or "")).strip()[:180]
+            # Eski planlarda spot yoksa canlı haber özetinden bir kez al.
+            # force_regenerate açık olan kayıtlar için, lisans/kaynak verisini
+            # değiştirmeden ayrı BTMEDYA editoryal grafik yeniden üretilir.
+            if mevcut_kayit[slug].get("force_regenerate"):
+                yeniden_uretilecek.append(slug)
+            spot = re.sub(r"\\s+", " ", str(h.get("excerpt") or h.get("ozet") or "")).strip()[:180]
             if spot and not mevcut_kayit[slug].get("spot"):
                 mevcut_kayit[slug]["spot"] = spot
                 guncellenecek.append(slug)
@@ -208,7 +212,7 @@ def main():
         mevcut.add(slug)
         yeni.append(slug)
 
-    hedefler = yeni + guncellenecek
+    hedefler = list(dict.fromkeys(yeni + guncellenecek + yeniden_uretilecek))
     if not hedefler:
         print("Kapak planı güncel; yeni spot veya kapaksız haber yok.")
         return 0
@@ -222,9 +226,19 @@ def main():
     for s in guncellenecek:
         print("  ~", s)
 
-    # Kapakları üret (yalnız yeni slug'lar; kaynagi.json tüm plandan yazılır).
+    # Yenileme işareti yalnız bütün kapaklar başarılı üretildikten sonra silinir.
+    # Üretim hatası halinde saatlik iş bir sonraki döngüde yeniden dener.
     cmd = [sys.executable, os.path.join(KOK, "tools", "haber-kapagi.py"), *hedefler]
-    return subprocess.run(cmd, check=False).returncode
+    code = subprocess.run(cmd, check=False).returncode
+    if code == 0 and yeniden_uretilecek:
+        for h in plan:
+            if h.get("slug") in yeniden_uretilecek:
+                h.pop("force_regenerate", None)
+        with open(PLAN, "w", encoding="utf-8") as f:
+            json.dump(plan, f, ensure_ascii=False, indent=1)
+            f.write("\\n")
+        print(f"{len(yeniden_uretilecek)} tekrar kullanılan arşiv kapağı, özgün BTMEDYA grafik kapağıyla değiştirildi.")
+    return code
 
 
 if __name__ == "__main__":
