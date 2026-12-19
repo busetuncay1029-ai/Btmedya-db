@@ -174,7 +174,7 @@ def main():
             # değiştirmeden ayrı BTMEDYA editoryal grafik yeniden üretilir.
             if mevcut_kayit[slug].get("force_regenerate"):
                 yeniden_uretilecek.append(slug)
-            spot = re.sub(r"\\s+", " ", str(h.get("excerpt") or h.get("ozet") or "")).strip()[:180]
+            spot = re.sub(r"\s+", " ", str(h.get("excerpt") or h.get("ozet") or "")).strip()[:180]
             if spot and not mevcut_kayit[slug].get("spot"):
                 mevcut_kayit[slug]["spot"] = spot
                 guncellenecek.append(slug)
@@ -236,7 +236,7 @@ def main():
                 h.pop("force_regenerate", None)
         with open(PLAN, "w", encoding="utf-8") as f:
             json.dump(plan, f, ensure_ascii=False, indent=1)
-            f.write("\\n")
+            f.write("\n")
         print(f"{len(yeniden_uretilecek)} tekrar kullanılan arşiv kapağı, özgün BTMEDYA grafik kapağıyla değiştirildi.")
     return code
 
