@@ -1791,7 +1791,7 @@ async function uretilmisKapaklar(env){
   kapakOnbellek={t:Date.now(),v};
   return v;
 }
-const PLAKA_KAPAK=/^\\/assets\\/(?:kategori-kapak|paylasim)\\/[^/]+$/;
+const PLAKA_KAPAK=/^\/assets\/(?:kategori-kapak|paylasim)\/[^/]+$/;
 function kapakSec(n,kapaklar){
   const c=String(n.cover_url||'');
   const tekrarGrafik=Boolean(kapaklar?.tekrarSlugs?.has(n.slug));
