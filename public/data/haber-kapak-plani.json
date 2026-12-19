@@ -1174,7 +1174,9 @@
    "kanca": "34 ülke, 259 yazar",
    "ana": "Ayvalık'ta matematik konferansı",
    "vurgu": "133 sunum"
-  }
+  },
+  "force_regenerate": true,
+  "spot": "Balıkesir Üniversitesi'nin düzenlediği 4. Uluslararası Mühendislikte Uygulamalı Matematik Konferansı Ayvalık'ta yapıldı. Konferansta yapay zekâdan optimizasyona uzanan 133 çalışma sunuldu."
  },
  {
   "slug": "badavut-sahili-nde-kum-zambaklari-ahsap-kafeslerle-korumaya-alindi",
@@ -1444,7 +1446,9 @@
    "kanca": "Açılış dersi",
    "ana": "Belgin Uygur",
    "vurgu": "Hukuk Fakültesi'nde konuştu"
-  }
+  },
+  "force_regenerate": true,
+  "spot": "Belgin Uygur, Balıkesir Üniversitesi Hukuk Fakültesi'nin akademik yıl açılış dersinde hukukun üstünlüğü ve vesayet dönemleri üzerine konuştu."
  },
  {
   "slug": "ulusal-ajans-baskani-astarci-erasmus-butcesinde-ab-katkisi-yuzde-8-9-a-indi",
@@ -4755,5 +4759,213 @@
    "ana": "Türkiye saat pazarı",
    "vurgu": "yılda 8 milyon saat satıyor"
   }
+ },
+ {
+  "slug": "ulastirma-aginda-kis-mesaisi-4-bin-124-personel-demir-yollarinda",
+  "baslik": "Ulaştırma ağında kış mesaisi: 4 bin 124 personel demir yollarında",
+  "spot": "Ulaştırma ve Altyapı Bakanı Abdulkadir Uraloğlu, yoğun kar yağışı ve buzlanmaya karşı demir yollarında 4 bin 124, havalimanlarında ise 800 personelin 7 gün 24 saat esasıyla çalıştığını açıkladı.",
+  "kategori": "Gündem",
+  "altbilgi": "BTMEDYA · 9 Aralık 2026",
+  "imza": "BTMEDYA HABER MERKEZİ",
+  "vurgu": {
+   "deger": "4 bin 124",
+   "etiket": "personel demir yollarında"
+  },
+  "force_regenerate": true
+ },
+ {
+  "slug": "turkiye-nin-dis-hat-ucus-noktasi-sayisi-356-ya-ulasti",
+  "baslik": "Türkiye'nin dış hat uçuş noktası sayısı 356'ya ulaştı",
+  "spot": "Ulaştırma ve Altyapı Bakanı Abdulkadir Uraloğlu, Türkiye'nin yolcu trafiğinde dünyada 7'nci sırada yer aldığını belirtti.",
+  "kategori": "Gündem",
+  "altbilgi": "BTMEDYA · 7 Aralık 2026",
+  "imza": "BTMEDYA HABER MERKEZİ",
+  "vurgu": {
+   "deger": "356",
+   "etiket": "uluslararası uçuş noktası"
+  },
+  "force_regenerate": true
+ },
+ {
+  "slug": "turkiye-deki-havalimanlarinda-11-ayda-234-milyon-674-bin-455-yolcu-agirlandi",
+  "baslik": "Türkiye'deki havalimanlarında 11 ayda 234 milyon 674 bin 455 yolcu ağırlandı",
+  "spot": "Ulaştırma ve Altyapı Bakanı Abdulkadir Uraloğlu, yılın 11 aylık döneminde hava yoluyla seyahat eden yolcu sayısının geçen yılın aynı dönemine göre yüzde 2,1 arttığını açıkladı.",
+  "kategori": "Ekonomi",
+  "altbilgi": "BTMEDYA · 6 Aralık 2026",
+  "imza": "BTMEDYA HABER MERKEZİ",
+  "vurgu": {
+   "deger": "234 milyon",
+   "etiket": "11 ayda havalimanı yolcusu"
+  },
+  "force_regenerate": true
+ },
+ {
+  "slug": "istanbul-havalimani-7-52-milyon-yolcuyla-avrupa-nin-en-yogun-havalimani-oldu",
+  "baslik": "İstanbul Havalimanı 7,52 milyon yolcuyla Avrupa'nın en yoğun havalimanı oldu",
+  "spot": "Ulaştırma ve Altyapı Bakanı Abdulkadir Uraloğlu, Avrupa'nın en yoğun 10 havalimanı listesinde Türkiye'den üç havalimanının yer aldığını açıkladı.",
+  "kategori": "Ekonomi",
+  "altbilgi": "BTMEDYA · 5 Aralık 2026",
+  "imza": "BTMEDYA HABER MERKEZİ",
+  "vurgu": {
+   "deger": "7,52 milyon",
+   "etiket": "yolcu sayısı"
+  },
+  "force_regenerate": true
+ },
+ {
+  "slug": "halkali-ispartakule-demir-yolu-hattinda-ilk-ray-kaynagi-yapildi",
+  "baslik": "Halkalı-Ispartakule demir yolu hattında ilk ray kaynağı yapıldı",
+  "spot": "Ulaştırma ve Altyapı Bakanı Abdulkadir Uraloğlu, 2027 yılında hizmete girmesi planlanan hattın tamamlanmasıyla yolcu seyahat süresinin 1,5 saate düşeceğini açıkladı.",
+  "kategori": "Türkiye",
+  "altbilgi": "BTMEDYA · 4 Aralık 2026",
+  "imza": "BTMEDYA HABER MERKEZİ",
+  "vurgu": {
+   "deger": "1,5 saat",
+   "etiket": "hedeflenen seyahat süresi"
+  },
+  "force_regenerate": true
+ },
+ {
+  "slug": "turkiye-ile-avrupa-birligi-arasinda-e-imzalarin-karsilikli-taninmasi-icin-surec-basladi",
+  "baslik": "Türkiye ile Avrupa Birliği arasında e-imzaların karşılıklı tanınması için süreç başladı",
+  "spot": "Türkiye'de kullanılan nitelikli e-imzaların ve mühürlerin AB ülkelerinde geçerli olması hedefleniyor. İlk teknik toplantı kasım ayı içinde yapılacak.",
+  "kategori": "Ekonomi",
+  "altbilgi": "BTMEDYA · 13 Kasım 2026",
+  "imza": "BTMEDYA HABER MERKEZİ",
+  "vurgu": {
+   "deger": "E-İMZA",
+   "etiket": "Türkiye–AB tanıma süreci"
+  },
+  "force_regenerate": true
+ },
+ {
+  "slug": "hizli-tren-biletleri-12-milyondan-fazla-fidanin-dikilmesini-saglayacak",
+  "baslik": "Hızlı tren yolcuları adına 12 milyondan fazla fidan dikilecek",
+  "spot": "Her Bilet Bir Fidan kampanyası tamamlandı. Hızlı trenlerle seyahat eden 12 milyondan fazla yolcu adına fidan dikilecek.",
+  "kategori": "Türkiye",
+  "altbilgi": "BTMEDYA · 11 Kasım 2026",
+  "imza": "BTMEDYA HABER MERKEZİ",
+  "vurgu": {
+   "deger": "12 milyon",
+   "etiket": "yolcu adına fidan"
+  },
+  "force_regenerate": true
+ },
+ {
+  "slug": "turkiye-de-5g-abone-sayisi-eylul-sonunda-47-milyon-661-bin-726-ya-ulasti",
+  "baslik": "Türkiye'de 5G abone sayısı eylül sonunda 47 milyon 661 bin 726'ya ulaştı",
+  "spot": "Ulaştırma ve Altyapı Bakanı Abdulkadir Uraloğlu, 5G'nin 1 Nisan 2026'da mobil şebekelerde kullanılmaya başlandığını ve eylül sonunda abone sayısının 47 milyon 661 bin 726'ya ulaştığını belirtti.",
+  "kategori": "Teknoloji",
+  "altbilgi": "BTMEDYA · 19 Ekim 2026",
+  "imza": "BTMEDYA HABER MERKEZİ",
+  "vurgu": {
+   "deger": "47 milyon",
+   "etiket": "5G abone sayısı"
+  },
+  "force_regenerate": true
+ },
+ {
+  "slug": "ankara-samsun-hizli-demir-yolu-projesinde-delice-corum-kesimi-40-i-asti",
+  "baslik": "Ankara-Samsun hızlı demir yolu projesinde Delice-Çorum kesimi %40’ı aştı",
+  "spot": "Ulaştırma ve Altyapı Bakanı Abdulkadir Uraloğlu, 293 kilometrelik hat için Delice-Çorum bölümünde yüzde 40'ı aşan ilerlemeyi duyurdu.",
+  "kategori": "Türkiye",
+  "altbilgi": "BTMEDYA · 15 Ekim 2026",
+  "imza": "BTMEDYA HABER MERKEZİ",
+  "vurgu": {
+   "deger": "%40",
+   "etiket": "Delice–Çorum kesiminde ilerleme"
+  },
+  "force_regenerate": true
+ },
+ {
+  "slug": "bakan-kurum-cop31-de-antalya-icin-guclu-mutabakat-cagrisi-yapti",
+  "baslik": "Bakan Kurum COP31'de Antalya için güçlü mutabakat çağrısı yaptı",
+  "spot": "Antalya'da düzenlenen COP31 kapsamında 100'den fazla ülkenin katılımıyla Divan Toplantısı yapıldı. Bakan Murat Kurum, iklim değişikliğiyle mücadelede somut ve uygulanabilir bir yol haritası için uzlaşı vurgusu yaptı.",
+  "kategori": "Ekonomi",
+  "altbilgi": "BTMEDYA · 19 Kasım 2026",
+  "imza": "BTMEDYA HABER MERKEZİ",
+  "vurgu": {
+   "deger": "100'den fazla ülke",
+   "etiket": "COP31 katılımcı ülkeleri"
+  },
+  "force_regenerate": true
+ },
+ {
+  "slug": "balikesir-de-300-ogretmene-diyabet-egitimi-verildi",
+  "baslik": "Balıkesir'de 300 öğretmene diyabet eğitimi verildi",
+  "spot": "Balıkesir Üniversitesi ve İl Millî Eğitim Müdürlüğü, 14 Kasım Dünya Diyabet Günü kapsamında okul ortamında diyabet yönetimi ve acil müdahale eğitimi düzenledi.",
+  "kategori": "Sağlık",
+  "altbilgi": "BTMEDYA · 13 Kasım 2026",
+  "imza": "BTMEDYA HABER MERKEZİ",
+  "vurgu": {
+   "deger": "300 öğretmen",
+   "etiket": "diyabet eğitimi"
+  },
+  "force_regenerate": true
+ },
+ {
+  "slug": "baun-ogrencileri-literatur-kimya-tesislerinde-incelemelerde-bulundu",
+  "baslik": "BAÜN öğrencileri Literatür Kimya tesislerinde incelemelerde bulundu",
+  "spot": "Balıkesir Üniversitesi Susurluk Tarım ve Orman Meslek Yüksekokulu öğrencileri, kompozit sektöründeki üretim süreçlerini yerinde gözlemledi.",
+  "kategori": "Balıkesir",
+  "altbilgi": "BTMEDYA · 11 Kasım 2026",
+  "imza": "BTMEDYA HABER MERKEZİ",
+  "vurgu": {
+   "deger": "ÜRETİM",
+   "etiket": "Susurluk'ta tesis incelemesi"
+  },
+  "force_regenerate": true
+ },
+ {
+  "slug": "balikesir-buyuksehir-belediye-meclisi-kasim-toplantisi-12-kasim-2026",
+  "baslik": "Balıkesir Büyükşehir Belediye Meclisi 12 Kasım’da toplanacak",
+  "spot": "Balıkesir Büyükşehir Belediye Meclisinin kasım ayı olağan toplantısının ilk birleşimi 12 Kasım 2026 tarihinde yapılacak.",
+  "kategori": "Yerel Yönetimler",
+  "altbilgi": "BTMEDYA · 30 Ekim 2026",
+  "imza": "BTMEDYA HABER MERKEZİ",
+  "vurgu": {
+   "deger": "12 Kasım",
+   "etiket": "meclis toplantısı"
+  },
+  "force_regenerate": true
+ },
+ {
+  "slug": "balikesirde-ulasim-zammi-aylik-masraf-hesabi",
+  "baslik": "Balıkesir’de Ulaşım Zammının Aylık Maliyeti: 352 TL Fark",
+  "spot": "Yerel yayınlarda aktarılan tarife rakamlarına göre, ayda 22 iş günü boyunca günde iki kez otobüs kullanan bir tam yolcunun aylık hesabı 1.408 TL’den 1.760 TL’ye çıkıyor. Yeni ücretlerin yürürlük tarihi bu taramada resmî duyuruyla doğrulanmadı.",
+  "kategori": "Balıkesir · Ekonomi",
+  "altbilgi": "BTMEDYA · 28 Ekim 2026",
+  "imza": "BTMEDYA HABER MERKEZİ",
+  "vurgu": {
+   "deger": "352 TL",
+   "etiket": "aylık hesap farkı"
+  },
+  "force_regenerate": true
+ },
+ {
+  "slug": "balikesir-de-kuvvetli-saganak-alarmi-bazi-ilcelerde-siddetli-yagis-bekleniyor-1145707527",
+  "baslik": "Balıkesir’e Kuvvetli Sağanak Uyarısı: Sel ve Su Baskını Riskine Dikkat",
+  "spot": "Balıkesir’de kuvvetli sağanak ihtimali için uyarı yapıldı. Kuzey ve batı kesimlerde metrekareye 21–50 kilogram yağış ihtimaline dikkat çekildi.",
+  "kategori": "Balıkesir",
+  "altbilgi": "BTMEDYA · 28 Ekim 2026",
+  "imza": "BTMEDYA HABER MERKEZİ",
+  "vurgu": {
+   "deger": "21–50 kg",
+   "etiket": "olası yağış miktarı"
+  },
+  "force_regenerate": true
+ },
+ {
+  "slug": "bakan-kurum-iklim-sentunalinin-yer-aldigi-cop31-klibini-paylasti",
+  "baslik": "Bakan Kurum, milli sporcu İklim Şentunalı'nın yer aldığı COP31 klibini paylaştı",
+  "spot": "Bakan Murat Kurum, milli buz patenci İklim Şentunalı'nın eriyen buz üzerinde performans sergilediği tanıtım filmini sosyal medyada paylaştı.",
+  "kategori": "Gündem",
+  "altbilgi": "BTMEDYA · 2 Kasım 2026",
+  "imza": "BTMEDYA HABER MERKEZİ",
+  "vurgu": {
+   "deger": "COP31",
+   "etiket": "iklim temalı tanıtım filmi"
+  },
+  "force_regenerate": true
  }
 ]
