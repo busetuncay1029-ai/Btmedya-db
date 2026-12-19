@@ -138,7 +138,7 @@ async function log(env,runId,action,target,status,reason,detail={}){
 
 function categoryFor(candidate){
   const c=String(candidate?.category||"Gündem");
-  const raw=String(candidate?.title||"")+" "+String(candidate?.excerpt||"");
+  const raw=String(candidate?.title||"")+" "+String(candidate?.excerpt||"")+" "+String(candidate?.article_text||"");
   const normalized=(v)=>String(v||"").toLocaleLowerCase("tr-TR").normalize("NFKD").replace(/[\u0300-\u036f]/g,"");
   const category=normalized(c), story=normalized(raw), source=normalized(candidate?.source_url||candidate?.link||"");
   // Kurumsal kaynakların teknik etiketlerini editoryal kategoriye dönüştür.
@@ -183,22 +183,26 @@ function mediaUrl(key){
 }
 async function aiDraft(env,candidate){
   const title=String(candidate.title||"").trim();
-  const excerpt=String(candidate.excerpt||"").trim();
+  const sourceMaterial=String(candidate.article_text||candidate.excerpt||"").trim();
+  const excerpt=String(candidate.excerpt||sourceMaterial).trim();
   const source=String(candidate.source_url||candidate.link||"").trim();
   if(env.AI){
     try{
       const prompt=[
         "BTMEDYA otomatik editör taslağısın.",
-        "Yalnız aşağıdaki kaynak başlığı ve kaynak özetindeki olguları kullan.",
-        "Yeni bilgi, rakam, kişi, tarih veya yorum uydurma.",
-        "Kaynakta bulunmayan ayrıntıyı yazma.",
+        "Yalnız aşağıdaki kaynak metninde açıkça bulunan olguları kullan.",
+        "Yeni bilgi, rakam, kişi, tarih, kurum, alıntı veya yorum uydurma.",
+        "Kaynağın desteklemediği ayrıntıyı yazma; aynı bilgiyi farklı cümlelerle tekrar ederek uzatma.",
+        "Başlık 10-65 karakter, spot 50-170 karakter olsun.",
+        "Kaynak yeterli olgusal ayrıntı içeriyorsa gövdeyi en az 250 kelime ve en az 4 ayrı paragraf halinde yaz.",
+        "Kaynak bu uzunluğu desteklemiyorsa metni uydurarak uzatma; mevcut olgularla sınırlı kal. Yayın kalite kapısı kısa metni taslakta tutacaktır.",
         "Türkçe JSON döndür: title, excerpt, body, social_caption.",
-        "body 3-5 kısa paragraf olsun.",
+        "body 4-6 paragraf olsun; her paragraf tek ana fikri taşısın.",
         "Kaynak bağlantısını metin içinde belirtme; ayrı source_url alanında tutulacak.",
         "Bu otomatik taslak yayına hazır kabul edilmemeli.",
         "",
         "Kaynak başlığı: "+title,
-        "Kaynak özeti: "+excerpt,
+        "Kaynak metni: "+sourceMaterial.slice(0,10000),
         "Kaynak URL: "+source
       ].join("\n");
       const r=await env.AI.run("@cf/openai/gpt-oss-120b",{messages:[
@@ -516,7 +520,7 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
   if(env.DB){
     const selectCandidates=async(minimumScore,limit=policy.maxItemsPerRun)=>{
       const query=await env.DB.prepare(
-        "SELECT ni.* FROM news_intelligence ni LEFT JOIN news n ON n.source_url=ni.source_url WHERE n.id IS NULL AND ni.status='new' AND ni.score>=? AND julianday(ni.first_seen_at)>=julianday('now','-48 hours') ORDER BY ni.score DESC, ni.updated_at DESC LIMIT ?"
+        "SELECT ni.* FROM news_intelligence ni LEFT JOIN news n ON n.source_url=ni.source_url WHERE n.id IS NULL AND ni.status='new' AND ni.score>=? AND julianday(ni.first_seen_at)>=julianday('now','-48 hours') AND (length(trim(COALESCE(ni.article_text,'')))>=600 OR length(trim(COALESCE(ni.excerpt,'')))>=600) ORDER BY ni.score DESC, ni.updated_at DESC LIMIT ?"
       ).bind(minimumScore,limit).all().catch(()=>({results:[]}));
       return query.results||[];
     };
@@ -550,7 +554,7 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
     : Math.max(1,Math.min(12,Number(limit)||policy.maxItemsPerRun));
   for(const candidate of candidates.slice(0,processLimit)){
     i++;
-    const sensitive=sensitiveText(candidate.title,candidate.excerpt);
+    const sensitive=sensitiveText(candidate.title,String(candidate.excerpt||"")+" "+String(candidate.article_text||""));
     const category=categoryFor(candidate);
     const tier=String(candidate.source_tier||"discovery");
     let auto=(policy.autoPublish || env.BTMEDYA_AUTO_PUBLISH==='true') &&
