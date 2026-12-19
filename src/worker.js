@@ -1935,7 +1935,10 @@ async function autoPrepareSocialDrafts(env, limit=3){
         'facebook-post':'facebook','instagram-post':'instagram',tiktok:'tiktok',youtube:'youtube'
       }[x])).filter(Boolean);
       if(ayar.otomatikPlanla && nativeNetworks.length){
-        const native=await queueAutopilotSocial(env,{title:n.title,body,mediaKey,sourceSlug:n.slug,networks:nativeNetworks});
+        const native=await queueAutopilotSocial(env,{
+          title:n.title,body,mediaKey,sourceSlug:n.slug,networks:nativeNetworks,
+          workspace_type:"agency",workspace_id:"btmedya-haber"
+        });
         if(native.queued>0 || native.duplicate){
           made++; result.created++; result.native_queued=(result.native_queued||0)+Number(native.queued||0);
           result.items.push({slug:n.slug,status:native.duplicate?'native-duplicate':'native-queued',queued:native.queued||0,reason:native.reason||''});
