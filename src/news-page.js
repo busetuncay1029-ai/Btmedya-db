@@ -143,10 +143,13 @@ export function renderNewsPage(n, origin, vlib, related=[]){
 </div>
 ${kanal?`<p class="video-credit">Video ${esc(kanal)} kanalında yayında. <a href="https://www.youtube.com/watch?v=${esc(vid)}" target="_blank" rel="noopener">YouTube'da aç ↗</a></p>`:''}` : '';
 
+  const kapakAciklama = String(n.kapak_turu||'') === 'grafik'
+    ? 'BTMEDYA özgün editoryal grafik · gerçek fotoğraf değildir'
+    : 'BTMEDYA · Haber: ' + String(n.author||'BTMEDYA');
   const kapakBlok = kapak ? `
 <figure class="article-cover-wrap">
   <img class="article-cover" src="${esc(kapak)}" alt="${esc(baslik)}" loading="eager" decoding="async" width="1200" height="675">
-  <figcaption>BTMEDYA · Haber: ${esc(n.author||"BTMEDYA")}</figcaption>
+  <figcaption>${esc(kapakAciklama)}</figcaption>
 </figure>` : '';
 
   // Videolu haberler icin VideoObject: Google video aramasinda gorunur olur.
