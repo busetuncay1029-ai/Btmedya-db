@@ -1471,8 +1471,16 @@ async function mediaApi(request, env){
         console.error('[public-media] R2 direct liste okunamadı:',e?.message||e);
       }
     }
-    const seen=new Set(r2Items.map(x=>x.url));
-    const items=[...r2Items,...staticItems.filter(x=>!seen.has(x.url))].slice(0,limit);
+    // Curated GitHub-static media metadata (vitrin order, editorial title,
+    // video poster, visibility) must not be truncated behind a large R2 list.
+    // The previous R2-first concatenation could fill all 200 slots before any
+    // static item was appended, silently dropping sira/poster from the API.
+    const staticKeys=new Set(staticItems.map(x=>String(x.key||'').replace(/^static\\//,'')));
+    const staticUrls=new Set(staticItems.map(x=>x.url));
+    const uniqueR2=r2Items.filter(x=>
+      !staticKeys.has(String(x.key||'')) && !staticUrls.has(x.url)
+    );
+    const items=[...staticItems,...uniqueR2].slice(0,limit);
     return json({
       brand:'BTMedya',
       generated_at:new Date().toISOString(),
