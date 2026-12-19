@@ -1742,7 +1742,8 @@ async function mediaApi(request, env){
    kategori-haber / -medya / -prod yuvalari ayni nedenle kaldirildi. */
 const SITE_SLOTS=[
   // slug              bolum                       tur     oran    onerilen      notu
-  ['hero-video',      'Giriş filmi',              'video','16:9','1920x1080','Anasayfanın ilk sahnesi. En fazla 30 sn.'],
+  ['hero-video',      'Giriş filmi',              'video','16:9','1920x1080','Masaüstü ana sayfa açılışı. En fazla 30 sn.'],
+  ['hero-video-mobile','Mobil giriş filmi',         'video','9:16','1080x1920','Yalnız mobil ana sayfa açılışı. En fazla 30 sn.'],
   ['hero-poster',     'Giriş kapak karesi',       'image','16:9','1920x1080','Film inmeden önce görünen kare.'],
   ['portre-buse',     'Buse Tuncay portresi',     'image','4:5', '1200x1500','Kuruluş hikâyesi bölümü. Gerçek fotoğraf.'],
   ['og-image',        'Sosyal paylaşım görseli',  'image','16:9','1200x630', 'Anasayfa WhatsApp, X ve Facebook paylaşım kapağı.'],
