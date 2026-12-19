@@ -75,6 +75,34 @@
   let p=dikeyMi()?PLAN.dikey:PLAN.genis;
   const izlendi=(()=>{try{return !ozelFilm&&sessionStorage.getItem('bt-giris-v5')==='1';}catch(e){return false;}})();
   const azHareket=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let mobilYuvaAktif=false, sesDugmesi=null;
+  const sesKontroluGuncelle=()=>{
+    if(!sesDugmesi)return;
+    sesDugmesi.hidden=!mobilYuvaAktif||!dikeyMi()||bitti;
+    sesDugmesi.textContent=film.muted?'SESİ AÇ':'SESİ KAPAT';
+    sesDugmesi.setAttribute('aria-label',film.muted?'Giriş videosunun sesini aç':'Giriş videosunun sesini kapat');
+    sesDugmesi.setAttribute('aria-pressed',String(!film.muted));
+    sesDugmesi.classList.toggle('is-acik',!film.muted);
+  };
+  const sesKontroluKur=()=>{
+    if(sesDugmesi)return;
+    sesDugmesi=document.createElement('button');
+    sesDugmesi.type='button';
+    sesDugmesi.className='giris-v5-ses';
+    sesDugmesi.textContent='SESİ AÇ';
+    sesDugmesi.setAttribute('aria-label','Giriş videosunun sesini aç');
+    sesDugmesi.setAttribute('aria-pressed','false');
+    sesDugmesi.addEventListener('click',()=>{
+      film.muted=!film.muted;
+      if(!film.muted){
+        const oynatma=film.play();
+        if(oynatma&&oynatma.catch)oynatma.catch(()=>{film.muted=true;sesKontroluGuncelle();});
+      }
+      sesKontroluGuncelle();
+    });
+    kok.appendChild(sesDugmesi);
+    film.addEventListener('volumechange',sesKontroluGuncelle);
+  };
 
   const katman=document.createElement('div');
   katman.className='giris-v5-katman';
@@ -144,8 +172,10 @@
     const W=kok.clientWidth||innerWidth, H=kok.clientHeight||innerHeight;
     const kapla=Math.max(W/p.en,H/p.boy), sigdir=Math.min(W/p.en,H/p.boy);
     const kesik=1-Math.min(W/(p.en*kapla),H/(p.boy*kapla));
-    const s=kesik>0.06?sigdir:kapla;
-    film.style.objectFit=kesik>0.06?'contain':'cover';
+    // Özel 9:16 mobil film tam ekranı doldurur; kadraj içindeki metinler
+    // videonun parçasıdır ve ayrı dokunma alanı kullanılmaz.
+    const s=p.tamEkran?kapla:(kesik>0.06?sigdir:kapla);
+    film.style.objectFit=p.tamEkran?'cover':(kesik>0.06?'contain':'cover');
     return {s,ox:(W-p.en*s)/2,oy:(H-p.boy*s)/2};
   };
   const yerlestir=()=>{
@@ -185,6 +215,7 @@
     govde.classList.remove('bt-clean-intro-active');
     govde.classList.add('film-bitti');
     panelAc();
+    sesKontroluGuncelle();
     zaman();
   };
   // Son karta atla: kaydırma/kaydırma hareketi, Esc ya da aynı oturumda dönüş.
@@ -231,7 +262,13 @@
     const masaustu=ata('hero-video','genis');
     const mobil=ata('hero-video-mobile','dikey');
     if(!masaustu&&!mobil)return false;
+    mobilYuvaAktif=mobil;
+    if(mobil){
+      PLAN.dikey={...PLAN.dikey,en:1080,boy:1920,tamEkran:true};
+      sesKontroluKur();
+    }
     p=dikeyMi()?PLAN.dikey:PLAN.genis;
+    sesKontroluGuncelle();
     kur();
     yukle();
     if(izlendi||azHareket){bitti=false;film.addEventListener('loadedmetadata',sonaAtla,{once:true});}
@@ -246,6 +283,7 @@
     const yeni=dikeyMi()?PLAN.dikey:PLAN.genis;
     if(yeni!==p&&!bitti&&film.currentTime<1){p=yeni;kur();yukle();oynat();return;}
     yerlestir();
+    sesKontroluGuncelle();
   },{passive:true});
   film.addEventListener('loadedmetadata',yerlestir);
   film.addEventListener('timeupdate',zaman);
