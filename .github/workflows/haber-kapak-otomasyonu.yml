@@ -7,12 +7,20 @@ name: BTMedya haber kapak otomasyonu
 # gerçek rakamla kapak üretir ve main'e commit eder. Workers Builds dağıtınca
 # kapakSec (src/worker.js) gerçek kapağı otomatik servis eder.
 #
-# Döngü yok: tetikleyici yalnız zamanlı (schedule) ve manuel (dispatch);
-# push'la kendini tetiklemez. Yalnız public/assets/haber-kapak,
+# Kapak planı veya üretici main'e güncellendiğinde de çalışır. Sonucu main'e
+# push etmez; imzalı otomasyon dalına PR açar, böylece tekrar döngüsü oluşmaz. Yalnız public/assets/haber-kapak,
 # public/assets/sosyal-kart, public/data/*.json ve Balıkesir haberleri için
 # indirilen Commons yer fotoğraflarını (tools/temsili-kaynak) yazar.
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "public/data/haber-kapak-plani.json"
+      - "tools/kapak-otomasyonu.py"
+      - "tools/haber-kapagi.py"
+      - ".github/workflows/haber-kapak-otomasyonu.yml"
   schedule:
     # Sabah Masası 05:00 UTC (08:00 İstanbul) çalışır; geçmişte kapaksız
     # kalanlar ve gün içindeki yeni haberler için her saat süpürür.
