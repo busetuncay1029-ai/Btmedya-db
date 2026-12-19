@@ -1,8 +1,11 @@
 name: BTMEDYA Production Verify
 
 on:
-  # Production deploy is handled by Cloudflare Workers Builds on main.
-  # This workflow remains available for explicit/manual production verification.
+  # Cloudflare Workers Builds is the sole deployer. This workflow verifies
+  # the live production Worker after every main push and can also be run manually.
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -322,17 +325,18 @@ jobs:
           home_type="$(curl --resolve "btmedya.com.tr:443:$HOME_IP" -sS -o /dev/null -w "%{content_type}" --max-time 30 https://btmedya.com.tr/)"
           echo "SMOKE home content-type: $home_type"
           echo "$home_type" | grep -qi "^text/html"
+          # Verify stable newsroom/navigation markers rather than a dated
+          # revision string, a specific video cache-buster, or social profile URLs.
+          # Cloudflare Workers Builds and GitHub Actions start in parallel; the
+          # retry loop allows the edge cache to converge without hiding a bad page.
           live_markers=(
-            "name=\"btmedya-live-revision\" content=\"2026-10-21-hero-csp-h1-repair1\""
-            "data-genis=\"/assets/media/web/btmedya-giris-v7-ses-genis.mp4?v=20261014-1\""
-            "<h1 id=\"hero-paths-title\">BALIKESİR'DE"
-            "GERÇEK ÇEKİM"
-            "AI ÜRETİMİ"
-            "Kaynak Masası"
-            "https://www.instagram.com/btmedyajans/"
-            "https://tr.linkedin.com/in/buse-tuncay-6b217623"
-            "meta name=\"color-scheme\" content=\"dark\""
-            "meta name=\"referrer\" content=\"strict-origin-when-cross-origin\""
+            'Bölümünü seç'
+            'HABER'
+            'SOSYAL MEDYA'
+            'PRODÜKSİYON'
+            'href="/haberler/"'
+            'href="/sosyal-medya/"'
+            'href="/video-produksiyon/"'
           )
 
           live_ok=0
