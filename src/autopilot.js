@@ -139,7 +139,7 @@ async function log(env,runId,action,target,status,reason,detail={}){
 function categoryFor(candidate){
   const c=String(candidate?.category||"Gündem");
   const raw=String(candidate?.title||"")+" "+String(candidate?.excerpt||"");
-  const normalized=(v)=>String(v||"").toLocaleLowerCase("tr-TR").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"");
+  const normalized=(v)=>String(v||"").toLocaleLowerCase("tr-TR").normalize("NFKD").replace(/[\u0300-\u036f]/g,"");
   const category=normalized(c), story=normalized(raw), source=normalized(candidate?.source_url||candidate?.link||"");
   // Kurumsal kaynakların teknik etiketlerini editoryal kategoriye dönüştür.
   if(/tto|teknoloji transfer|teknopark|patent|inovasyon|yenilikci proje/.test(story)) return "Teknoloji";
@@ -164,7 +164,7 @@ function safeSlug(s){
 
 function sensitiveText(title,excerpt){ return SENSITIVE.test(String(title||"")+" "+String(excerpt||"")); }
 function categoryCoverKey(category){
-  const c=String(category||"").toLocaleLowerCase("tr-TR").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"");
+  const c=String(category||"").toLocaleLowerCase("tr-TR").normalize("NFKD").replace(/[\u0300-\u036f]/g,"");
   const slug=/spor/.test(c)?"spor"
     :/ekonomi|ticaret|tarim|fiyat|emlak/.test(c)?"ekonomi"
     :/egitim|universite|yok|rektor|fakulte|kampus|ogrenci|ogretim/.test(c)?"egitim"
