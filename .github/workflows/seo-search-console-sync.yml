@@ -34,9 +34,23 @@ jobs:
         env:
           BASE_URL: https://btmedya.com.tr
         run: node tools/seo-quality-gate.mjs
+      - name: Detect Search Console credentials
+        id: gsc_config
+        env:
+          GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SEARCH_CONSOLE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          if [ -n "$GSC_SERVICE_ACCOUNT_JSON" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "Search Console service-account credentials are configured."
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Google API submission skipped: GOOGLE_SEARCH_CONSOLE_SERVICE_ACCOUNT_JSON is not configured."
+          fi
+
       - name: Create Google access token when configured
         id: gsc_auth
-        if: ${{ env.GSC_SERVICE_ACCOUNT_JSON != '' }}
+        if: steps.gsc_config.outputs.configured == 'true'
         env:
           GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SEARCH_CONSOLE_SERVICE_ACCOUNT_JSON }}
         run: |
@@ -62,7 +76,7 @@ jobs:
       - name: Submit sitemaps to Google Search Console
         if: ${{ steps.gsc_auth.outcome == 'success' }}
         env:
-          GSC_PROPERTY: ${{ secrets.GSC_PROPERTY || 'sc-domain:btmedya.com.tr' }}
+          GSC_PROPERTY: ${{ secrets.GSC_PROPERTY || 'https://btmedya.com.tr/' }}
         run: |
           set -euo pipefail
           python3 - "$GSC_PROPERTY" <<'PY'
