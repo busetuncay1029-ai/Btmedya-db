@@ -170,6 +170,14 @@ tara('public'); tara('src');
     const havuz = Object.fromEntries(JSON.parse(readFileSync(havuzYol, 'utf8')).map(k => [k.ad, k]));
     const kaynak = JSON.parse(readFileSync(kaynakYol, 'utf8'));
     for (const h of plan) {
+      // force_regenerate, üretim hattında sıraya alınmış bir kapağı belirtir.
+      // Bu durumda kaynak haritası henüz yazılmamış olabilir; bunu hata değil,
+      // açık bekleme durumu olarak raporla. İşaret başarılı üretimden sonra
+      // otomasyon tarafından silinir ve sonraki denetim normal eşleşmeyi zorunlu tutar.
+      if (h.force_regenerate === true) {
+        console.warn(`KAPAK_BEKLEMEDE: ${h.slug} için özgün BTMEDYA grafik kapağı üretim kuyruğunda.`);
+        continue;
+      }
       const kare = havuz[h.foto || ''];
       // Vurgu alanı olan kapaklar fotoğraf değil bilgi kartıdır; üretici
       // bunları "grafik" olarak kaydeder. Temsili/arsiv fotoğraflarda ise
