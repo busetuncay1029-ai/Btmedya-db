@@ -44,7 +44,16 @@ function rssItems(xml){
     const pick=tag=>{const m=b.match(new RegExp('<'+tag+'(?:\\s[^>]*)?>([\\s\\S]*?)<\\/'+tag+'>','i'));return m?strip(m[1]):''};
     let link=pick('link');
     if(!link){const m=b.match(/<link[^>]+href=["']([^"']+)["']/i);link=m?m[1]:''}
-    const title=pick('title'), description=pick('description')||pick('summary')||pick('content'), date=pick('pubDate')||pick('published')||pick('updated');
+    const title=pick('title');
+    // Many publisher feeds put only a short teaser in <description> and the
+    // full readable article body in content:encoded or <content>. Prefer the
+    // longest available source-provided field; never scrape or invent text
+    // from Google News redirects or competitor pages here.
+    const description=[pick('content:encoded'),pick('content'),pick('summary'),pick('description')]
+      .map(value=>safeText(value,6000))
+      .filter(Boolean)
+      .sort((a,b)=>b.length-a.length)[0]||'';
+    const date=pick('pubDate')||pick('published')||pick('updated');
     if(title&&/^https?:\/\//.test(link)) out.push({title:title.slice(0,240),link:link.slice(0,2000),description:description.slice(0,1800),date});
   }
   return out;
