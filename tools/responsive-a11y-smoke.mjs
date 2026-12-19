@@ -84,7 +84,7 @@ for (const vp of viewports) {
           poster:v.poster||'',
           hasFallbackPanel:!!document.querySelector('.bt-clean-finish-panel'),
           alanlar:[...document.querySelectorAll('.giris-v5-alan')].map(a=>({ad:a.getAttribute('aria-label')||'',href:a.getAttribute('href')||''})),
-          panel:[...document.querySelectorAll('.giris-v5-kat a')].map(a=>({href:a.getAttribute('href')||'',label:(a.innerText||a.getAttribute('aria-label')||'').trim()})),
+          panel:[...document.querySelectorAll('.giris-v5-kat a')].map(a=>({href:a.getAttribute('href')||'',label:(a.getAttribute('aria-label')||a.textContent||'').replace(/\s+/g,' ').trim()})),
           sessiz:v.muted
         }));
         const sourcePath=media.source ? new URL(media.source,BASE).pathname : '';
