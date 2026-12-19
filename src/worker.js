@@ -1475,7 +1475,10 @@ async function mediaApi(request, env){
     // video poster, visibility) must not be truncated behind a large R2 list.
     // The previous R2-first concatenation could fill all 200 slots before any
     // static item was appended, silently dropping sira/poster from the API.
-    const staticKeys=new Set(staticItems.map(x=>String(x.key||'').replace(/^static\\//,'')));
+    const staticKeys=new Set(staticItems.map(x=>{
+      const key=String(x.key||'');
+      return key.startsWith('static/')?key.slice(7):key;
+    }));
     const staticUrls=new Set(staticItems.map(x=>x.url));
     const uniqueR2=r2Items.filter(x=>
       !staticKeys.has(String(x.key||'')) && !staticUrls.has(x.url)
