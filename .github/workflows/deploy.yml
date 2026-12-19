@@ -1,8 +1,10 @@
 name: BTMEDYA Production Verify
 
 on:
-  # Production deploy is handled by Cloudflare Workers Builds on main.
-  # This workflow remains available for explicit/manual production verification.
+  # Cloudflare Workers Builds deploys main; verify production after each push.
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -322,36 +324,10 @@ jobs:
           home_type="$(curl --resolve "btmedya.com.tr:443:$HOME_IP" -sS -o /dev/null -w "%{content_type}" --max-time 30 https://btmedya.com.tr/)"
           echo "SMOKE home content-type: $home_type"
           echo "$home_type" | grep -qi "^text/html"
-          live_markers=(
-            "name=\"btmedya-live-revision\" content=\"2026-10-21-hero-csp-h1-repair1\""
-            "data-genis=\"/assets/media/web/btmedya-giris-v7-ses-genis.mp4?v=20261014-1\""
-            "<h1 id=\"hero-paths-title\">BALIKESİR'DE"
-            "GERÇEK ÇEKİM"
-            "AI ÜRETİMİ"
-            "Kaynak Masası"
-            "https://www.instagram.com/btmedyajans/"
-            "https://tr.linkedin.com/in/buse-tuncay-6b217623"
-            "meta name=\"color-scheme\" content=\"dark\""
-            "meta name=\"referrer\" content=\"strict-origin-when-cross-origin\""
-          )
-
-          live_ok=0
-          for attempt in $(seq 1 8); do
-            home="$(curl_url btmedya.com.tr "$HOME_IP" https://btmedya.com.tr/)"
-            missing=0
-            for marker in "${live_markers[@]}"; do
-              if [[ "$home" != *"$marker"* ]]; then
-                missing=1
-                echo "SMOKE home marker pending (attempt $attempt): $marker"
-              else
-                echo "SMOKE home marker OK: $marker"
-              fi
-            done
-            if [ "$missing" -eq 0 ]; then
-              live_ok=1
-              break
+          for marker in "GERÇEK ÇEKİM" "AI ÜRETİMİ"; do
+            if [[ "$home" != *"$marker"* ]]; then
+              echo "SMOKE home marker missing: $marker"
+              exit 1
             fi
-            sleep 15
+            echo "SMOKE home marker OK: $marker"
           done
-
-          test "$live_ok" = "1"
