@@ -84,7 +84,7 @@ for (const vp of viewports) {
           poster:v.poster||'',
           hasFallbackPanel:!!document.querySelector('.bt-clean-finish-panel'),
           alanlar:[...document.querySelectorAll('.giris-v5-alan')].map(a=>({ad:a.getAttribute('aria-label')||'',href:a.getAttribute('href')||''})),
-          panel:[...document.querySelectorAll('.giris-v5-kat a')].map(a=>a.getAttribute('href')||''),
+          panel:[...document.querySelectorAll('.giris-v5-kat a')].map(a=>({href:a.getAttribute('href')||'',label:(a.innerText||a.getAttribute('aria-label')||'').trim()})),
           sessiz:v.muted
         }));
         const sourcePath=media.source ? new URL(media.source,BASE).pathname : '';
@@ -96,11 +96,24 @@ for (const vp of viewports) {
         if(!kaynakTamam) failures.push('mobile home hero selected unexpected film source '+(sourcePath||'NONE'));
         if(!posterPath.endsWith(beklenen[1])) failures.push('mobile home hero selected unexpected poster '+(posterPath||'NONE'));
         if(v5){
-          const hedefler=new Set(media.alanlar.map(a=>a.href));
-          if(media.alanlar.length<3||media.alanlar.some(a=>!a.ad)||!['/haberler/','/sosyal-medya/','/video-produksiyon/'].every(h=>hedefler.has(h)))
-            failures.push('mobile home intro v5 options missing or unnamed '+JSON.stringify(media.alanlar));
-          if(!['/haberler/','/sosyal-medya/','/video-produksiyon/'].every(h=>media.panel.includes(h)))
-            failures.push('mobile home intro v5 end-of-film section panel missing '+JSON.stringify(media.panel));
+          const required=['/haberler/','/sosyal-medya/','/video-produksiyon/'];
+          const panelHedefleri=new Set(media.panel.map(a=>a.href));
+          if(required.some(h=>!panelHedefleri.has(h))||media.panel.some(a=>!a.label))
+            failures.push('mobile home intro v5 end-of-film section panel missing or unnamed '+JSON.stringify(media.panel));
+
+          // The deployed v7 film is a deliberately custom, full-screen encode.
+          // giris-v5.js suppresses timed invisible hotspots for v6/v7 assets
+          // because their on-screen labels do not match the old v5 frame map.
+          // The static, labelled end panel remains the accessible navigation.
+          // Legacy v5 films still require the three timed, labelled hotspots.
+          const v7Film=/\/btmedya-giris-v7-ses-(?:dikey|genis)\.(?:mp4|webm)$/i.test(sourcePath);
+          if(!v7Film){
+            const hedefler=new Set(media.alanlar.map(a=>a.href));
+            if(media.alanlar.length<3||media.alanlar.some(a=>!a.ad)||required.some(h=>!hedefler.has(h)))
+              failures.push('mobile home intro v5 timed options missing or unnamed '+JSON.stringify(media.alanlar));
+          }else if(media.alanlar.length){
+            failures.push('mobile home v7 film must use the static end panel, not stale v5 hotspots '+JSON.stringify(media.alanlar));
+          }
           if(!media.sessiz) failures.push('mobile home intro v5 film is not muted');
         }else if(!media.hasFallbackPanel) failures.push('mobile home hero has no static finish/fallback panel');
       }else{
