@@ -38,6 +38,15 @@ body{background:#05070a}
 .cv-bottom{display:flex;justify-content:space-between;align-items:end;gap:30px;padding-top:60px}.cv-bottom h2{font-family:"Bricolage Grotesque","Space Grotesk",sans-serif;font-size:clamp(3rem,8vw,8rem);line-height:.82;letter-spacing:-.07em;margin:0}.cv-bottom p{max-width:500px;color:var(--bt-muted);line-height:1.7}
 @media(max-width:900px){.cv-hero,.cv-about{grid-template-columns:1fr}.cv-portrait,.cv-portrait img{min-height:420px}.cv-work-grid{grid-template-columns:1fr 1fr}.cv-designs{grid-template-columns:1fr 1fr}.cv-bottom{display:block}}
 @media(max-width:620px){.cv-page{padding-left:18px;padding-right:18px}.cv-hero{padding-top:48px}.cv-work-grid,.cv-proof{grid-template-columns:1fr}.cv-head{display:block}.cv-section{padding:56px 0}.cv-hero h1{font-size:clamp(3.6rem,18vw,6rem)}}
+.cv-resume{display:grid;grid-template-columns:.9fr 1.1fr;gap:14px;margin-top:24px}
+.cv-resume-card{border:1px solid var(--bt-line);padding:26px;background:linear-gradient(145deg,#101721,#080b10)}
+.cv-resume-card h3{font-family:"Bricolage Grotesque","Space Grotesk",sans-serif;font-size:1.45rem;margin:0 0 16px}
+.cv-resume-card p,.cv-resume-card li{color:var(--bt-muted);line-height:1.75}
+.cv-resume-card ul{padding-left:20px;margin:8px 0}
+.cv-resume-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.cv-resume-tags span{border:1px solid var(--bt-line);padding:7px 10px;color:#dce3ec;font-size:.75rem;letter-spacing:.04em}
+.cv-resume-note{margin-top:16px;color:var(--bt-muted);font-size:.82rem;line-height:1.65}
+@media(max-width:900px){.cv-resume{grid-template-columns:1fr}}
 </style>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"ProfilePage","name":"Buse Tuncay | Gazeteci Portföyü","url":"https://btmedya.com.tr/portfoy/buse-tuncay/","mainEntity":{"@type":"Person","name":"Buse Tuncay","jobTitle":"Gazeteci","sameAs":["https://tr.linkedin.com/in/buse-tuncay-6b217623","https://www.instagram.com/busetuncayy10/","https://www.youtube.com/@BTmedyaAjans","https://www.instagram.com/btmedyajans/"]}}
@@ -134,6 +143,32 @@ body{background:#05070a}
     <img src="/assets/haber-kapak/balikesir-muay-thai-de-dunya-arenasinda.webp" alt="Haber kapağı örneği" loading="lazy" width="1200" height="675">
     <img src="/assets/haber-kapak/el-emegi-yorganlar-artik-isitmiyor.webp" alt="Haber kapağı örneği" loading="lazy" width="1200" height="675">
     <img src="/assets/portfoy-youtube/3CVoXU2xaWI.webp" alt="Video haber kapağı örneği" loading="lazy" width="640" height="360">
+  </div>
+</section>
+
+<section class="cv-section" id="ozgecmis" aria-labelledby="ozgecmis-baslik">
+  <div class="cv-head"><div><div class="cv-kicker">05 / PROFESYONEL ÖZGEÇMİŞ</div><h2 id="ozgecmis-baslik">YETKİNLİK.<br>DENEYİM.</h2></div><p>Buse Tuncay'ın paylaştığı özgeçmişte yer alan tasarım, editörlük ve dijital medya yetkinlikleri; BTMEDYA portföyünde erişilebilir ve okunabilir bir kariyer özeti olarak sunuluyor.</p></div>
+  <div class="cv-resume">
+    <div class="cv-resume-card">
+      <h3>Eğitim</h3>
+      <p><strong>Gümüşhane Üniversitesi</strong><br>Radyo, Sinema ve Televizyon — Lisans</p>
+      <h3 style="margin-top:26px">Mesleki alanlar</h3>
+      <ul>
+        <li>Gazetecilik, saha muhabirliği ve haber editörlüğü</li>
+        <li>Grafik tasarım ve görsel iletişim</li>
+        <li>Video prodüksiyonu, kurgu ve hareketli grafik</li>
+        <li>Sosyal medya yönetimi ve içerik planlama</li>
+        <li>SEO uyumlu dijital yayıncılık</li>
+      </ul>
+    </div>
+    <div class="cv-resume-card">
+      <h3>Yazılım ve üretim araçları</h3>
+      <p>Görsel tasarım, video kurgu, ses düzenleme ve dijital yayıncılık süreçlerinde kullanılan araçlar:</p>
+      <div class="cv-resume-tags">
+        <span>Adobe After Effects</span><span>Adobe Premiere Pro</span><span>Adobe Photoshop</span><span>Adobe Illustrator</span><span>Adobe InDesign</span><span>Adobe Animate</span><span>Adobe Audition</span><span>Microsoft Office</span>
+      </div>
+      <p class="cv-resume-note">Yetkinlikler; haber ve içerik üretimi, marka iletişimi, proje koordinasyonu, trend takibi, raporlama ve görsel/video tasarım süreçlerini kapsar.</p>
+    </div>
   </div>
 </section>
 
