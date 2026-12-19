@@ -16,7 +16,7 @@ function targetFile(path){
   if(p.startsWith('/haberler/')) {
     const slug=p.replace(/^\/haberler\//,'').replace(/\/$/,'');
     const cleanCategories=new Set(['balikesir','turkiye','dunya','gundem','ekonomi','kultur','yasam','egitim','saglik','spor','teknoloji']);
-    const districtSlug = p.match(/^\\/haberler\\/balikesir\\/([a-z]+)\\/$/);
+    const districtSlug = p.match(/^\/haberler\/balikesir\/([a-z]+)\/$/);
     const districtRoutes = new Set(['altieylul','karesi','ayvalik','balya','bandirma','bigadic','burhaniye','dursunbey','edremit','erdek','gomec','gonen','havran','ivrindi','kepsut','manyas','marmara','savastepe','sindirgi','susurluk']);
     if (districtSlug && districtRoutes.has(districtSlug[1])) return null;
     if(p==='/haberler/' || cleanCategories.has(slug)) return null;

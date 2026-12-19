@@ -71,6 +71,8 @@
   const playCue = async () => {
     await ensureContext();
     const myGeneration = ++generation;
+    master.gain.cancelScheduledValues(context.currentTime);
+    master.gain.setValueAtTime(0.58, context.currentTime);
     const offset = Math.max(0, Number(video.currentTime) || 0);
     const base = context.currentTime + 0.07;
     const bpm = 108;
@@ -153,6 +155,7 @@
   video.addEventListener('error', () => stop(true));
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stop(true);
+    else updateVisibility();
   });
   const updateVisibility = () => {
     if (reducedMotion || !isPortrait() || video.ended) stop(true);

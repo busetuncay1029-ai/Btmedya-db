@@ -58,6 +58,7 @@ jobs:
           node --check src/site-os.js
           node --check src/windsor-analytics.js
           node --check public/home.js
+          node --check public/giris-v5-audio.js
           node --check public/mobile-motion.js
           node --check public/admin/next-gen.js
           node --check public/admin/agency-os/agency-os.js
