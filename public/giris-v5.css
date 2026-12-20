@@ -126,3 +126,33 @@ body.bt-clean-intro-active main#icerik{transform:none!important;animation:none!i
 }
 @media (max-height:620px) and (max-aspect-ratio:4/5){.giris-v5-kat-ana b{font-size:26px}.giris-v5-kat-liste{gap:8px}}
 @media (prefers-reduced-motion:reduce){.giris-v5-kat *{animation:none!important;transition:none!important}.giris-v5-kat.is-acik{transition:none}}
+
+
+/* Mobile opening video: preserve native 9:16 image geometry and expose
+   high-contrast, thumb-sized category links without covering the face. */
+.bt-mobile-hero-categories{display:none}
+@media (max-width:720px),(max-aspect-ratio:4/5){
+  .giris-v5{position:relative;isolation:isolate;overflow:hidden;background:#050505}
+  .giris-v5>video{object-fit:contain!important;object-position:center center!important;background:#050505}
+  .bt-mobile-hero-categories{
+    position:absolute;z-index:8;left:12px;right:12px;bottom:max(14px,env(safe-area-inset-bottom));
+    display:grid;grid-template-columns:1fr;gap:8px;pointer-events:auto;
+  }
+  .bt-mobile-hero-categories a{
+    display:flex;align-items:center;gap:12px;min-height:48px;padding:0 16px;
+    border:1px solid rgba(255,255,255,.55);border-radius:12px;
+    background:rgba(5,8,12,.82);backdrop-filter:blur(10px);
+    color:#fff;text-decoration:none;box-shadow:0 8px 28px rgba(0,0,0,.24);
+    -webkit-tap-highlight-color:transparent;
+  }
+  .bt-mobile-hero-categories a span{font:800 11px/1 ui-monospace,monospace;color:#8feaff}
+  .bt-mobile-hero-categories a strong{font:800 13px/1.2 Manrope,system-ui,sans-serif;letter-spacing:.08em}
+  .bt-mobile-hero-categories a i{margin-left:auto;font-style:normal;font-size:18px;color:#8feaff}
+  .bt-mobile-hero-categories a:focus-visible{outline:3px solid #d9ff3f;outline-offset:3px}
+  .giris-v5-kat{display:none!important}
+  .giris-v5.is-bitti{height:100svh;min-height:100svh}
+}
+@media (max-width:380px){
+ .bt-mobile-hero-categories a{min-height:44px;padding:0 12px}
+ .bt-mobile-hero-categories a strong{font-size:11px}
+}
