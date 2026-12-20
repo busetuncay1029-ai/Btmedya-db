@@ -15,7 +15,7 @@
  *   node tools/medya-listesi.mjs           listeyi uretir
  *   node tools/medya-listesi.mjs --kontrol  uretmeden fark var mi bakar
  * ===================================================================== */
-import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, existsSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const VARLIK_KOK = 'public/assets';
@@ -90,7 +90,7 @@ export function listeUret(kok = VARLIK_KOK, ozelYol = OZEL) {
 
   const yollar = [...dosyalar(kok)]
     .map((y) => relative(kok, y).split('\\').join('/'))
-    .filter((y) => kasayaGirer(y) && !disarida.has(y))
+    .filter((y) => kasayaGirer(y) && !disarida.has(y) && statSync(join(kok, y)).size > 0)
     .sort();
 
   return yollar.map((yol, i) => ({

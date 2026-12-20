@@ -23,7 +23,7 @@ const satirlar = [
   { id: 4, slug: 'kapaksiz', title: 'Kapaksız', excerpt: '', body: 'x', category: 'Spor', status: 'published', published_at: '2026-10-04T02:00:00Z', cover_url: '/assets/paylasim/haberler.webp' }
 ];
 const env = {
-  DB: { prepare: () => ({ all: async () => ({ results: satirlar }), bind() { return this; } }) },
+  DB: { prepare: sql => ({ all: async () => ({ results: sql.includes('SELECT n.slug FROM news n JOIN') ? [] : satirlar }), bind() { return this; } }) },
   ASSETS: { fetch: async (r) => new Response(JSON.stringify(new URL(r.url).pathname === '/data/haber-kapak-kaynagi.json'
     ? { plakali: 'temsili', 'panel-secimi': 'temsili' }
     : [{ slug: 'arsiv-haber', title: 'Arşiv', body: ['eski gövde'], published_at: '2024-05-02T10:00:00Z' }]), { headers: { 'content-type': 'application/json' } }) }
