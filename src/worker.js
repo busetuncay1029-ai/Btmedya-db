@@ -1744,6 +1744,8 @@ const SITE_SLOTS=[
   // slug              bolum                       tur     oran    onerilen      notu
   ['hero-video',      'Giriş filmi',              'video','16:9','1920x1080','Masaüstü ana sayfa açılışı. En fazla 30 sn.'],
   ['hero-poster',     'Giriş kapak karesi',       'image','16:9','1920x1080','Film inmeden önce görünen kare.'],
+  ['hero-video-mobile','Mobil giriş filmi',       'video','9:16','720x1280','Mobil ana sayfa açılışı. En fazla 30 sn.'],
+  ['hero-poster-mobile','Mobil giriş kapak karesi','image','9:16','720x1280','Mobil film inmeden önce görünen kare.'],
   ['portre-buse',     'Buse Tuncay portresi',     'image','4:5', '1200x1500','Kuruluş hikâyesi bölümü. Gerçek fotoğraf.'],
   ['og-image',        'Sosyal paylaşım görseli',  'image','16:9','1200x630', 'Anasayfa WhatsApp, X ve Facebook paylaşım kapağı.'],
 ];
@@ -1756,6 +1758,8 @@ const SITE_SLOTS=[
 const SITE_SLOT_VARSAYILAN={
   'hero-video':     'https://cdn.jsdelivr.net/gh/BTmedyajans/Btmedya-db@f46098aa43e8fdc27970d1e4a9220312d0ae0814/tools/giris-kaynak/saha-gece.mp4',
   'hero-poster':    'media/portfoy/buse-tuncay-saha-roportaj.webp',
+  'hero-video-mobile': 'media/web/btmedya-giris-v7-ses-dikey.mp4',
+  'hero-poster-mobile':'media/web/btmedya-giris-v7-ses-dikey-poster.jpg',
   'portre-buse':    'media/portfoy/buse-tuncay-portre-01.webp',
   'og-image':       'paylasim/btmedya-og-v2.jpg',
 };
