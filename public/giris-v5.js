@@ -257,6 +257,7 @@
       if(!url||EMEKLI.test(url.split('?')[0])||/btmedya-tanitim-v5/.test(url))return false;
       PLAN[hedef]={...PLAN[hedef],src:url,alanlar:[],vurgular:[],sonKart:Infinity};
       if(hedef==='genis') PLAN[hedef].poster=(y['hero-poster']&&y['hero-poster'].url)||PLAN[hedef].poster;
+      if(hedef==='dikey') PLAN[hedef].poster=(y['hero-poster-mobile']&&y['hero-poster-mobile'].url)||PLAN[hedef].poster;
       return true;
     };
     const masaustu=ata('hero-video','genis');
