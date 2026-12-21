@@ -230,27 +230,67 @@ async function aiDraft(env,candidate){
   };
 }
 
-async function chooseMedia(env,category,policy){
+const MEDIA_MATCH_STOP_WORDS = new Set([
+  "btmedya","haber","haberi","haberler","gundem","son","dakika","turkiye","turkiye",
+  "balikesir","ekonomi","yerel","ulusal","aciklama","duyurdu","duyuruldu","sonrasi",
+  "icin","ile","gore","olarak","bir","ve","da","de","mi","mu","bu","su","olan",
+  "genel","mudurlugu","mudurluk","isletmesi","merkezi","baskanligi","bakanligi",
+  "kurumu","kurulus","sirket","sirketler","tarafindan","yeni","yapti","yapacak",
+  "yapildi","oldu","olacak","acildi","aciyor","basladi","devam","ediyor"
+]);
+
+function mediaMatchTokens(value){
+  return new Set(String(value||"")
+    .toLocaleLowerCase("tr-TR")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g,"")
+    .replace(/ı/g,"i")
+    .replace(/[^a-z0-9]+/g," ")
+    .trim()
+    .split(/\s+/)
+    .filter(token=>token.length>=3&&!MEDIA_MATCH_STOP_WORDS.has(token)));
+}
+
+/* Kategori eşleşmesi tek başına haber fotoğrafı seçmek için yeterli değildir.
+ * Görsel başlığı/alt metni ile haber başlığında en az iki konu belirteci ortak
+ * olmalıdır. Yetersiz eşleşmede görsel kullanmayıp editör seçimine bırakır.
+ */
+export function mediaTitleMatchesStory(mediaTitle,storyTitle){
+  const media=mediaMatchTokens(mediaTitle);
+  const story=mediaMatchTokens(storyTitle);
+  if(story.size<2||media.size<2) return false;
+  let overlap=0;
+  for(const token of story) if(media.has(token)) overlap++;
+  return overlap>=2;
+}
+
+async function chooseMedia(env,category,policy,storyTitle=""){
   if(!env.DB) return null;
   const wantsAi=(policy.mediaMode==="ai-first" || /yapay|ai|teknoloji/i.test(String(category||""))) && policy.allowAiMedia;
   const rows=(await env.DB.prepare(
     "SELECT id,key,mime,title,category,ai_generated,published,alt_text FROM media WHERE published=1 AND (mime LIKE 'image/%' OR mime LIKE 'video/%') ORDER BY CASE WHEN category=? THEN 0 ELSE 1 END, CASE WHEN ai_generated=? THEN 0 ELSE 1 END, created_at DESC LIMIT 40"
   ).bind(category,wantsAi?1:0).all().catch(()=>({results:[]}))).results||[];
   if(!rows.length) return null;
-  const clean=rows.filter(x=>!SENSITIVE.test(String(x.title||"")));
-  const pool=(clean.length?clean:rows).filter(x=>Boolean(x.ai_generated)||String(x.key||"").startsWith("static/"));
+
+  // İlk önce konu eşleşmesi: aynı kategoriye ait olması alakasız eski görseli
+  // yeni habere takmak için yeterli değildir.
+  const relevant=rows.filter(item=>
+    mediaTitleMatchesStory(String(item.title||"")+" "+String(item.alt_text||""),storyTitle)
+  );
+  if(!relevant.length) return null;
+
+  const clean=relevant.filter(x=>!SENSITIVE.test(String(x.title||"")));
+  const pool=(clean.length?clean:relevant).filter(x=>Boolean(x.ai_generated)||String(x.key||"").startsWith("static/"));
   const image=pool.find(x=>String(x.mime||"").startsWith("image/"))||null;
   const video=pool.find(x=>String(x.mime||"").startsWith("video/"))||null;
-  if(!image && !video){
-    const key=categoryCoverKey(category);
-    return {id:null,key,mime:"image/webp",title:"BTMEDYA kategori grafiği",ai_generated:false,media_rights:"",alt_text:String(category||"Haber")+" kategori grafiği (haber fotoğrafı değildir)",public_url:mediaUrl(key),cover_key:key,cover_url:mediaUrl(key),social_key:key,social_url:mediaUrl(key),social_mime:"image/webp"};
-  }
+  if(!image && !video) return null;
+
   const primary=image||video;
-  // Video sosyal dağıtım için yeterli olabilir; haber sayfası yine de kapak
-  // ister. Lisanslı BTMEDYA kategori kapağıyla güvenli biçimde tamamla.
   if(!image && video){
-    const key=categoryCoverKey(category);
-    return {id:null,key,mime:video.mime||"image/webp",title:"BTMEDYA kategori grafiği",ai_generated:false,media_rights:"",alt_text:String(category||"Haber")+" kategori grafiği (haber fotoğrafı değildir)",public_url:mediaUrl(key),cover_key:key,cover_url:mediaUrl(key),social_key:video.key,social_url:mediaUrl(video.key),social_mime:video.mime||""};
+    return {id:primary.id,key:primary.key,mime:primary.mime||"",title:primary.title||"",
+      ai_generated:Boolean(primary.ai_generated),media_rights:"",alt_text:primary.alt_text||"",
+      public_url:mediaUrl(primary.key),cover_key:"",cover_url:"",
+      social_key:video.key,social_url:mediaUrl(video.key),social_mime:video.mime||""};
   }
   return {
     id:primary.id,
@@ -583,7 +623,7 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
     }
 
     const draft=await aiDraft(env,candidate);
-    const media=await chooseMedia(env,category,policy);
+    const media=await chooseMedia(env,category,policy,draft.title);
     if(auto && !media){
       auto=false;
       await log(env,runId,"candidate",candidate.source_url,"blocked","otomatik yayın için uygun arşiv medyası bulunamadı",{category});
