@@ -97,8 +97,8 @@ for (const g of gruplar) {
   for (const y of ['/admin/', '/api/', '/social-studio/']) assert.ok(g.includes(`Disallow: ${y}`), `${g.split('\n')[0]} ${y} yasağı yok`);
 }
 assert.doesNotMatch(robots, /^Content-Signal:/m, 'Non-standard directives must not break robots parsers');
-const group = (ua) => gruplar.find(g => g.startsWith('User-agent: '+ua+'\\n')) || '';
-for (const ua of ['GPTBot','ClaudeBot','Google-Extended','Applebot-Extended','Bytespider','CCBot']) assert.match(group(ua), /Disallow: \/\\n/);
-for (const ua of ['OAI-SearchBot','ChatGPT-User','Claude-SearchBot','PerplexityBot','Perplexity-User']) assert.match(group(ua), /Allow: \/\\n/);
+const group = (ua) => gruplar.find(g => g.split(/\r?\n/, 1)[0] === 'User-agent: '+ua) || '';
+for (const ua of ['GPTBot','ClaudeBot','Google-Extended','Applebot-Extended','Bytespider','CCBot']) assert.match(group(ua), /Disallow: \/\r?\n/);
+for (const ua of ['OAI-SearchBot','ChatGPT-User','Claude-SearchBot','PerplexityBot','Perplexity-User']) assert.match(group(ua), /Allow: \/\r?\n/);
 
 console.log('AI GORUNURLUK TESTLERI GECTI');
