@@ -273,7 +273,7 @@ tara('public'); tara('src');
   const sluglar = [...slotBlok.matchAll(/\['([a-z0-9-]+)'/g)].map((m) => m[1]);
   for (const slug of sluglar) {
     if (slug === 'og-image') continue;
-    if (!new RegExp(`data-slot(?:-[a-z]+)?="${slug}"`).test(index)) {
+    if (!new RegExp(`data-slot(?:-[a-z]+)*="${slug}"`).test(index)) {
       bulgular.push(`panel yuvasi "${slug}" public/index.html'de hicbir yere bagli degil (data-slot yok); atama sitede hicbir sey degistirmez.`);
     }
   }
