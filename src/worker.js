@@ -69,6 +69,14 @@ function kanonikHedef(host){
 function b64url(bytes){ return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
 function unb64url(s){ s=s.replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4)s+='='; return Uint8Array.from(atob(s),c=>c.charCodeAt(0)); }
 async function hmac(secret, message){ const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']); return b64url(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(message))); }
+function constantTimeEqual(a,b){
+  const x=new TextEncoder().encode(String(a||''));
+  const y=new TextEncoder().encode(String(b||''));
+  let diff=x.length^y.length;
+  const n=Math.max(x.length,y.length);
+  for(let i=0;i<n;i++) diff|=(x[i]||0)^(y[i]||0);
+  return diff===0;
+}
 // Admin oturum anahtari, iki ayri Cloudflare Secret'tan turetilir.
 // MEDIA_SIGNING_SECRET yoksa gecici geriye uyumluluk icin yalnizca oturum secret'i kullanilir.
 function oturumAnahtari(env){
@@ -89,9 +97,16 @@ const ADMIN_SESSION_TTL_MS=24*60*60*1000;
 async function sessionToken(secret){ const payload=b64url(new TextEncoder().encode(JSON.stringify({iat:Date.now(),exp:Date.now()+ADMIN_SESSION_TTL_MS,role:'admin'}))); return payload+'.'+await hmac(secret,payload); }
 async function validSession(request, secret){
   if(!secret) return false;
-  const c=request.headers.get('cookie')||''; const m=c.match(/bt_admin=([^;]+)/); if(!m) return false;
-  const [p,s]=m[1].split('.'); if(!p||!s) return false; const expected=await hmac(secret,p);
-  if(s!==expected) return false; try { return JSON.parse(new TextDecoder().decode(unb64url(p))).exp>Date.now(); } catch { return false; }
+  const c=request.headers.get('cookie')||''; const m=c.match(/(?:^|;\s*)bt_admin=([^;]+)/); if(!m) return false;
+  const [p,s]=m[1].split('.'); if(!p||!s) return false;
+  const expected=await hmac(secret,p);
+  if(!constantTimeEqual(s,expected)) return false;
+  try {
+    const payload=JSON.parse(new TextDecoder().decode(unb64url(p)));
+    const now=Date.now();
+    return payload.role==='admin' && Number.isFinite(payload.iat) && Number.isFinite(payload.exp)
+      && payload.iat<=now+60000 && payload.exp>now && payload.exp-payload.iat<=ADMIN_SESSION_TTL_MS+60000;
+  } catch { return false; }
 }
 async function signedMediaUrl(request, key, secret, ttl=86400){
   const u=new URL(request.url); const exp=Math.floor(Date.now()/1000)+ttl; const msg=`${key}:${exp}`; const sig=await hmac(secret,msg); return `${u.origin}/media/${key}?exp=${exp}&sig=${encodeURIComponent(sig)}`;
@@ -166,18 +181,24 @@ async function validMediaSig(key, exp, sig, secret){
   return (await hmac(secret,`${key}:${exp}`))===sig;
 }
 
-/* Login koruması: KV bağlıysa IP başına 15 dakikada en fazla 5 başarısız deneme.
-   KV henüz bağlanmamış production'da davranış bozulmasın diye kontrollü olarak pas geçilir. */
+/* Login koruması: KV yoksa veya erişilemiyorsa kimlik doğrulama fail-closed çalışır.
+   IP adresi KV anahtarında açık tutulmaz; SHA-256 özeti kullanılır. */
 const RATE_LIMIT_MAX=5;
 const RATE_LIMIT_WINDOW_S=15*60;
 async function checkRateLimit(env, ip){
-  if(!env.KV) return {allowed:true,remaining:RATE_LIMIT_MAX};
-  const key=`ratelimit:login:${ip}`;
-  const raw=await env.KV.get(key).catch(()=>null);
-  const count=raw ? Number(raw) : 0;
-  if(count>=RATE_LIMIT_MAX) return {allowed:false,remaining:0};
-  await env.KV.put(key,String(count+1),{expirationTtl:RATE_LIMIT_WINDOW_S}).catch(()=>{});
-  return {allowed:true,remaining:RATE_LIMIT_MAX-count-1};
+  if(!env.KV) return {allowed:false,unavailable:true,remaining:0};
+  try {
+    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(ip||'unknown')));
+    const key='ratelimit:login:'+b64url(digest);
+    const raw=await env.KV.get(key);
+    const parsed=raw===null?0:Number(raw);
+    const count=Number.isSafeInteger(parsed)&&parsed>=0?parsed:0;
+    if(count>=RATE_LIMIT_MAX) return {allowed:false,remaining:0};
+    await env.KV.put(key,String(count+1),{expirationTtl:RATE_LIMIT_WINDOW_S});
+    return {allowed:true,remaining:RATE_LIMIT_MAX-count-1};
+  } catch {
+    return {allowed:false,unavailable:true,remaining:0};
+  }
 }
 async function clearRateLimit(env, ip){
   if(!env.KV) return;
@@ -1384,6 +1405,7 @@ async function mediaApi(request, env){
   if(path==='/api/login' && request.method==='POST'){
     const ip=request.headers.get('CF-Connecting-IP')||'unknown';
     const rate=await checkRateLimit(env,ip);
+    if(rate.unavailable) return json({error:'Giriş güvenlik denetimi geçici olarak kullanılamıyor. Lütfen daha sonra tekrar deneyin.'},503,{'Retry-After':'60'});
     if(!rate.allowed) return json({error:'Çok fazla başarısız deneme. 15 dakika bekleyin.'},429,{'Retry-After':String(RATE_LIMIT_WINDOW_S)});
     const body=await request.json().catch(()=>({}));
     /* Kullanici adi buyuk/kucuk harfe duyarsiz. Telefonda "btmedya" yazilinca
@@ -1496,7 +1518,8 @@ async function mediaApi(request, env){
 
   const aiToken=env.AI_READ_TOKEN;
   const bearer=(request.headers.get('authorization')||'').replace(/^Bearer\s+/i,'');
-  const aiRead=(aiToken && bearer===aiToken);
+  const aiRead=!!(aiToken && bearer && constantTimeEqual(bearer,aiToken));
+  if(aiRead && request.method!=='GET') return json({error:'AI token salt okunur; yazma işlemleri için yönetici oturumu gerekir.'},403);
   const auth=aiRead || await validSession(request,oturumAnahtari(env));
   if(!auth) return json({error:'Yetkisiz'},401);
 
