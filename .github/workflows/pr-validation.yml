@@ -66,6 +66,7 @@ jobs:
           grep -q 'loadAccessBrowserReadiness' public/admin/agency-os/agency-os.js
           grep -q "credentials:'omit'" public/admin/agency-os/agency-os.js
           node --check public/home.js
+          node tools/social-fallback-freshness-test.mjs
           node --check public/kategori-menu.js
           node --check public/film-secim.js
           node --check public/giris-v5.js
