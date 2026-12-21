@@ -17,16 +17,30 @@ for source in root.rglob("*"):
     )
 
 missing = sorted(path for path in refs if not (root / path).exists())
+empty = sorted(
+    path for path in refs
+    if (root / path).is_file() and (root / path).stat().st_size == 0
+)
 if missing:
     print("Missing local production assets:")
     print("\n".join(missing))
+if empty:
+    print("Zero-byte local production assets:")
+    print("\n".join(empty))
+if missing or empty:
     sys.exit(1)
 
-required = ["assets/media/web/showreel-action.mp4", "assets/media/web/hero-story-poster.jpg"]
-missing_required = [path for path in required if not (root / path).exists()]
+required = [
+    "assets/media/web/showreel-action.mp4",
+    "assets/media/web/hero-story-poster.jpg",
+]
+missing_required = [
+    path for path in required
+    if not (root / path).is_file() or (root / path).stat().st_size == 0
+]
 if missing_required:
-    print("Missing required production media:")
+    print("Missing or empty required production media:")
     print("\n".join(missing_required))
     sys.exit(1)
 
-print(f"Production asset references OK ({len(refs)} local asset references checked).")
+print(f"Production asset references OK ({len(refs)} local asset references checked; no referenced file is empty).")
