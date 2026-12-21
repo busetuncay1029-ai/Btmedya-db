@@ -9,6 +9,9 @@
 
 User-agent: GPTBot
 Disallow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /social-studio/
 
 User-agent: OAI-SearchBot
 Allow: /
@@ -24,6 +27,9 @@ Disallow: /social-studio/
 
 User-agent: ClaudeBot
 Disallow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /social-studio/
 
 User-agent: Claude-User
 Allow: /
@@ -51,15 +57,27 @@ Disallow: /social-studio/
 
 User-agent: Google-Extended
 Disallow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /social-studio/
 
 User-agent: Applebot-Extended
 Disallow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /social-studio/
 
 User-agent: Bytespider
 Disallow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /social-studio/
 
 User-agent: CCBot
 Disallow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /social-studio/
 
 User-agent: *
 Allow: /
