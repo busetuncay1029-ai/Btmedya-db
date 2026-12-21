@@ -202,7 +202,10 @@ async function checkRateLimit(env, ip){
 }
 async function clearRateLimit(env, ip){
   if(!env.KV) return;
-  await env.KV.delete(`ratelimit:login:${ip}`).catch(()=>{});
+  try {
+    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(ip||'unknown')));
+    await env.KV.delete('ratelimit:login:'+b64url(digest));
+  } catch {}
 }
 async function recordAutomationHeartbeat(env){
   const now=new Date().toISOString();
