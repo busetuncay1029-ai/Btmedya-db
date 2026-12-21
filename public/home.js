@@ -736,7 +736,7 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
       // snapshot silinmez; kullanıcı boş bir yayın alanıyla karşılaşmaz.
       const fallback=document.querySelector('[data-fallback="social"]');
       profiles.innerHTML=fallback?'':'';
-      meta.textContent='Son doğrulanmış sosyal snapshot gösteriliyor.';
+      meta.textContent='Canlı sosyal yayın verisi şu anda alınamıyor; eski gönderiler gösterilmiyor.';
       if(!fallback) grid.innerHTML='<div class="social-feed-empty">Sosyal akış geçici olarak kullanılamıyor.</div>';
       markReady();
     }
