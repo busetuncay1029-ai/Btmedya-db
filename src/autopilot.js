@@ -243,14 +243,14 @@ async function chooseMedia(env,category,policy){
   const video=pool.find(x=>String(x.mime||"").startsWith("video/"))||null;
   if(!image && !video){
     const key=categoryCoverKey(category);
-    return {id:null,key,mime:"image/webp",title:"BTMEDYA kategori kapağı",ai_generated:false,media_rights:"btmedya",alt_text:String(category||"Haber")+" kategori kapağı",public_url:mediaUrl(key),cover_key:key,cover_url:mediaUrl(key),social_key:key,social_url:mediaUrl(key),social_mime:"image/webp"};
+    return {id:null,key,mime:"image/webp",title:"BTMEDYA kategori grafiği",ai_generated:false,media_rights:"",alt_text:String(category||"Haber")+" kategori grafiği (haber fotoğrafı değildir)",public_url:mediaUrl(key),cover_key:key,cover_url:mediaUrl(key),social_key:key,social_url:mediaUrl(key),social_mime:"image/webp"};
   }
   const primary=image||video;
   // Video sosyal dağıtım için yeterli olabilir; haber sayfası yine de kapak
   // ister. Lisanslı BTMEDYA kategori kapağıyla güvenli biçimde tamamla.
   if(!image && video){
     const key=categoryCoverKey(category);
-    return {id:null,key,mime:video.mime||"image/webp",title:"BTMEDYA kategori kapağı",ai_generated:false,media_rights:"btmedya",alt_text:String(category||"Haber")+" kategori kapağı",public_url:mediaUrl(key),cover_key:key,cover_url:mediaUrl(key),social_key:video.key,social_url:mediaUrl(video.key),social_mime:video.mime||""};
+    return {id:null,key,mime:video.mime||"image/webp",title:"BTMEDYA kategori grafiği",ai_generated:false,media_rights:"",alt_text:String(category||"Haber")+" kategori grafiği (haber fotoğrafı değildir)",public_url:mediaUrl(key),cover_key:key,cover_url:mediaUrl(key),social_key:video.key,social_url:mediaUrl(video.key),social_mime:video.mime||""};
   }
   return {
     id:primary.id,
@@ -290,7 +290,7 @@ async function createOrUpdateNews(env,candidate,draft,publish,media){
       cover_url=excluded.cover_url,video_url=excluded.video_url,status=excluded.status,published_at=excluded.published_at,
       source_url=excluded.source_url,original_date=excluded.original_date,archive_note=excluded.archive_note,updated_at=excluded.updated_at`)
     .bind(slug,draft.title,draft.excerpt,draft.body,category,"BTMEDYA Otomatik Editör",cover,video,publish?"published":"draft",publish?now:null,
-          String(candidate.source_url||candidate.link||"").slice(0,2000),String(candidate.original_date||candidate.date||"").slice(0,64),
+          String(candidate.source_url||candidate.link||"").slice(0,2000),String(candidate.original_date||candidate.date||candidate.source_published_at||"").slice(0,64),
           finalNote,now).run();
   await saveContentTaxonomy(env,'news',slug,taxonomy);
   const sourceUrl=String(candidate.source_url||candidate.link||'').trim();
