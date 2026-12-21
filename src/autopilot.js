@@ -10,7 +10,7 @@
  * - Tüm kararlar D1 audit tablosuna yazılır.
  */
 
-import { runNewsIntelligence } from "./news-intelligence.js";
+import { runNewsIntelligence, enrichNewsIntelligenceSources } from "./news-intelligence.js";
 import { metricoolConnectedNetworks } from "./social-platforms.js";
 import { queueAutopilotSocial } from "./direct-social.js";
 import { sonrakiYuva, altyazi, statikGorselAiMi } from "./sosyal-otomasyon.js";
@@ -514,6 +514,15 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
     }
   }catch(e){
     result.error_count++; result.ok=false; result.errors=[String(e?.message||e).slice(0,300)];
+  }
+
+  // Enrich a small, bounded number of new official/publisher items from their
+  // own public article pages. This feeds source text to the existing 600-char
+  // evidence gate; it does not relax publication, rights, or sensitivity rules.
+  try{
+    result.sourceResearch=await enrichNewsIntelligenceSources(env,{limit:2});
+  }catch(e){
+    result.sourceResearch={attempted:0,enriched:0,errors:[String(e?.message||e).slice(0,180)]};
   }
 
   let candidates=[];
