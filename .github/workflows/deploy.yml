@@ -54,6 +54,7 @@ jobs:
           node --check src/news-intelligence.js
           node tools/news-intelligence-enrichment.test.mjs
           node tools/robots-accessibility.test.mjs
+          node tools/autopilot-media-relevance.test.mjs
           node --check src/autopilot.js
           node --check src/agency-supervisor.js
           node --check src/btmedya-core.js
