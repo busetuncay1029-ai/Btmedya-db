@@ -2613,7 +2613,7 @@ function cspKur(pathname, nonce) {
 }
 
 function guvenlikBasliklari(pathname, nonce) {
-  return {
+  const headers = {
     'content-security-policy': cspKur(pathname, nonce || nonceUret()),
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'strict-origin-when-cross-origin',
@@ -2623,11 +2623,13 @@ function guvenlikBasliklari(pathname, nonce) {
     'x-permitted-cross-domain-policies': 'none',
     'cross-origin-opener-policy': 'same-origin',
     'cross-origin-resource-policy': pathname.startsWith('/admin') ? 'same-origin' : 'same-site',
-    'origin-agent-cluster': '?1',
-    // İçerik kullanım politikası (contentsignals.org): arama ve yapay zekâ
-    // yanıtında alıntı evet, model eğitimi hayır.
-    'content-signal': ICERIK_SINYALI
+    'origin-agent-cluster': '?1'
   };
+  // robots.txt body is parsed as a crawler directive file. Do not attach the
+  // Content-Signal HTTP header to this endpoint: Lighthouse/robots parsers
+  // treat it as an unknown robots directive. Keep the header on other pages.
+  if (pathname !== '/robots.txt') headers['content-signal'] = ICERIK_SINYALI;
+  return headers;
 }
 
 /* Uzun ömürlü varlıklar uzun önbelleğe, HTML kısa önbelleğe.
