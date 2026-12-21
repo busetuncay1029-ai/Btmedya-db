@@ -306,9 +306,20 @@ function mediaFailure(msg){
   return /media|image|photo|video|görsel|dosya|file|404|invalid/i.test(String(msg||""));
 }
 
+/* Meta SVG kabul etmez. SVG kapaklı işlerde haberin kategorisine ait JPG kapak kullanılır;
+   kuyrukta bekleyen eski işler de böylece yayın anında düzelir. */
+const META_KAPAKLARI=["balikesir","dunya","egitim","ekonomi","gundem","kultur","saglik","spor","teknoloji","turkiye","yasam"];
+export async function metaUyumluIs(env,job){
+  if(!/\.svg$/i.test(String(job.media_key||""))) return job;
+  const n=await env.DB?.prepare("SELECT category FROM news WHERE slug=?").bind(String(job.source_slug||"")).first().catch(()=>null);
+  const ad=String(n?.category||"").toLocaleLowerCase("tr-TR").replace(/ç/g,"c").replace(/ğ/g,"g").replace(/ı/g,"i").replace(/ö/g,"o").replace(/ş/g,"s").replace(/ü/g,"u");
+  return {...job,media_key:"static/kategori-kapak/"+(META_KAPAKLARI.includes(ad)?ad:"gundem")+"-sosyal.jpg"};
+}
+
 async function publishFacebook(env,conn,job,token){
   const textValue=String(job.body||job.title||"").slice(0,63206);
   const page=encodeURIComponent(String(conn.page_id));
+  job=await metaUyumluIs(env,job);
   const mediaUrl=mediaPublicUrl(env,job.media_key);
   if(mediaUrl && !isVideoKey(job.media_key)){
     const d=await graph(env,"/"+page+"/photos",{method:"POST",body:{url:mediaUrl,message:textValue,access_token:token}});
@@ -323,6 +334,7 @@ async function publishFacebook(env,conn,job,token){
 }
 
 async function publishInstagram(env,conn,job,token){
+  job=await metaUyumluIs(env,job);
   const mediaUrl=mediaPublicUrl(env,job.media_key);
   if(!mediaUrl)return Promise.reject(new Error("Instagram için görsel/video gerekli."));
   const caption=String(job.body||job.title||"").slice(0,2200);
