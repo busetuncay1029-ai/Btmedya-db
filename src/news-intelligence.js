@@ -121,7 +121,7 @@ function normalizeSourceDate(value){
   if(!Number.isFinite(time)||time>Date.now()+24*60*60*1000) return null;
   return new Date(time).toISOString();
 }
-function trustedResearchUrl(value,tier){
+export function allowedResearchUrl(value,tier){
   try{
     const url=new URL(String(value||''));
     const domain=url.hostname.toLowerCase().replace(/^www\./,'');
@@ -185,14 +185,14 @@ async function readLimitedBody(response,maxChars=800000){
 }
 
 async function fetchTrustedArticle(row){
-  let url=trustedResearchUrl(row.source_url,row.source_tier);
+  let url=allowedResearchUrl(row.source_url,row.source_tier);
   if(!url) throw new Error('Kaynak alan adı izinli listede değil');
   const headers={accept:'text/html,application/xhtml+xml;q=0.9', 'user-agent':'BTMEDYA-EditorialResearch/1.0 (+https://btmedya.com.tr)'};
   let response=await fetch(url.toString(),{headers,redirect:'manual',signal:AbortSignal.timeout(9000)});
   if([301,302,303,307,308].includes(response.status)){
     const location=response.headers.get('location');
     let redirected=null;
-    try{redirected=trustedResearchUrl(new URL(location,url).toString(),row.source_tier)}catch{}
+    try{redirected=allowedResearchUrl(new URL(location,url).toString(),row.source_tier)}catch{}
     if(!redirected) throw new Error('Kaynak yönlendirmesi izinli alan adı dışında');
     url=redirected;
     response=await fetch(url.toString(),{headers,redirect:'manual',signal:AbortSignal.timeout(9000)});
@@ -228,7 +228,7 @@ export async function enrichNewsIntelligenceSources(env,{limit=2}={}){
   const rows=(await env.DB.prepare(sql).bind(safeLimit).all().catch(()=>({results:[]}))).results||[];
   result.queued=rows.length;
   for(const row of rows){
-    if(!trustedResearchUrl(row.source_url,row.source_tier)){result.skipped++;continue;}
+    if(!allowedResearchUrl(row.source_url,row.source_tier)){result.skipped++;continue;}
     const attemptedAt=new Date().toISOString();
     await env.DB.prepare("UPDATE news_intelligence SET research_status='fetching',research_attempted_at=? WHERE id=?")
       .bind(attemptedAt,row.id).run().catch(()=>{});
