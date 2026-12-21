@@ -53,8 +53,10 @@ function rssItems(xml){
       .map(value=>safeText(value,6000))
       .filter(Boolean)
       .sort((a,b)=>b.length-a.length)[0]||'';
-    const date=pick('pubDate')||pick('published')||pick('updated');
-    if(title&&/^https?:\/\//.test(link)) out.push({title:title.slice(0,240),link:link.slice(0,2000),description:description.slice(0,1800),date});
+    const publishedDate=pick('pubDate')||pick('published');
+    const updatedDate=pick('updated');
+    const date=publishedDate||updatedDate;
+    if(title&&/^https?:\/\//.test(link)) out.push({title:title.slice(0,240),link:link.slice(0,2000),description:description.slice(0,1800),date,publishedDate,updatedDate});
   }
   return out;
 }
@@ -64,8 +66,10 @@ function sitemapItems(xml){
     const pick=tag=>{const m=b.match(new RegExp('<'+tag+'(?:\s[^>]*)?>([\s\S]*?)<\/'+tag+'>','i'));return m?strip(m[1]):''};
     const link=pick('loc');
     const title=pick('news:title')||pick('title');
-    const date=pick('news:publication_date')||pick('lastmod');
-    if(link && title && /^https?:\/\//.test(link)) out.push({title:title.slice(0,240),link:link.slice(0,2000),description:'',date});
+    const publishedDate=pick('news:publication_date');
+    const updatedDate=pick('lastmod');
+    const date=publishedDate||updatedDate;
+    if(link && title && /^https?:\/\//.test(link)) out.push({title:title.slice(0,240),link:link.slice(0,2000),description:'',date,publishedDate,updatedDate});
   }
   return out;
 }
@@ -347,7 +351,8 @@ export async function runNewsIntelligence(env,{limit=8}={}){
         district:ilceBul(c.title+' '+c.description),title:c.title,text:c.description,score:c.score,
         status:'review'
       });
-      const sourcePublishedAt=normalizeSourceDate(c.date);
+      const sourcePublishedAt=normalizeSourceDate(c.publishedDate);
+      const sourceUpdatedAt=normalizeSourceDate(c.updatedDate);
       await env.DB.prepare(`INSERT INTO news_intelligence
         (source_url,title,excerpt,category,source_name,source_host,source_tier,score,risk,trend_signal,commercial_signal,status,first_seen_at,updated_at,source_published_at,source_updated_at,article_text,article_canonical_url,corroboration_count,research_status,research_attempted_at)
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
@@ -362,7 +367,7 @@ export async function runNewsIntelligence(env,{limit=8}={}){
           article_canonical_url=CASE WHEN COALESCE(excluded.article_canonical_url,'')<>'' THEN excluded.article_canonical_url ELSE news_intelligence.article_canonical_url END,
           research_status=CASE WHEN length(trim(COALESCE(news_intelligence.article_text,'')))>=600 THEN news_intelligence.research_status ELSE 'pending' END,
           research_attempted_at=CASE WHEN length(trim(COALESCE(news_intelligence.article_text,'')))>=600 THEN news_intelligence.research_attempted_at ELSE '' END`)
-        .bind(c.link,safeText(c.title,240),safeText(c.description,1800),c.feed.category,c.feed.name,host(c.link),c.feed.tier,c.score,c.risk,c.trend,c.commercial,'new',now,now,sourcePublishedAt,sourcePublishedAt,'',c.link,1,'pending','').run();
+        .bind(c.link,safeText(c.title,240),safeText(c.description,1800),c.feed.category,c.feed.name,host(c.link),c.feed.tier,c.score,c.risk,c.trend,c.commercial,'new',now,now,sourcePublishedAt,sourceUpdatedAt,'',c.link,1,'pending','').run();
       if(source?.id){
         await kaynakBagla(env,{sourceId:source.id,entityType:'news-intelligence',entityId:String(c.link),role:'discovery'}).catch(()=>{});
       }
