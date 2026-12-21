@@ -267,6 +267,10 @@
     if(mobil){
       PLAN.dikey={...PLAN.dikey,en:1080,boy:1920,tamEkran:true};
       sesKontroluKur();
+      // Mobil yuva videosu kendi ses/müzik kanalını taşıyorsa sentetik
+      // müzik katmanını gizle; ziyaretçi tek ses kaynağını SESİ AÇ ile yönetir.
+      const muzikDugmesi=kok.querySelector('[data-giris-v5-music]');
+      if(muzikDugmesi) muzikDugmesi.hidden=true;
     }
     p=dikeyMi()?PLAN.dikey:PLAN.genis;
     sesKontroluGuncelle();
