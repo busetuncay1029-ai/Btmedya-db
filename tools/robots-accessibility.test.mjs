@@ -1,0 +1,20 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+const robots=fs.readFileSync("public/robots.txt","utf8");
+const lines=robots.split(/\r?\n/);
+const directives=lines.map(line=>line.trim()).filter(line=>line&&!line.startsWith("#")&&!/^User-agent:|^Allow:|^Disallow:|^Sitemap:/i.test(line));
+assert.deepEqual(directives,[],"robots.txt must contain only standard crawler directives");
+assert.match(robots,/User-agent: GPTBot\s+Disallow: \//);
+assert.match(robots,/User-agent: Google-Extended\s+Disallow: \//);
+assert.match(robots,/User-agent: CCBot\s+Disallow: \//);
+assert.match(robots,/User-agent: OAI-SearchBot\s+Allow: \//);
+assert.match(robots,/User-agent: Claude-SearchBot\s+Allow: \//);
+assert.match(robots,/User-agent: \*\s+Allow: \/\s+Disallow: \/admin\/\s+Disallow: \/api\//);
+assert.match(robots,/Sitemap: https:\/\/btmedya\.com\.tr\/sitemap\.xml/);
+assert.match(robots,/Sitemap: https:\/\/btmedya\.com\.tr\/news-sitemap\.xml/);
+const html=fs.readFileSync("public/index.html","utf8");
+assert.match(html,/aria-label="MÜZİĞİ AÇ">MÜZİĞİ AÇ/);
+const audio=fs.readFileSync("public/giris-v5-audio.js","utf8");
+assert.match(audio,/button\.setAttribute\('aria-label', button\.textContent\)/);
+console.log("ROBOTS_AND_AUDIO_ACCESSIBILITY_TESTS_OK");
