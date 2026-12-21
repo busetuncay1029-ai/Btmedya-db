@@ -45,10 +45,10 @@ def istek(yontem: str, url: str, govde: dict | None = None) -> tuple[int, dict]:
         "Content-Type": "application/json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
-    # GitHub GraphQL zaman zaman 502/503/504 döndürebilir. Kapak dosyaları
-    # üretildikten sonra yeniden üretmek pahalı olduğundan, aynı isteği
-    # kısa ve sınırlı bir exponential backoff ile tekrarlarız.
-    for deneme in range(4):
+    # GitHub GraphQL ve ara ağ katmanları zaman zaman 408/429/499/5xx
+    # döndürebilir. İmzalı commit isteği beklenen branch head'ine bağlıdır;
+    # bu nedenle geçici yanıtlar sınırlı exponential backoff ile yeniden denenir.
+    for deneme in range(5):
         req = urllib.request.Request(url, data=veri, method=yontem, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=120) as yanit:
@@ -60,7 +60,7 @@ def istek(yontem: str, url: str, govde: dict | None = None) -> tuple[int, dict]:
                 govde_json = json.loads(ham) if ham else {}
             except ValueError:
                 govde_json = {"message": ham}
-            if hata.code in (408, 425, 429, 500, 502, 503, 504) and deneme < 3:
+            if hata.code in (408, 425, 429, 499, 500, 502, 503, 504) and deneme < 4:
                 time.sleep(2 ** deneme)
                 continue
             return hata.code, govde_json
