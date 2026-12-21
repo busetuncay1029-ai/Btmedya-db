@@ -45,11 +45,11 @@ jobs:
       - name: CSS butunluk denetimi
         run: node tools/css-denetimi.mjs
 
-      - name: Gerileme denetimi
-        run: node tools/gerileme-denetimi.mjs
-
       - name: Listeyi yeniden uret
         run: node tools/medya-listesi.mjs
+
+      - name: Gerileme denetimi
+        run: node tools/gerileme-denetimi.mjs
 
       - name: Liste farkini raporla
         if: always()
