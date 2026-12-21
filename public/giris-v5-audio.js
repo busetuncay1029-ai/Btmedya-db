@@ -20,7 +20,7 @@
     button.classList.toggle('is-acik', on);
     button.setAttribute('aria-pressed', String(on));
     button.textContent = on ? 'MÜZİĞİ KAPAT' : 'MÜZİĞİ AÇ';
-    button.setAttribute('aria-label', on ? 'Açılış müziğini kapat' : 'Açılış müziğini aç');
+    button.setAttribute('aria-label', button.textContent);
   };
 
   const stop = (hide = false) => {
@@ -144,7 +144,7 @@
     } catch (error) {
       state(false);
       button.textContent = 'TEKRAR DENE';
-      button.setAttribute('aria-label', 'Müziği yeniden başlat');
+      button.setAttribute('aria-label', button.textContent);
     }
   });
 

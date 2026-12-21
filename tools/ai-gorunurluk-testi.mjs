@@ -88,12 +88,17 @@ assert.equal(await r.text(), '');
 const bozuk = { DB: { prepare: () => { throw new Error('D1 yok'); } } };
 assert.equal(await A.aiGorunurluk(new Request('https://btmedya.com.tr/llms.txt'), bozuk, new URL('https://btmedya.com.tr/llms.txt')), null);
 
-// robots.txt: her ajan grubu yasak yolları ve içerik sinyalini tekrarlar.
-// Belirli bir User-agent grubu "*" grubunu geçersiz kıldığı için tekrar zorunlu.
-const gruplar = readFileSync('public/robots.txt', 'utf8').split(/\n(?=User-agent:)/).filter(g => g.startsWith('User-agent:'));
+// robots.txt only uses standard crawler directives. Each group repeats
+// private-path blocks because a specific User-agent group overrides "*".
+const robots = readFileSync('public/robots.txt', 'utf8');
+const gruplar = robots.split(/\n(?=User-agent:)/).filter(g => g.startsWith('User-agent:'));
 assert.ok(gruplar.length >= 10);
 for (const g of gruplar) {
   for (const y of ['/admin/', '/api/', '/social-studio/']) assert.ok(g.includes(`Disallow: ${y}`), `${g.split('\n')[0]} ${y} yasağı yok`);
-  assert.ok(g.includes('Content-Signal: ai-input=yes, search=yes, ai-train=no'));
 }
+assert.doesNotMatch(robots, /^Content-Signal:/m, 'Non-standard directives must not break robots parsers');
+const group = (ua) => gruplar.find(g => g.split(/\r?\n/, 1)[0] === 'User-agent: '+ua) || '';
+for (const ua of ['GPTBot','ClaudeBot','Google-Extended','Applebot-Extended','Bytespider','CCBot']) assert.match(group(ua), /Disallow: \/\r?\n/);
+for (const ua of ['OAI-SearchBot','ChatGPT-User','Claude-SearchBot','PerplexityBot','Perplexity-User']) assert.match(group(ua), /Allow: \/\r?\n/);
+
 console.log('AI GORUNURLUK TESTLERI GECTI');
