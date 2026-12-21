@@ -109,7 +109,7 @@ jobs:
           grep -q 'data-fallback="social"' public/index.html
           grep -q 'data-fallback="media"' public/index.html
           grep -q 'preserve verified fallbacks' public/home.js
-          grep -q "Son doğrulanmış sosyal snapshot gösteriliyor." public/home.js
+          grep -q 'Canlı sosyal yayın verisi şu anda alınamıyor; eski gönderiler gösterilmiyor.' public/home.js
           grep -q "Gerçek arşiv geçici olarak güncellenemedi." public/home.js
           grep -q 'prefers-reduced-motion' public/mobile-fixes.css
           grep -q 'BTMEDYA Yönetim Merkezi' public/admin/index.html
