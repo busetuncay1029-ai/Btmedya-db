@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { extractPublisherArticle, allowedResearchUrl } from "../src/news-intelligence.js";
+import { renderNewsPage } from "../src/news-page.js";
 
 const body=Array.from({length:8},(_,i)=>"<p>Balıkesir için doğrulanabilir kurumsal açıklama "+(i+1)+". Bu paragraf kaynak sayfasında yer alan tarih, kurum ve hizmet kapsamı gibi somut bilgileri açıkça içerir.</p>").join("");
 const articleBody="Kaynakta yer alan doğrulanabilir açıklama. ".repeat(30);
@@ -29,6 +30,21 @@ assert.ok(allowedResearchUrl("https://www.bandirma.edu.tr/haber/ornek","official
 assert.equal(allowedResearchUrl("https://news.google.com/rss/articles/abc","discovery"),null);
 assert.equal(allowedResearchUrl("http://127.0.0.1/admin","official"),null);
 assert.equal(allowedResearchUrl("https://trthaber.com.evil.example/article","publisher"),null);
+
+const sourceCoverPage=renderNewsPage({
+  slug:"kaynak-fotografli-haber",title:"Kaynak fotoğraflı haber",excerpt:"Kaynak görsel kullanımı.",
+  body:"Kaynak metni.",cover_url:"/pub/source-covers%2Flicensed.jpg",kapak_turu:"gercek",
+  cover_credit:"Kaynak: TRT Haber · Lisans: https://creativecommons.org/licenses/by/4.0/"
+},"https://btmedya.com.tr");
+assert.ok(sourceCoverPage.includes("<figcaption>Kaynak: TRT Haber · Lisans: https://creativecommons.org/licenses/by/4.0/</figcaption>"),
+  "source publisher and license credit should be visible below the source photo");
+const aiCoverPage=renderNewsPage({
+  slug:"temsili-kapakli-haber",title:"Temsili kapaklı haber",excerpt:"Özgün görsel.",
+  body:"Kaynak metni.",cover_url:"/pub/ai-lab%2Fgenerated.jpg",kapak_turu:"ai"
+},"https://btmedya.com.tr");
+assert.ok(aiCoverPage.includes("Temsili editoryal görsel · BTMEDYA AI tarafından üretildi"),
+  "AI cover must be visibly labelled as illustrative");
+
 
 // News pages may contain a short recommended-story <article> before the real <main>.
 const teaser='<article class="recommended"><p>Bu kısa öneri kartı haber metni değildir ve tek başına araştırma eşiğini karşılamaz.</p></article>';
