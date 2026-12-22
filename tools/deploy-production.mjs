@@ -1,18 +1,19 @@
 import { readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const LAST_CONFIRMED_APPLIED_MIGRATION = 33;
 
 export function latestMigrationNumber(names) {
   return names.reduce((latest,name) => {
-    const match=String(name).match(/^(\\d+)[_-].+\\.sql$/i);
+    const match=String(name).match(/^(\d+)[_-].+\.sql$/i);
     return match ? Math.max(latest,Number(match[1])) : latest;
   },0);
 }
 
 export function isD1DailyReadLimitError(output) {
-  return /exceeded D1(?:'s|’s) free tier daily row read limit|code:\\s*7500/i.test(String(output||""));
+  return /exceeded D1(?:'s|’s) free tier daily row read limit|code:\s*7500/i.test(String(output||""));
 }
 
 export function canSkipMigrationReadOnQuota(output,migrationNames) {
@@ -29,7 +30,7 @@ function run(command,args) {
 
 export function deployProduction() {
   const migrationNames=readdirSync(new URL("../migrations/",import.meta.url))
-    .filter(name => /^\\d+[_-].+\\.sql$/i.test(name));
+    .filter(name => /^\d+[_-].+\.sql$/i.test(name));
   const migration=run("npx",[
     "wrangler","d1","migrations","apply","DB","--remote","--config","wrangler.toml"
   ]);
@@ -38,7 +39,7 @@ export function deployProduction() {
     return migration.status ?? 1;
   }
   if(migration.status!==0) {
-    const output=String(migration.stdout||"")+"\\n"+String(migration.stderr||"");
+    const output=String(migration.stdout||"")+"\n"+String(migration.stderr||"");
     if(canSkipMigrationReadOnQuota(output,migrationNames)) {
       console.warn(
         "[BTMEDYA deploy] D1 günlük satır-okuma kotası dolu. " +
@@ -59,6 +60,6 @@ export function deployProduction() {
   return deployment.status ?? 1;
 }
 
-if(process.argv[1] && fileURLToPath(import.meta.url)===process.argv[1]) {
+if(process.argv[1] && fileURLToPath(import.meta.url)===resolve(process.argv[1])) {
   process.exitCode=deployProduction();
 }
