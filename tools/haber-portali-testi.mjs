@@ -47,6 +47,27 @@ const live = await al('?limit=10&live=1');
 assert.equal(live.source, 'd1');
 assert.equal(live.items.length, 6, 'live-only feed must return published D1 records without static archive merge');
 assert.ok(live.items.every(n => !('body' in n)), 'live-only homepage feed must omit article bodies');
+// Public archive feed is cached in KV so repeat portal visits do not reread 500 D1 rows.
+const archiveCache=new Map();
+let archiveDbReads=0;
+const archiveEnv={
+  ...env,
+  KV:{
+    async get(key,mode){const value=archiveCache.get(key);return value?(mode==='json'?JSON.parse(value):value):null;},
+    async put(key,value){archiveCache.set(key,value);}
+  },
+  DB:{prepare(sql){return {bind(){return this;},async all(){
+    archiveDbReads++;
+    return {results:sql.includes('SELECT n.slug FROM news n JOIN')?[]:satirlar};
+  }};}}
+};
+const archiveRequest=()=>worker.fetch(new Request('https://btmedya.com.tr/api/news?limit=10&ozet=1'),archiveEnv,{waitUntil(){}});
+const firstArchive=await (await archiveRequest()).json();
+const readsAfterFirst=archiveDbReads;
+const secondArchive=await (await archiveRequest()).json();
+assert.equal(secondArchive.source,'kv','repeat portal feed should use KV');
+assert.equal(archiveDbReads,readsAfterFirst,'repeat portal visit must not reread D1');
+assert.equal(secondArchive.items.length,firstArchive.items.length);
 const kapak = slug => ozet.items.find(n => n.slug === slug).cover_url;
 assert.equal(kapak('plakali'), '/assets/haber-kapak/plakali.webp', 'üretilmiş kapak plakanın önüne geçmeli');
 assert.equal(kapak('panel-secimi'), '/gorsel/otomasyon/kare.webp', 'panel seçimi değişmemeli');
