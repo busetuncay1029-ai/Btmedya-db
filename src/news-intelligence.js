@@ -156,6 +156,7 @@ export function extractPublisherArticle(html,sourceUrl=''){
   const source=String(html||'').slice(0,800000);
   const jsonLdBodies=[];
   const jsonLdImages=[];
+  const metaImages=[];
   let jsonLdDate='';
   const walk=node=>{
     if(!node||typeof node!=='object') return;
