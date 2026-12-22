@@ -2580,9 +2580,15 @@ export default { async scheduled(controller, env, ctx){
       if(slug){
         let n = null;
         if(env.DB){
-          n = await env.DB.prepare(
-            "SELECT * FROM news WHERE slug=? AND status='published'"
-          ).bind(slug).first();
+          try{
+            n = await env.DB.prepare(
+              "SELECT * FROM news WHERE slug=? AND status='published'"
+            ).bind(slug).first();
+          }catch(e){
+            // D1 kotasi veya gecici baglanti hatasi, depodaki statik arsivi
+            // devre disi birakmamali. Haber kaydi asagida ASSETS'ten aranir.
+            console.warn('[news-page] D1 lookup failed; trying static archive fallback:',e?.message||e);
+          }
         }
         // D1 kaydi yoksa repository'deki gerçek haber arşivinden üret.
         if(!n && env.ASSETS){
@@ -2609,13 +2615,21 @@ export default { async scheduled(controller, env, ctx){
         if(n){
           // Video kutuphanesi kaydi: kendi kanalimiza tasinmissa oraya yonlenir.
           let vlib=null;
-          const vsrc=String(n.video_url||'');
-          if(vsrc){
-            const m=vsrc.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{11})|^([A-Za-z0-9_-]{11})$/);
-            const yid=m?(m[1]||m[2]):'';
-            if(yid) vlib=await env.DB.prepare('SELECT * FROM video_library WHERE youtube_id=?').bind(yid).first();
+          // Statik arsiv haberi, D1 kota hatasi olsa da videosuz sayfa olarak
+          // yayinlanabilmeli. Video kutuphanesi yalniz D1 erisilebilirken okunur.
+          if(env.DB){
+            try{
+              const vsrc=String(n.video_url||'');
+              if(vsrc){
+                const m=vsrc.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{11})|^([A-Za-z0-9_-]{11})$/);
+                const yid=m?(m[1]||m[2]):'';
+                if(yid) vlib=await env.DB.prepare('SELECT * FROM video_library WHERE youtube_id=?').bind(yid).first();
+              }
+              if(!vlib) vlib=await env.DB.prepare('SELECT * FROM video_library WHERE news_slug=?').bind(slug).first();
+            }catch(e){
+              console.warn('[news-page] video library unavailable; rendering article without library metadata:',e?.message||e);
+            }
           }
-          if(!vlib) vlib=await env.DB.prepare('SELECT * FROM video_library WHERE news_slug=?').bind(slug).first();
           const kapaklar=await uretilmisKapaklar(env);
         n={...n,cover_url:kapakSec(n,kapaklar),kapak_turu:kapaklar.get(n.slug)||''};
         // Kaynak veya AI kapaklarının gerçek medya kaydını bulup künye bilgisini
