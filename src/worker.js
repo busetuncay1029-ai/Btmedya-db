@@ -1556,7 +1556,20 @@ async function mediaApi(request, env){
     const uniqueR2=r2Items.filter(x=>
       !staticKeys.has(String(x.key||'')) && !staticUrls.has(x.url)
     );
-    const items=[...staticItems,...uniqueR2].slice(0,limit);
+    // Keep the small, hand-curated portfolio/video entries ahead of the
+    // much larger article-cover catalog. Otherwise limit=200 truncates all
+    // eight ordered portfolio items and both video posters behind news covers.
+    const isCuratedStatic=x=>(x.sira!==undefined && x.sira!==null && String(x.sira).trim()!=='') || Boolean(x.poster);
+    const curatedStatic=staticItems.filter(isCuratedStatic).sort((a,b)=>{
+      const an=Number(a.sira), bn=Number(b.sira);
+      const ah=Number.isFinite(an), bh=Number.isFinite(bn);
+      if(ah && bh) return an-bn;
+      if(ah) return -1;
+      if(bh) return 1;
+      return String(a.title||'').localeCompare(String(b.title||''),'tr');
+    });
+    const regularStatic=staticItems.filter(x=>!isCuratedStatic(x));
+    const items=[...curatedStatic,...regularStatic,...uniqueR2].slice(0,limit);
     return json({
       brand:'BTMedya',
       generated_at:new Date().toISOString(),
