@@ -17,6 +17,18 @@ for(const item of news){
   if(item.original_date && /\d{1,2}\s+[\p{L}]+\s+\d{4}/u.test(item.original_date) && !/^\d{4}-\d{2}-\d{2}/.test(String(item.published_at||""))) problems.push(item.slug+":missing-iso-date");
 }
 assert.deepEqual(problems,[]);
-assert.notEqual(news.find(x=>x.slug==="balikesir-de-kira-fiyatlarinda-30-artis-bekleniyor").source_url,"https://gazetemerhaba.com/etiket/buse-tuncay");
-assert.match(news.find(x=>x.slug==="karesi-kocaavsar-orman-yangini-kontrol-altina-alindi").source_url,/yanginina-mudahale-ediliyor\/4063262$/);
+const expectedSources={
+  "balikesir-in-en-kalabalik-pazari": "https://gazetemerhaba.com/gundem/balikesirin-en-kalabalik-pazari-79132",
+  "balikesir-de-berber-ve-kuafor-fiyatlari-el-yakiyor": "https://gazetemerhaba.com/gundem/balikesirde-berber-ve-kuafor-fiyatlari-el-79005",
+  "okul-doneminde-ayakkabicilar-carsisi-na-yogun-ilgi": "https://gazetemerhaba.com/gundem/okul-doneminde-ayakkabicilar-carsisina-yogun-78939",
+  "mangalin-yeni-gozdesi-istiridye-mantari": "https://gazetemerhaba.com/gundem/mangalin-yeni-gozdesi-istiridye-mantari-76209",
+  "balikesir-de-genclik-asisi-estetik-dunyasini-buyuluyor": "https://gazetemerhaba.com/gundem/balikesirde-genclik-asisi-estetik-dunyasi-75730",
+  "kiralik-evlerde-yeni-donem-basliyor": "https://gazetemerhaba.com/gundem/kiralik-evlerde-yeni-donem-basliyor-74509",
+  "balikesir-in-gelin-ayakkabilari-ve-kina-terlikleri-modasi": "https://gazetemerhaba.com/gundem/gelin-ayakkabilari-ve-kina-terlikleri-modasi-74507",
+  "uzmanlardan-kilo-alma-ve-verme-stratejileri": "https://gazetemerhaba.com/gundem/uzmanlardan-kilo-alma-ve-verme-stratejileri-71736",
+  "beydonoglu-yaprak-satarken-festival-yonetiyor": "https://gazetemerhaba.com/gundem/beydonoglu-yaprak-satarken-festival-yonetiyor-70253"
+};
+for(const [slug,url] of Object.entries(expectedSources)) assert.equal(news.find(x=>x.slug===slug)?.source_url,url,slug+" source link mismatch");
+assert.equal(news.find(x=>x.slug==="balikesir-de-kira-fiyatlarinda-30-artis-bekleniyor").source_url,"https://gazetemerhaba.com/etiket/kiralik-konutlar");
+assert.equal(news.find(x=>x.slug==="karesi-kocaavsar-orman-yangini-kontrol-altina-alindi").source_url,"https://www.aa.com.tr/tr/gundem/balikesirde-orman-yanginina-mudahale-ediliyor/4063262");
 console.log("STATIC_NEWS_ARCHIVE_INTEGRITY_TESTS_OK",news.length);
