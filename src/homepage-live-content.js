@@ -73,16 +73,35 @@ export async function buildHomepageContent(env){
   }
   return {news,stories,radar};
 }
+export function renderHomepageUnavailableContent(){
+  return {
+    news:'<article class="news-card news-empty-category"><div class="news-body"><small>BTMEDYA / HABER MERKEZİ</small><h3>Canlı haber akışı geçici olarak alınamıyor.</h3><p>Güncelliği doğrulanamayan eski haberler bu alanda gösterilmiyor.</p><a class="news-open" href="/haberler/">HABER MERKEZİ ↗</a></div></article>',
+    stories:'<article class="story-card story-card-main"><div class="story-card-copy"><small>BTMEDYA / CANLI YAYIN</small><h3>Güncel haber verisi bekleniyor.</h3><p>Doğrulanmış yayın verisi yeniden erişilebilir olduğunda bu alan otomatik yenilenecek.</p><a href="/haberler/">Haber merkezini aç ↗</a></div></article>',
+    radar:'<div class="city-radar-empty">Canlı resmî kaynak akışı geçici olarak alınamıyor. Eski kurum kayıtları güncelmiş gibi gösterilmiyor.</div>'
+  };
+}
 export async function renderLiveHomepage(response,env){
+  let data;
   try{
-    const data=await buildHomepageContent(env);
+    data=await buildHomepageContent(env);
+  }catch(error){
+    console.error("[homepage-live-content] live data unavailable; suppressing stale static cards:",error?.message||error);
+    data=null;
+  }
+  const fallback=data?null:renderHomepageUnavailableContent();
+  try{
     return new HTMLRewriter()
-      .on("#newsGrid",{element(element){element.setInnerContent(data.news.length?data.news.map(renderHomepageNewsCard).join(""):'<article class="news-card news-empty-category"><div class="news-body"><small>BTMEDYA / HABER MERKEZİ</small><h3>Yeni doğrulanmış haberler hazırlanıyor.</h3><p>Bu alan yalnızca yayımlanmış haberleri gösterir.</p><a class="news-open" href="/haberler/">HABER MERKEZİ ↗</a></div></article>',{html:true});element.setAttribute("aria-busy","false");}})
-      .on("#storyCards",{element(element){element.setInnerContent(renderHomepageStoryCards(data.stories),{html:true});}})
-      .on("#cityRadarGrid",{element(element){element.setInnerContent(renderHomepageRadarCards(data.radar),{html:true});}})
+      .on("#newsGrid",{element(element){
+        const html=data
+          ? (data.news.length?data.news.map(renderHomepageNewsCard).join(""):'<article class="news-card news-empty-category"><div class="news-body"><small>BTMEDYA / HABER MERKEZİ</small><h3>Yeni doğrulanmış haberler hazırlanıyor.</h3><p>Bu alan yalnızca yayımlanmış haberleri gösterir.</p><a class="news-open" href="/haberler/">HABER MERKEZİ ↗</a></div></article>')
+          : fallback.news;
+        element.setInnerContent(html,{html:true});element.setAttribute("aria-busy","false");
+      }})
+      .on("#storyCards",{element(element){element.setInnerContent(data?renderHomepageStoryCards(data.stories):fallback.stories,{html:true});}})
+      .on("#cityRadarGrid",{element(element){element.setInnerContent(data?renderHomepageRadarCards(data.radar):fallback.radar,{html:true});}})
       .transform(response);
   }catch(error){
-    console.error("[homepage-live-content]",error?.message||error);
+    console.error("[homepage-live-content] HTML transform failed:",error?.message||error);
     return response;
   }
 }
