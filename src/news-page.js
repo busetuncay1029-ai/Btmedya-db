@@ -134,12 +134,29 @@ function sanitizeRichHtml(html){
   while(stack.length)out+='</'+stack.pop()+'>';
   return out;
 }
-function govde(body){
+function karsilastirmaMetni(value){
+  return String(value||'').replace(/<[^>]*>/g,' ')
+    .replace(/&nbsp;|&#160;/gi,' ')
+    .replace(/&amp;/gi,'&').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>')
+    .replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'")
+    .replace(/\s+/g,' ').trim().toLocaleLowerCase('tr-TR');
+}
+export function govde(body,excerpt=''){
   const t=String(body||'').trim();
   if(!t)return '';
+  const lead=karsilastirmaMetni(excerpt);
   const rich=/<!--\s*BTMEDYA_RICH_V1\s*-->/i.test(t)||/<(?:p|figure|h[2-4]|ul|ol|blockquote|table|img|a)\b/i.test(t);
-  if(rich)return sanitizeRichHtml(t);
-  return t.split(/\n{2,}/).map(p=>'<p>'+esc(p.trim()).replace(/\n/g,'<br>')+'</p>').join('');
+  if(rich){
+    let html=t;
+    if(lead){
+      html=html.replace(/<p\b[^>]*>([\s\S]*?)<\/p>/i,(whole,inner)=>
+        karsilastirmaMetni(inner)===lead?'':whole);
+    }
+    return sanitizeRichHtml(html);
+  }
+  const paragraphs=t.split(/\n{2,}/).map(p=>p.trim()).filter(Boolean);
+  if(lead && paragraphs.length && karsilastirmaMetni(paragraphs[0])===lead) paragraphs.shift();
+  return paragraphs.map(p=>'<p>'+esc(p).replace(/\n/g,'<br>')+'</p>').join('');
 }
 
 export function renderNewsPage(n, origin, vlib, related=[]){
@@ -350,7 +367,7 @@ ${n.category?`<p class="article-eyebrow">${esc(vid?'VİDEO HABER · '+n.category
 </div>${arsiv?`<span class="archive-badge">ARŞİV · GEÇMİŞ İÇERİK</span>`:''}</div>
 ${videoBlok}${kapakBlok}
 <div class="article-tools"><a href="https://wa.me/?text=${encodeURIComponent(n.title+" "+url)}" target="_blank" rel="noopener">WhatsApp ↗</a><a href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}" target="_blank" rel="noopener">Facebook ↗</a><a href="https://twitter.com/intent/tweet?url=${encodeURIComponent(url)}&text=${encodeURIComponent(n.title)}" target="_blank" rel="noopener">X ↗</a></div>${ozet?`<p class="article-lead">${esc(ozet)}</p>`:""}<div class="article-body">
-${govde(n.body)}
+${govde(n.body,n.excerpt)}
 </div>
 ${(n.archive_note||n.source_url)?`<div class="article-note">${esc(n.archive_note||'')}${
   n.source_url?`<p class="article-source">Kaynak: <a href="${esc(n.source_url)}" target="_blank" rel="noopener nofollow">${esc(n.source_url)}</a></p>`:''
