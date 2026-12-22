@@ -624,7 +624,7 @@ export async function kapakMetinleriOku(env) {
 
 /* Gemini Developer API adapter. API anahtarı yalnızca x-goog-api-key
    başlığında taşınır; URL'ye veya loglara yazılmaz. Sistem talimatı ayrı
-   systemInstruction alanına, assistant mesajları model rolüne eşlenir. */
+   systemInstruction alanına aktarılır; önceki model turları kullanıcı bağlamında etiketlenir. */
 export async function geminiIstek(env, model, payload, fetcher = fetch) {
   if (!env.GEMINI_API_KEY) throw new Error('Gemini API anahtarı yapılandırılmamış');
   const messages = Array.isArray(payload?.messages) ? payload.messages : [];
@@ -651,7 +651,7 @@ export async function geminiIstek(env, model, payload, fetcher = fetch) {
   });
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error('Gemini API isteği başarısız (HTTP ' + response.status + ')');
-  const text = (data?.candidates?.[0]?.content?.parts || []).map(p => String(p?.text || '')).filter(Boolean).join('\\n').trim();
+  const text = (data?.candidates?.[0]?.content?.parts || []).map(p => String(p?.text || '')).filter(Boolean).join('\n').trim();
   if (!text) throw new Error('Gemini API metin içermeyen yanıt döndürdü');
   return { response: text, modelVersion: String(data?.modelVersion || model || GEMINI_MODEL) };
 }
