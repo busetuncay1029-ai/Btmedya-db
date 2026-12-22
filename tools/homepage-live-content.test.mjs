@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { renderHomepageNewsCard, renderHomepageStoryCards, renderHomepageRadarCards, formatHomepageDate } from "../src/homepage-live-content.js";
+import { renderHomepageNewsCard, renderHomepageStoryCards, renderHomepageRadarCards, formatHomepageDate, buildHomepageContent } from "../src/homepage-live-content.js";
 
 const news={slug:"tcdd-77-isci-alimi",title:"TCDD 77 işçi alacak",category:"Ekonomi",excerpt:"Başvurular 25 Aralık'ta bitiyor.",cover_url:"/assets/haber-kapak/tcdd-77-isci-alimi-2026.svg",original_date:"2026-12-21T09:57:00.000Z",archive_note:"BTMEDYA özgün editoryal grafik; fotoğraf değildir."};
 const card=renderHomepageNewsCard(news,0);
