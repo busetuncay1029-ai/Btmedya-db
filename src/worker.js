@@ -457,19 +457,33 @@ async function newsApi(request, env, url, ctx){
      fallback olarak kullanılır. Böylece canlı site boş kalmaz. */
   if(url.pathname==='/api/news' && request.method==='GET'){
     const limit=Math.min(Number(url.searchParams.get('limit'))||100,500);
-    /* ozet=1: liste sayfalari (haber portali) haber metnini kullanmaz; 100
-       haberin govdesi mobilde ~230 KB ek indirme demekti. Govde yalniz bu
-       parametreyle dusulur, diger cagiranlar ayni yaniti alir. */
+    /* Canlı vitrin yalnızca kısa haber kartı verisi kullanır. Mobil ana sayfa
+       500 satırın tüm gövdelerini indirmemeli; en fazla 100 kayıt yeterlidir. */
     const ozet=url.searchParams.get('ozet')==='1';
+    const liveOnly=url.searchParams.get('live')==='1';
+    const compact=ozet||liveOnly;
     // Her habere kategori kimliği eklenir (src/kategori-sistemi.js): portal,
     // ana sayfa ve uygulamalar sınıflandırmayı kendileri tahmin etmez.
-    const listeJson=(veri,...a)=>json({...veri,items:veri.items.map(n=>{const k=kategoriAlanlari(n);if(!ozet)return {...n,...k};const {body,...kisa}=n;return {...kisa,...k};})},...a);
-    const liveOnly=url.searchParams.get('live')==='1';
+    const listeJson=(veri,...a)=>json({...veri,items:veri.items.map(n=>{const k=kategoriAlanlari(n);if(!compact)return {...n,...k};const {body,...kisa}=n;return {...kisa,...k};})},...a);
+    const liveLimit=Math.max(1,Math.min(limit,100));
+    const liveHotKey='news:live-feed:v1:'+liveLimit;
+    let lastGood=null;
+    if(liveOnly&&env.KV){
+      try{
+        const hot=await env.KV.get(liveHotKey,'json');
+        if(hot&&Array.isArray(hot.items)) return listeJson({ok:true,source:'kv',items:hot.items.slice(0,liveLimit)});
+        lastGood=await env.KV.get('news:live-feed:v1:last-good','json');
+      }catch(e){console.warn('[news] live feed KV read failed:',e?.message||e);}
+    }
     let d1Items=[];
     let d1ReadOk=!!env.DB;
     if(env.DB){
       try{
-        const rows=await env.DB.prepare("SELECT id,slug,title,excerpt,body,category,author,cover_url,video_url,status,published_at,source_url,original_date,archive_note,updated_at FROM news WHERE status='published' ORDER BY COALESCE(published_at,updated_at) DESC LIMIT 500").all();
+        const fields=liveOnly
+          ? "SELECT id,slug,title,excerpt,category,author,cover_url,video_url,status,published_at,source_url,original_date,archive_note,updated_at"
+          : "SELECT id,slug,title,excerpt,body,category,author,cover_url,video_url,status,published_at,source_url,original_date,archive_note,updated_at";
+        const queryLimit=liveOnly?liveLimit:500;
+        const rows=await env.DB.prepare(fields+" FROM news WHERE status='published' ORDER BY COALESCE(published_at,updated_at) DESC LIMIT ?").bind(queryLimit).all();
         let kapaklar=new Map();
         let kapakMetinleri={};
         try{kapaklar=await uretilmisKapaklar(env)||new Map();}catch(e){console.error('[news] cover enrichment unavailable:',e?.message||e);}
@@ -483,8 +497,19 @@ async function newsApi(request, env, url, ctx){
       }
     }
     if(liveOnly){
-      if(!d1ReadOk) return listeJson({ok:false,source:'unavailable',items:[]},503);
-      return listeJson({ok:true,source:'d1',items:d1Items.slice(0,limit)});
+      if(!d1ReadOk){
+        if(lastGood&&Array.isArray(lastGood.items)) return listeJson({ok:true,source:'kv-stale',items:lastGood.items.slice(0,liveLimit)});
+        return listeJson({ok:false,source:'unavailable',items:[]},503);
+      }
+      const items=d1Items.slice(0,liveLimit);
+      if(env.KV){
+        const value=JSON.stringify({items,cached_at:new Date().toISOString()});
+        await Promise.all([
+          env.KV.put(liveHotKey,value,{expirationTtl:60}).catch(()=>{}),
+          env.KV.put('news:live-feed:v1:last-good',value,{expirationTtl:21600}).catch(()=>{})
+        ]);
+      }
+      return listeJson({ok:true,source:'d1',items});
     }
     try{
       const req=new Request(new URL('/data/haberler.json',url.origin));
