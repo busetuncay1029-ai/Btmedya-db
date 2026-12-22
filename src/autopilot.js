@@ -137,11 +137,17 @@ async function log(env,runId,action,target,status,reason,detail={}){
     .bind(runId,action,String(target||""),String(status||""),String(reason||"").slice(0,800),JSON.stringify(detail||{}),nowIso()).run().catch(()=>{});
 }
 
-function categoryFor(candidate){
+export function categoryFor(candidate){
   const c=String(candidate?.category||"Gündem");
   const raw=String(candidate?.title||"")+" "+String(candidate?.excerpt||"")+" "+String(candidate?.article_text||"");
   const normalized=(v)=>String(v||"").toLocaleLowerCase("tr-TR").normalize("NFKD").replace(/[\u0300-\u036f]/g,"");
   const category=normalized(c), story=normalized(raw), source=normalized(candidate?.source_url||candidate?.link||"");
+  // Yerel akış etiketini Balıkesir'e özgü ilçe/yer adlarıyla eşleştir.
+  // Genel "Yerel" kategorisindeki başka şehir haberleri Yerel olarak kalır.
+  if(/^(yerel|balikesir)$/.test(category)){
+    const local=/balikesir|altieylul|karesi|ayvalik|balya|bandirma|bigadic|burhaniye|dursunbey|edremit|erdek|gomec|gonen|havran|ivrindi|kepsut|manyas|marmara|savastepe|sindirgi|susurluk/.test(story+" "+source);
+    return local ? "Balıkesir" : "Yerel";
+  }
   // Kurumsal kaynakların teknik etiketlerini editoryal kategoriye dönüştür.
   if(/tto|teknoloji transfer|teknopark|patent|inovasyon|yenilikci proje/.test(story)) return "Teknoloji";
   if(/resmi universite|universite|yok baskan|rektor|fakulte|kampus|ogrenci|ogretim|egitim/.test(category)) return "Eğitim";
@@ -648,7 +654,7 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
     const tier=String(candidate.source_tier||"discovery");
     // Local Balıkesir reporting always remains an editor-review item, even
     // if a stale KV policy accidentally removes Yerel from its approval list.
-    const localRequiresApproval=category==="Yerel";
+    const localRequiresApproval=category==="Yerel" || category==="Balıkesir";
     let auto=(policy.autoPublish || env.BTMEDYA_AUTO_PUBLISH==='true') &&
       candidate.score>=policy.autoPublishMinScore &&
       policy.autoPublishCategories.includes(category) &&
