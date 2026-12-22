@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mediaTitleMatchesStory, editorialCoverPrompt, fetchLicensedSourceCover } from "../src/autopilot.js";
+import { mediaTitleMatchesStory, editorialCoverPrompt, fetchLicensedSourceCover, generateAutopilotImage } from "../src/autopilot.js";
 
 assert.equal(
   mediaTitleMatchesStory(
@@ -79,4 +79,24 @@ try{
   assert.ok(storedMediaValues.includes("https://www.publisher.example/news/story"));
   assert.ok(storedMediaValues.includes("https://creativecommons.org/licenses/by/4.0/"));
 }finally{globalThis.fetch=originalFetch}
+
+// FLUX.1 Schnell accepts prompt/steps, not width or height parameters.
+// The site derives truthful dimensions from the returned JPEG bytes.
+const generatedJpeg=new Uint8Array([
+  0xff,0xd8,0xff,0xc0,0x00,0x11,0x08,0x02,0x40,0x04,0x00,0x03,
+  0x01,0x11,0x00,0x02,0x11,0x00,0x03,0x11,0x00,0xff,0xd9
+]);
+let aiInput=null;
+let uploadedDimensions=null;
+const generated=await generateAutopilotImage({
+  AI:{run:async(model,input)=>{assert.equal(model,"@cf/black-forest-labs/flux-1-schnell");aiInput=input;return {image:Buffer.from(generatedJpeg).toString("base64")};}},
+  MEDIA:{put:async(key,bytes)=>{uploadedDimensions=bytes.byteLength;}}
+},{prompt:"A distinct editorial illustration about a railway story",title:"Demiryolu haberi"});
+assert.deepEqual(Object.keys(aiInput),["prompt"],"FLUX.1 Schnell must not receive unsupported width/height arguments");
+assert.equal(generated.ok,true);
+assert.equal(generated.width,1024);
+assert.equal(generated.height,576);
+assert.equal(generated.aspect,"16:9");
+assert.equal(uploadedDimensions,generatedJpeg.byteLength);
+
 console.log("AUTOPILOT_MEDIA_RELEVANCE_TESTS_OK");
