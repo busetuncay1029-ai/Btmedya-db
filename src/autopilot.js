@@ -199,6 +199,17 @@ export function draftBodyQuality(draft={}){
   if(paragraphs<4) missing.push("Gövde en az 4 paragraf olmalı ("+paragraphs+"/4)");
   return {ok:missing.length===0,words,paragraphs,missing};
 }
+// Uzun spotu yalnız tam cümle sınırından kısaltır; anlamı yarım bırakmaz.
+export function spotuSigdir(s){
+  if(s.length<=170) return s;
+  let out="";
+  for(const c of s.split(/(?<=[.!?])\s+/)){
+    const aday=out?out+" "+c:c;
+    if(aday.length>170) break;
+    out=aday;
+  }
+  return out.length>=50 && !/(?:\b(?:Dr|Prof|Doç|Av|Sn)|\d)\.$/.test(out) ? out : s;
+}
 async function aiDraft(env,candidate){
   const title=String(candidate.title||"").trim();
   const sourceMaterial=String(candidate.article_text||candidate.excerpt||"").trim();
@@ -222,7 +233,7 @@ async function aiDraft(env,candidate){
           "Kaynak başlığı: "+title,
           "Kaynak metni: "+sourceMaterial.slice(0,10000),
           "Kaynak URL: "+source,
-          attempt===0?"İlk üretim: yayıma hazır metin değil, editörün inceleyeceği kaynak bağlı taslak oluştur.":"Önceki yanıt kalite kontrolünü geçemedi. Yeni metni tamamla; kelime ve paragraf sayısı koşullarını sağlamadan yanıt verme. Önceki metindeki hatayı tekrarlama."
+          attempt===0?"İlk üretim: yayıma hazır metin değil, editörün inceleyeceği kaynak bağlı taslak oluştur.":"Önceki yanıtın hataları: "+(lastQuality?.missing||[]).join("; ")+". Başlığı en çok 60, spotu en çok 150 karakter yaz. Önceki yanıt kalite kontrolünü geçemedi. Yeni metni tamamla; kelime ve paragraf sayısı koşullarını sağlamadan yanıt verme. Önceki metindeki hatayı tekrarlama."
         ].join("\n");
         const r=await env.AI.run("@cf/openai/gpt-oss-120b",{messages:[
           {role:"system",content:"Kaynak dışı bilgi ekleme. JSON dışında açıklama yazma. 250 kelime/4 paragraf koşulunu sağla."},
@@ -234,7 +245,7 @@ async function aiDraft(env,candidate){
         const j=JSON.parse(m[0]);
         const draft={
           title:String(j.title||title).trim().slice(0,240),
-          excerpt:String(j.excerpt||sourceExcerpt).trim().slice(0,1000),
+          excerpt:spotuSigdir(String(j.excerpt||sourceExcerpt).trim()).slice(0,1000),
           body:String(j.body||"").trim().slice(0,12000),
           social_caption:String(j.social_caption||j.excerpt||sourceExcerpt).trim().slice(0,1800)
         };
