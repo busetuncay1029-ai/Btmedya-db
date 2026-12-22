@@ -13,6 +13,14 @@ const parsed=extractPublisherArticle(html,"https://www.trthaber.com/haber/yerel/
 assert.ok(parsed.articleText.length>=600,"publisher article body should be extracted");
 assert.equal(parsed.publishedAt,"2026-12-21T05:30:00.000Z");
 assert.equal(parsed.canonicalUrl,"https://www.trthaber.com/haber/yerel/ornek-haber.html");
+const licensedImage=extractPublisherArticle('<html><head><script type="application/ld+json">{"@type":"NewsArticle","image":{"@type":"ImageObject","url":"https://www.trthaber.com/images/ornek.jpg","caption":"Kaynak fotoğrafı","license":"https://creativecommons.org/licenses/by/4.0/"}}</script></head><body><main><p>Kaynak metin.</p></main></body></html>',"https://www.trthaber.com/haber/yerel/ornek-haber.html");
+assert.equal(licensedImage.sourceImageUrl,"https://www.trthaber.com/images/ornek.jpg");
+assert.equal(licensedImage.sourceImageAlt,"Kaynak fotoğrafı");
+assert.equal(licensedImage.sourceImageRights,"open","explicit image-level CC BY license may be reused with attribution");
+const unlicensedImage=extractPublisherArticle('<html><head><meta property="og:image" content="/images/kapak.jpg"></head><body><main><p>Kaynak metin.</p></main></body></html>',"https://www.trthaber.com/haber/yerel/ornek-haber.html");
+assert.equal(unlicensedImage.sourceImageUrl,"https://www.trthaber.com/images/kapak.jpg");
+assert.equal(unlicensedImage.sourceImageRights,"unknown","og:image alone is not a reuse license");
+
 assert.ok(allowedResearchUrl("https://www.trthaber.com/haber/yerel/ornek.html","publisher"));
 assert.ok(allowedResearchUrl("https://www.bandirma.edu.tr/haber/ornek","official"));
 assert.equal(allowedResearchUrl("https://news.google.com/rss/articles/abc","discovery"),null);
