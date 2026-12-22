@@ -522,17 +522,43 @@ async function newsApi(request, env, url, ctx){
     }
   }
 
-  /* Admin: haber listesi */
+  /* Admin: haber listesi — arama, filtre, sayfalama ve kapak denetimi */
   if(url.pathname==='/api/admin/news' && request.method==='GET'){
     if(!(await validSession(request, oturumAnahtari(env)))) return json({ok:false,error:'Yetkisiz'},401);
     if(!env.DB) return json({ok:false,error:'D1 not configured'},503);
-    const status=url.searchParams.get('status');
-    let sql='SELECT id,slug,title,excerpt,category,author,cover_url,status,published_at,source_url,original_date,archive_note,updated_at FROM news';
-    const args=[];
-    if(status){sql+=' WHERE status=?';args.push(status);}
-    sql+=' ORDER BY updated_at DESC LIMIT 200';
-    const rows=args.length ? await env.DB.prepare(sql).bind(...args).all() : await env.DB.prepare(sql).all();
-    return json({ok:true,items:rows.results});
+    const rawStatus=String(url.searchParams.get('status')||'draft').toLowerCase();
+    const status=['draft','published'].includes(rawStatus)?rawStatus:'';
+    const q=String(url.searchParams.get('q')||'').trim().slice(0,120);
+    const category=String(url.searchParams.get('category')||'').trim().slice(0,100);
+    const coverFilter=String(url.searchParams.get('cover')||'').toLowerCase();
+    const limit=Math.max(10,Math.min(100,Number(url.searchParams.get('limit'))||30));
+    const offset=Math.max(0,Math.min(100000,Number(url.searchParams.get('offset'))||0));
+    const coverIssue="(COALESCE(cover_url,'')='' OR cover_url LIKE '/assets/kategori-kapak/%' OR cover_url LIKE '/assets/paylasim/%' OR cover_url IN (SELECT cover_url FROM news WHERE status='published' AND COALESCE(cover_url,'')<>'' GROUP BY cover_url HAVING COUNT(*)>=2))";
+    const where=[]; const args=[];
+    if(status){where.push('status=?');args.push(status);}
+    if(q){where.push('(title LIKE ? OR slug LIKE ? OR source_url LIKE ?)');const like='%'+q+'%';args.push(like,like,like);}
+    if(category){where.push('category=?');args.push(category);}
+    if(coverFilter==='problem'){where.push(coverIssue);}
+    else if(coverFilter==='ok'){where.push('NOT '+coverIssue);}
+    const whereSql=where.length?' WHERE '+where.join(' AND '):'';
+    const totalRow=await env.DB.prepare('SELECT COUNT(*) AS total FROM news'+whereSql).bind(...args).first();
+    const rows=await env.DB.prepare(
+      'SELECT id,slug,title,excerpt,category,author,cover_url,status,published_at,source_url,original_date,archive_note,updated_at,CASE WHEN '+coverIssue+' THEN 1 ELSE 0 END AS cover_needs_review FROM news'+whereSql+' ORDER BY updated_at DESC,id DESC LIMIT ? OFFSET ?'
+    ).bind(...args,limit,offset).all();
+    const summaryRows=(await env.DB.prepare('SELECT status,COUNT(*) AS total FROM news GROUP BY status').all()).results||[];
+    const summary={draft:0,published:0};
+    for(const item of summaryRows) if(item.status in summary) summary[item.status]=Number(item.total||0);
+    const kapaklar=await uretilmisKapaklar(env);
+    const items=(rows.results||[]).map(row=>{
+      const display=kapakSec(row,kapaklar)||row.cover_url||'';
+      const suggested=display && display!==row.cover_url ? display : '';
+      const tur=String(kapaklar.get(row.slug)||'');
+      return {...row,display_cover_url:display,suggested_cover_url:suggested,
+        suggested_media_rights:tur==='grafik'?'btmedya':tur==='ai'?'ai_original':'',
+        cover_needs_review:Boolean(row.cover_needs_review)};
+    });
+    const total=Number(totalRow?.total||0);
+    return json({ok:true,items,total,limit,offset,has_more:offset+items.length<total,summary});
   }
 
   /* Admin: haber ekle / güncelle (slug ile upsert) */
@@ -578,6 +604,12 @@ async function newsApi(request, env, url, ctx){
     if(request.method==='GET'){
       const row=await env.DB.prepare('SELECT * FROM news WHERE id=?').bind(id).first();
       if(!row) return json({ok:false,error:'Bulunamadı'},404);
+      const kapaklar=await uretilmisKapaklar(env);
+      const display=kapakSec(row,kapaklar)||row.cover_url||'';
+      const tur=String(kapaklar.get(row.slug)||'');
+      row.display_cover_url=display;
+      row.suggested_cover_url=display && display!==row.cover_url ? display : '';
+      row.suggested_media_rights=tur==='grafik'?'btmedya':tur==='ai'?'ai_original':'';
       return json({ok:true,item:row});
     }
     if(request.method==='PATCH'){
@@ -1827,21 +1859,29 @@ function uzantiMime(yol){
 let kapakOnbellek={t:0,v:null};
 async function uretilmisKapaklar(env){
   if(kapakOnbellek.v && Date.now()-kapakOnbellek.t<300000) return kapakOnbellek.v;
-  // Map: slug -> kapak turu (gercek/arsiv/temsili/grafik).
   let v=new Map();
   try{
     const r=env.ASSETS && await env.ASSETS.fetch(new Request('https://btmedya.internal/data/haber-kapak-kaynagi.json'));
     if(r && r.ok) v=new Map(Object.entries(await r.json()));
   }catch{}
-  // Bir arşiv fotoğrafı üç veya daha fazla farklı haberde tekrar ediyorsa,
-  // her haber için ayrı BTMEDYA grafik kapağı mevcut olduğunda onu göster.
-  // D1 lisans/kaynak kayıtları değişmez; grafik sunum katmanında kullanılır.
+  v.assetSlugs=new Set();
+  try{
+    const r=env.ASSETS && await env.ASSETS.fetch(new Request('https://btmedya.internal/data/medya-listesi.json'));
+    if(r && r.ok){
+      const items=await r.json();
+      for(const item of (Array.isArray(items)?items:[])){
+        const match=String(item.path||'').match(/^haber-kapak\/([a-z0-9-]+)\.webp$/i);
+        if(match) v.assetSlugs.add(match[1]);
+      }
+    }
+  }catch{}
+  v.tekrarSlugs=new Set();
   try{
     if(env.DB){
       const tekrar=await env.DB.prepare(
-        "SELECT n.slug FROM news n JOIN (SELECT cover_url FROM news WHERE status='published' AND cover_url<>'' GROUP BY cover_url HAVING COUNT(*)>=3) r ON r.cover_url=n.cover_url WHERE n.status='published'"
+        "SELECT n.slug FROM news n JOIN (SELECT cover_url FROM news WHERE status='published' AND cover_url<>'' GROUP BY cover_url HAVING COUNT(*)>=2) r ON r.cover_url=n.cover_url WHERE n.status='published'"
       ).all();
-      v.tekrarSlugs=new Set((tekrar.results||[]).filter(x=>v.has(x.slug)).map(x=>x.slug));
+      v.tekrarSlugs=new Set((tekrar.results||[]).map(x=>x.slug).filter(Boolean));
     }
   }catch{}
   kapakOnbellek={t:Date.now(),v};
@@ -1850,9 +1890,11 @@ async function uretilmisKapaklar(env){
 const PLAKA_KAPAK=/^\/assets\/(?:kategori-kapak|paylasim)\/[^/]+$/;
 function kapakSec(n,kapaklar){
   const c=String(n.cover_url||'');
-  const tekrarGrafik=Boolean(kapaklar?.tekrarSlugs?.has(n.slug));
-  return (!c || PLAKA_KAPAK.test(c) || tekrarGrafik) && kapaklar.has(n.slug)
-    ? '/assets/haber-kapak/'+encodeURIComponent(n.slug)+'.webp'
+  const sorunlu=!c || PLAKA_KAPAK.test(c) || Boolean(kapaklar?.tekrarSlugs?.has(n.slug));
+  const slug=String(n.slug||'');
+  const dosyaVar=Boolean(slug && kapaklar?.has(slug) && kapaklar?.assetSlugs?.has(slug));
+  return sorunlu && dosyaVar
+    ? '/assets/haber-kapak/'+encodeURIComponent(slug)+'.webp'
     : n.cover_url;
 }
 
@@ -1956,13 +1998,14 @@ async function autoPrepareSocialDrafts(env, limit=3){
         ORDER BY COALESCE(n.published_at,n.updated_at) DESC LIMIT 20`
     ).all()).results||[];
     const take=Math.max(1,Math.min(3,Number(limit)||3));
+    const kapaklar=await uretilmisKapaklar(env);
     let made=0;
     for(const n of rows){
       if(made>=take) break;
       const exists=await env.DB.prepare("SELECT id FROM social_posts WHERE source_slug=? LIMIT 1").bind(String(n.slug)).first().catch(()=>null);
       if(exists){ result.skipped++; continue; }
       const kart=`/assets/sosyal-kart/${n.slug}.jpg`;
-      const cover=String(n.cover_url||'');
+      const cover=String(kapakSec(n,kapaklar)||n.cover_url||'');
       // Sabah Masası kapakları: R2'deki lisanslı fotoğraf ya da kategori
       // grafiğinin 4:5 JPEG karşılığı (webp Instagram'da reddedilir).
       const katKapak=cover.match(/^\/assets\/kategori-kapak\/([a-z]+)\.webp$/);
@@ -2236,10 +2279,19 @@ export default { async scheduled(controller, env, ctx){
      Yalnız otomasyon/ önekine izin verilir; kasadaki diğer dosyalar
      "Siteye ekle" onayı olmadan buradan açılamaz. */
   if(url.pathname.startsWith('/gorsel/otomasyon/') && (request.method==='GET'||request.method==='HEAD')){
-    const key=decodeURIComponent(url.pathname.slice('/gorsel/'.length));
-    if(!/^otomasyon\/[a-z0-9-]+\.jpg$/.test(key) || !env.MEDIA) return text('Bulunamadı',404);
-    const obj=await env.MEDIA.get(key); if(!obj) return text('Bulunamadı',404);
-    return new Response(request.method==='HEAD'?null:obj.body,{headers:{'content-type':'image/jpeg','cache-control':'public, max-age=604800','access-control-allow-origin':'*'}});
+    let key='';
+    try{ key=decodeURIComponent(url.pathname.slice('/gorsel/'.length)); }catch{ return text('Bulunamadı',404); }
+    const match=key.match(/^otomasyon\/(?:[a-z0-9-]+\/)?[a-z0-9-]+\.(jpg|jpeg|png|webp|svg)$/i);
+    if(!match || !env.MEDIA) return text('Bulunamadı',404);
+    const obj=await env.MEDIA.get(key);
+    if(!obj) return new Response('Görsel bulunamadı',{status:404,headers:{'content-type':'text/plain; charset=utf-8','cache-control':'no-store','x-btmedya-cover':'missing'}});
+    const ext=match[1].toLowerCase();
+    const mime={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',svg:'image/svg+xml'}[ext];
+    return new Response(request.method==='HEAD'?null:obj.body,{headers:{
+      'content-type':mime,'cache-control':'public, max-age=604800','access-control-allow-origin':'*',
+      'x-content-type-options':'nosniff',
+      ...(ext==='svg'?{'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"}:{})
+    }});
   }
 
   if(url.pathname==='/api/admin/yayin-zinciri'){
