@@ -9,9 +9,9 @@ const gate = workflow.slice(start, end);
 
 assert.match(gate, /commit_epoch=.*git show -s --format=%ct/,
   'gate must know when the commit was created');
-assert.match(gate, /surum\\?\\.id/,
+assert.ok(gate.includes('x?.surum?.id'),
   'gate must require a real Worker version id');
-assert.match(gate, /Date\\.parse\\(x\\?\\.surum\\?\\.yuklendi\\|\\|"\"\\)/,
+assert.ok(gate.includes('Date.parse(x?.surum?.yuklendi||"")'),
   'gate must parse the Worker version upload timestamp');
 assert.match(gate, /version_epoch.*-ge.*commit_epoch/,
   'gate must wait until the live Worker version is at least as new as the commit');
