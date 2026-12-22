@@ -2204,7 +2204,8 @@ async function ensureD1ReadIndexes(env){
     "CREATE INDEX IF NOT EXISTS idx_news_source_url ON news(source_url) WHERE source_url IS NOT NULL AND source_url<>''",
     "CREATE INDEX IF NOT EXISTS idx_news_pub_cover ON news(cover_url) WHERE status='published' AND cover_url<>''",
     "CREATE INDEX IF NOT EXISTS idx_media_pub_slot_created ON media(slot,created_at DESC) WHERE published=1 AND slot<>''",
-    "CREATE INDEX IF NOT EXISTS idx_news_intel_candidates ON news_intelligence(status,risk,source_tier,score DESC,updated_at DESC,source_published_at)",
+    "CREATE INDEX IF NOT EXISTS idx_news_intel_candidates ON news_intelligence(status,risk,source_tier,source_published_at,score DESC,updated_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_news_intel_status_score ON news_intelligence(status,score DESC,updated_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_news_intel_research ON news_intelligence(status,risk,source_tier,research_status,first_seen_at,score DESC,updated_at DESC)"
   ];
   try{
