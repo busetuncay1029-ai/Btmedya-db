@@ -258,8 +258,7 @@ jobs:
           }
 
           # The dedicated GitHub Actions Worker Production Deploy workflow publishes the same main push asynchronously.
-          # Wait before the first live probe so the verification job does not race the production build.
-          sleep 90
+          echo "Worker deploy step completed; starting live production probes."
 
           HOME_IP="$(resolve_ip btmedya.com.tr)"
           WWW_IP="$(resolve_ip www.btmedya.com.tr)"
