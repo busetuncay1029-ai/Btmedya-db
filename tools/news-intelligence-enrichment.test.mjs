@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { extractPublisherArticle, allowedResearchUrl } from "../src/news-intelligence.js";
+import { extractPublisherArticle, allowedResearchUrl, sourceImageEvidenceKey } from "../src/news-intelligence.js";
 import { renderNewsPage } from "../src/news-page.js";
 
 const body=Array.from({length:8},(_,i)=>"<p>Balıkesir için doğrulanabilir kurumsal açıklama "+(i+1)+". Bu paragraf kaynak sayfasında yer alan tarih, kurum ve hizmet kapsamı gibi somut bilgileri açıkça içerir.</p>").join("");
@@ -10,6 +10,10 @@ const html='<!doctype html><html><head>'+
 '<link rel="canonical" href="https://www.trthaber.com/haber/yerel/ornek-haber.html">'+
 '<script type="application/ld+json">{"@type":"NewsArticle","datePublished":"2026-12-21T08:30:00+03:00","articleBody":"'+articleBody+'"}</script>'+
 '</head><body><article>'+body+'</article></body></html>';
+const evidenceKey=await sourceImageEvidenceKey("https://www.trthaber.com/haber/yerel/ornek-haber.html");
+assert.match(evidenceKey,/^news-intelligence:image:[a-f0-9]{64}$/);
+assert.equal(evidenceKey,await sourceImageEvidenceKey("https://www.trthaber.com/haber/yerel/ornek-haber.html"),
+  "source image evidence keys must be deterministic");
 const parsed=extractPublisherArticle(html,"https://www.trthaber.com/haber/yerel/ornek-haber.html");
 assert.ok(parsed.articleText.length>=600,"publisher article body should be extracted");
 assert.equal(parsed.publishedAt,"2026-12-21T05:30:00.000Z");
