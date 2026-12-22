@@ -23,5 +23,11 @@ assert.ok(route.includes("pageResponse(staleHtml,'KV-STALE')"),
   'stale fallback must be explicitly marked in the response');
 assert.ok(route.includes("pageResponse(cachedHtml,'KV-HIT')"),
   'hot cache hits must be explicitly marked in the response');
+assert.ok(route.includes('const staticResponse=await servisEt(request,env)'),
+  'static HTML archive fallback must be cached after it is served');
+assert.ok(route.includes('staticResponse.clone().text()'),
+  'static HTML response must be copied safely before KV storage');
+assert.ok(route.includes('static HTML KV cache write failed'),
+  'static archive cache failures must not break article rendering');
 
 console.log('Public news page cache: D1 reads are reduced and last-good pages survive quota failures.');
