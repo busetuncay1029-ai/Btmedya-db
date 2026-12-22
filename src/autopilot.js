@@ -315,7 +315,7 @@ export function mediaTitleMatchesStory(mediaTitle,storyTitle){
   return overlap>=2;
 }
 
-async function chooseMedia(env,category,policy,storyTitle=""){
+async function chooseMedia(env,category,policy,storyTitle="",sourceUrl=""){
   if(!env.DB) return null;
   const wantsAi=(policy.mediaMode==="ai-first" || /yapay|ai|teknoloji/i.test(String(category||""))) && policy.allowAiMedia;
   const rows=(await env.DB.prepare(
@@ -330,8 +330,17 @@ async function chooseMedia(env,category,policy,storyTitle=""){
   );
   if(!relevant.length) return null;
 
-  const clean=relevant.filter(x=>!SENSITIVE.test(String(x.title||"")));
-  const pool=(clean.length?clean:relevant).filter(x=>Boolean(x.ai_generated)||String(x.key||"").startsWith("static/"));
+  // A cover may represent one story only. Do not reuse a photo assigned to
+  // another draft or published story; leave the new item for editorial review.
+  const usedRows=(await env.DB.prepare(
+    "SELECT cover_url FROM news WHERE status IN ('draft','published') AND COALESCE(cover_url,'')<>'' AND source_url<>?"
+  ).bind(String(sourceUrl||"")).all().catch(()=>({results:[]}))).results||[];
+  const usedCovers=new Set(usedRows.map(x=>String(x.cover_url||"").trim()).filter(Boolean));
+  const uniqueRelevant=relevant.filter(item=>!usedCovers.has(String(mediaUrl(item.key)||"").trim()));
+  if(!uniqueRelevant.length) return null;
+
+  const clean=uniqueRelevant.filter(x=>!SENSITIVE.test(String(x.title||"")));
+  const pool=(clean.length?clean:uniqueRelevant).filter(x=>Boolean(x.ai_generated)||String(x.key||"").startsWith("static/"));
   const image=pool.find(x=>String(x.mime||"").startsWith("image/"))||null;
   const video=pool.find(x=>String(x.mime||"").startsWith("video/"))||null;
   if(!image && !video) return null;
@@ -684,7 +693,7 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
     }
 
     const draft=await aiDraft(env,candidate);
-    const media=await chooseMedia(env,category,policy,draft.title);
+    const media=await chooseMedia(env,category,policy,draft.title,candidate.source_url||candidate.link||"");
     if(auto && !media){
       auto=false;
       await log(env,runId,"candidate",candidate.source_url,"blocked","otomatik yayın için uygun arşiv medyası bulunamadı",{category});
