@@ -2618,6 +2618,19 @@ export default { async scheduled(controller, env, ctx){
           if(!vlib) vlib=await env.DB.prepare('SELECT * FROM video_library WHERE news_slug=?').bind(slug).first();
           const kapaklar=await uretilmisKapaklar(env);
         n={...n,cover_url:kapakSec(n,kapaklar),kapak_turu:kapaklar.get(n.slug)||''};
+        // Kaynak veya AI kapaklarının gerçek medya kaydını bulup künye bilgisini
+        // haber fotoğrafının altında göster; lisans kanıtı D1 media satırında kalır.
+        if(env.DB && String(n.cover_url||'').startsWith('/pub/')){
+          try{
+            const coverKey=decodeURIComponent(String(n.cover_url).slice('/pub/'.length).split(/[?#]/)[0]);
+            const coverMedia=await env.DB.prepare('SELECT ai_generated,source_note,source_url,license_url FROM media WHERE key=? AND published=1').bind(coverKey).first();
+            if(coverMedia){
+              n.cover_credit=String(coverMedia.source_note||'');
+              if(Number(coverMedia.ai_generated)===1) n.kapak_turu='ai';
+              else if(coverMedia.license_url) n.kapak_turu='gercek';
+            }
+          }catch(e){console.warn('[news-page] cover provenance unavailable:',e?.message||e);}
+        }
           const related=await ilgiliHaberler(env,n);
           return new Response(renderNewsPage(n, url.origin, vlib, related), {
             headers:{...guvenlikBasliklari(url.pathname),

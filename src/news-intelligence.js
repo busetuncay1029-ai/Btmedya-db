@@ -155,12 +155,23 @@ function cleanArticleText(value){
 export function extractPublisherArticle(html,sourceUrl=''){
   const source=String(html||'').slice(0,800000);
   const jsonLdBodies=[];
+  const jsonLdImages=[];
+  const metaImages=[];
   let jsonLdDate='';
   const walk=node=>{
     if(!node||typeof node!=='object') return;
     if(Array.isArray(node)){for(const item of node) walk(item);return;}
     if(typeof node.articleBody==='string') jsonLdBodies.push(cleanArticleText(htmlText(node.articleBody)));
     if(!jsonLdDate&&typeof node.datePublished==='string') jsonLdDate=node.datePublished;
+    const imageValue=node.image;
+    const imageNodes=Array.isArray(imageValue)?imageValue:[imageValue];
+    for(const image of imageNodes){
+      if(typeof image==='string') jsonLdImages.push({url:image,alt:'',license:''});
+      else if(image&&typeof image==='object'){
+        const imageUrl=String(image.url||image.contentUrl||image.thumbnailUrl||'');
+        if(imageUrl) jsonLdImages.push({url:imageUrl,alt:String(image.caption||image.name||''),license:String(image.license||'')});
+      }
+    }
     for(const [key,value] of Object.entries(node)) if(key==='@graph'||key==='mainEntity'||key==='mainEntityOfPage'||Array.isArray(value)||typeof value==='object') walk(value);
   };
   for(const match of source.matchAll(/<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)){
@@ -172,6 +183,9 @@ export function extractPublisherArticle(html,sourceUrl=''){
     const tag=tagMatch[0];
     const key=(tagAttribute(tag,'property')||tagAttribute(tag,'name')||tagAttribute(tag,'itemprop')).toLowerCase();
     if(!publishedAt&&['article:published_time','datepublished','date'].includes(key)) publishedAt=tagAttribute(tag,'content');
+    if(['og:image','og:image:url','twitter:image','twitter:image:src'].includes(key)){
+      const content=tagAttribute(tag,'content');if(content)metaImages.push({url:content,alt:'',license:''});
+    }
   }
 
   let canonicalUrl=String(sourceUrl||'');
@@ -202,7 +216,22 @@ export function extractPublisherArticle(html,sourceUrl=''){
   const paragraphBody=contentBlocks.map(paragraphBodyOf).sort((a,b)=>b.length-a.length)[0]||paragraphBodyOf(source);
   const jsonBody=jsonLdBodies.sort((a,b)=>b.length-a.length)[0]||'';
   const articleText=(jsonBody.length>=paragraphBody.length?jsonBody:paragraphBody).slice(0,12000);
-  return {articleText,canonicalUrl,publishedAt:normalizeSourceDate(publishedAt)};
+  const imageCandidates=[...jsonLdImages,...metaImages].filter(x=>x.url);
+  const reusableLicense=value=>/creativecommons\.org\/licenses\/(by|by-sa|by-nd)\/(2\.[05]|3\.0|4\.0)|creativecommons\.org\/publicdomain\/(zero|mark)\/|\bcc0\b|public\s+domain/i.test(String(value||''));
+  // Prefer an explicitly licensed image over an unlicensed OG image or thumbnail.
+  const rawImage=imageCandidates.find(x=>reusableLicense(x.license))||imageCandidates[0]||null;
+  let sourceImageUrl='',sourceImageLicense='',sourceImageRights='unknown';
+  if(rawImage){
+    try{
+      const imageUrl=new URL(rawImage.url,canonicalUrl||sourceUrl);
+      if(imageUrl.protocol==='https:'&&!imageUrl.username&&!imageUrl.password){
+        sourceImageUrl=imageUrl.toString();
+        sourceImageLicense=String(rawImage.license||'').slice(0,500);
+        if(reusableLicense(sourceImageLicense)) sourceImageRights='open';
+      }
+    }catch{}
+  }
+  return {articleText,canonicalUrl,publishedAt:normalizeSourceDate(publishedAt),sourceImageUrl,sourceImageAlt:String(rawImage?.alt||'').slice(0,300),sourceImageLicense,sourceImageRights};
 }
 
 async function readLimitedBody(response,maxChars=800000){
@@ -270,8 +299,8 @@ export async function enrichNewsIntelligenceSources(env,{limit=2}={}){
         result.insufficient++;
         continue;
       }
-      await env.DB.prepare("UPDATE news_intelligence SET article_text=?,article_canonical_url=?,source_published_at=COALESCE(source_published_at,?),research_status='complete',research_attempted_at=? WHERE id=? AND status='new'")
-        .bind(article.articleText,article.canonicalUrl||article.finalUrl,publishedAt,attemptedAt,row.id).run();
+      await env.DB.prepare("UPDATE news_intelligence SET article_text=?,article_canonical_url=?,source_image_url=?,source_image_alt=?,source_image_license=?,source_image_rights=?,source_published_at=COALESCE(source_published_at,?),research_status='complete',research_attempted_at=? WHERE id=? AND status='new'")
+        .bind(article.articleText,article.canonicalUrl||article.finalUrl,article.sourceImageUrl||'',article.sourceImageAlt||'',article.sourceImageLicense||'',article.sourceImageRights||'unknown',publishedAt,attemptedAt,row.id).run();
       result.enriched++;
     }catch(error){
       const message=String(error?.message||error).slice(0,140);
@@ -309,6 +338,10 @@ export async function runNewsIntelligence(env,{limit=8}={}){
     source_updated_at TEXT DEFAULT NULL,
     article_text TEXT DEFAULT '',
     article_canonical_url TEXT DEFAULT '',
+    source_image_url TEXT DEFAULT '',
+    source_image_alt TEXT DEFAULT '',
+    source_image_license TEXT DEFAULT '',
+    source_image_rights TEXT DEFAULT 'unknown',
     corroboration_count INTEGER DEFAULT 1,
     research_status TEXT DEFAULT 'pending',
     research_attempted_at TEXT DEFAULT ''
