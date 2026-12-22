@@ -233,21 +233,28 @@ jobs:
       - name: Wait for Cloudflare Workers Builds deployment
         run: |
           set -euo pipefail
+          commit_epoch="$(git show -s --format=%ct "$GITHUB_SHA")"
           deployed=0
           for attempt in $(seq 1 18); do
             asset="$(curl -fsS --max-time 20 "https://btmedya.com.tr/admin/admin-menu.js?verify=taslaklar" || true)"
             health="$(curl -fsS --max-time 20 "https://btmedya.com.tr/api/health?verify=production" || true)"
+            version_id="$(node -e 'try { const x=JSON.parse(process.argv[1]); console.log(x?.surum?.id||"") } catch { console.log("") }' "$health")"
+            version_epoch="$(node -e 'try { const x=JSON.parse(process.argv[1]); const t=Date.parse(x?.surum?.yuklendi||""); console.log(Number.isFinite(t)?Math.floor(t/1000):0) } catch { console.log(0) }' "$health")"
             if [[ "$asset" == *"/admin/taslaklar/"* ]] &&
                [[ "$health" == *'"ok":true'* ]] &&
                [[ "$health" == *'"cms":true'* ]] &&
-               [[ "$health" == *'"r2":true'* ]]; then
-              echo "Workers Builds deployment is live: draft shortcut present; CMS and R2 health are OK"
+               [[ "$health" == *'"r2":true'* ]] &&
+               [[ -n "$version_id" ]] &&
+               [[ "$version_epoch" -ge "$commit_epoch" ]]; then
+              echo "Current Worker version is live: $version_id"
+              echo "Worker upload timestamp: $version_epoch; commit timestamp: $commit_epoch"
               printf '%s\n' "$health"
               deployed=1
               break
             fi
-            echo "Waiting for production convergence (attempt $attempt/18)"
+            echo "Waiting for the current commit's Worker version (attempt $attempt/18)"
             echo "Draft shortcut present: $([[ "$asset" == *"/admin/taslaklar/"* ]] && echo yes || echo no)"
+            echo "Worker version timestamp: $version_epoch; expected at least: $commit_epoch"
             echo "Health response: ${health:0:600}"
             sleep 10
           done

@@ -40,6 +40,7 @@ jobs:
           node --check src/news-page.js
           node tools/news-page-d1-quota-fallback.test.mjs
           node tools/public-media-curation-order.test.mjs
+          node tools/deployment-version-gate.test.mjs
           node --check public/admin/admin-menu.js
           test -s public/admin/taslaklar/index.html
           python3 - <<'PY'
