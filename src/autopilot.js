@@ -633,10 +633,10 @@ export async function fetchLicensedSourceCover(env,candidate={}){
     const alt=String(candidate.source_image_alt||candidate.title||'Kaynak haber fotoğrafı').slice(0,300);
     const attribution='Kaynak: '+sourceName+' · Lisans: '+license;
     await env.MEDIA.put(key,bytes,{httpMetadata:{contentType:mime,cacheControl:'public, max-age=31536000, immutable'}});
-    await env.DB.prepare(\`INSERT INTO media (
+    await env.DB.prepare(`INSERT INTO media (
       id,key,original_name,mime,size,category,tags,title,description,alt_text,published,slot,sort_order,created_at,updated_at,
       width,height,duration_s,has_audio,aspect,suggested,routed,posted,youtube_id,ai_generated,source_note,source_url,license_url
-    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)\`)
+    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .bind(id,key,key.split('/').pop(),mime,bytes.byteLength,'haber',JSON.stringify(['BTMEDYA','kaynak-gorseli','acik-lisans']),
         String(candidate.title||'Kaynak haber fotoğrafı').slice(0,240),attribution,alt,
         1,'',0,now,now,0,0,0,0,'', '[]','[]','[]','',0,attribution,sourcePage,license).run();
