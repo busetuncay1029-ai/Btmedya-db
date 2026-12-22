@@ -475,6 +475,10 @@ async function newsApi(request, env, url, ctx){
         lastGood=await env.KV.get('news:live-feed:v1:last-good','json');
       }catch(e){console.warn('[news] live feed KV read failed:',e?.message||e);}
     }
+    let kapaklar=new Map();
+    try{kapaklar=await uretilmisKapaklar(env)||new Map();}catch(e){console.error('[news] cover inventory unavailable:',e?.message||e);}
+    let kapakMetinleri={};
+    try{kapakMetinleri=await kapakMetinleriOku(env)||{};}catch(e){console.error('[news] cover text enrichment unavailable:',e?.message||e);}
     let d1Items=[];
     let d1ReadOk=!!env.DB;
     if(env.DB){
@@ -484,10 +488,6 @@ async function newsApi(request, env, url, ctx){
           : "SELECT id,slug,title,excerpt,body,category,author,cover_url,video_url,status,published_at,source_url,original_date,archive_note,updated_at";
         const queryLimit=liveOnly?liveLimit:500;
         const rows=await env.DB.prepare(fields+" FROM news WHERE status='published' ORDER BY COALESCE(published_at,updated_at) DESC LIMIT ?").bind(queryLimit).all();
-        let kapaklar=new Map();
-        let kapakMetinleri={};
-        try{kapaklar=await uretilmisKapaklar(env)||new Map();}catch(e){console.error('[news] cover enrichment unavailable:',e?.message||e);}
-        try{kapakMetinleri=await kapakMetinleriOku(env)||{};}catch(e){console.error('[news] cover text enrichment unavailable:',e?.message||e);}
         d1Items=(rows.results||[]).map(n=>({...n,cover_url:kapakSec(n,kapaklar),kapak_turu:kapaklar.get(n.slug)||'',...(kapakMetinleri[n.slug]?{kapak_metni:kapakMetinleri[n.slug]}:{})}));
       }catch(e){
         d1ReadOk=false;
@@ -524,7 +524,7 @@ async function newsApi(request, env, url, ctx){
         body:Array.isArray(n.body)?n.body.join('\n\n'):String(n.body||''),
         category:n.category||'Haber',
         author:n.author||'BTMEDYA',
-        cover_url:n.cover_url||`/assets/haber-kapak/${encodeURIComponent(n.slug)}.webp`,
+        cover_url:kapakSec({...n,cover_url:n.cover_url||`/assets/haber-kapak/${encodeURIComponent(n.slug)}.webp`},kapaklar)||n.cover_url||`/assets/haber-kapak/${encodeURIComponent(n.slug)}.webp`,
         video_url:n.video_url||null,
         status:'published',
         published_at:n.published_at||null,
@@ -2965,7 +2965,9 @@ async function servisEt(request, env) {
   }
   let res = await env.ASSETS.fetch(request);
   if(url.pathname==='/' && request.method==='GET' && res.status===200 && env.DB){
-    res = await renderLiveHomepage(res,env);
+    let kapaklar=new Map();
+    try{kapaklar=await uretilmisKapaklar(env)||new Map();}catch(e){console.warn('[homepage] cover inventory unavailable:',e?.message||e);}
+    res = await renderLiveHomepage(res,env,kapaklar);
   }
   if (request.method === 'GET' && VIDEO_UZANTI.test(url.pathname)) {
     const aralik = await aralikYaniti(request, res);
