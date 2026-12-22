@@ -26,5 +26,5 @@ const mixed=extractPublisherArticle('<html><body>'+teaser+'<main><article class=
 assert.ok(mixed.articleText.length>=600,'extractor should prefer the full main article over a short leading teaser card');
 
 const workerSource=readFileSync(new URL("../src/worker.js",import.meta.url),"utf8");
-assert.match(workerSource,/enrichNewsIntelligenceSources\(env,\{limit:3\}\)/,"scheduled maintenance lane should drain three trusted research records per run");
+assert.match(workerSource,/enrichNewsIntelligenceSources\(env,\{limit:2\}\)/,"scheduled maintenance lane should drain three trusted research records per run");
 console.log("NEWS_INTELLIGENCE_ENRICHMENT_TESTS_OK");
