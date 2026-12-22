@@ -2227,6 +2227,79 @@ async function ensureD1ReadIndexes(env){
   }
 }
 
+const ARCHIVE_CORRECTION_SYNC_KEY='news:archive-corrections-sync:v1:complete';
+const ARCHIVE_CORRECTION_RETRY_KEY='news:archive-corrections-sync:v1:retry-after';
+const ARCHIVE_SOURCE_FIX_SLUGS=[
+  'karesi-kocaavsar-orman-yangini-kontrol-altina-alindi',
+  'balikesir-de-kira-fiyatlarinda-30-artis-bekleniyor',
+  'balikesir-in-en-kalabalik-pazari',
+  'balikesir-de-berber-ve-kuafor-fiyatlari-el-yakiyor',
+  'okul-doneminde-ayakkabicilar-carsisi-na-yogun-ilgi',
+  'mangalin-yeni-gozdesi-istiridye-mantari',
+  'balikesir-de-genclik-asisi-estetik-dunyasini-buyuluyor',
+  'kiralik-evlerde-yeni-donem-basliyor',
+  'balikesir-in-gelin-ayakkabilari-ve-kina-terlikleri-modasi',
+  'uzmanlardan-kilo-alma-ve-verme-stratejileri',
+  'beydonoglu-yaprak-satarken-festival-yonetiyor'
+];
+const ARCHIVE_COPY_FIX_SLUGS=[
+  'balikesir-de-kira-fiyatlarinda-30-artis-bekleniyor',
+  'edremit-altinkum-kanalizasyon-altyapi-yatirimi',
+  'balikesir-tarim-ve-hayvancilik-fuari-kapilarini-acti',
+  'btt-ogrenci-dostu-abonman-tarifelerini-duyurdu',
+  'balikesir-sehir-tiyatrosu-kanli-nigar-ile-sezonu-acti',
+  'balikesir-itfaiyesine-8-yeni-arac-katildi'
+];
+async function syncCuratedArchiveCorrections(env){
+  if(!env.DB||!env.KV||!env.ASSETS) return {ok:false,reason:'DB/KV/ASSETS binding missing'};
+  try{
+    if(await env.KV.get(ARCHIVE_CORRECTION_SYNC_KEY)) return {ok:true,already:true};
+    const retryAt=Number(await env.KV.get(ARCHIVE_CORRECTION_RETRY_KEY)||0);
+    if(retryAt>Date.now()) return {ok:false,skipped:true,retryAt};
+  }catch{}
+  try{
+    const response=await env.ASSETS.fetch(new Request(new URL('/data/haberler.json','https://btmedya.com.tr')));
+    if(!response.ok) throw new Error('static news archive unavailable: HTTP '+response.status);
+    const archive=await response.json();
+    const bySlug=new Map((Array.isArray(archive)?archive:[]).filter(x=>x?.slug).map(x=>[x.slug,x]));
+    const statements=[];
+    for(const slug of ARCHIVE_SOURCE_FIX_SLUGS){
+      const item=bySlug.get(slug);
+      if(item?.source_url) statements.push(env.DB.prepare(
+        "UPDATE news SET source_url=? WHERE slug=? AND status='published'"
+      ).bind(item.source_url,slug));
+    }
+    for(const slug of ARCHIVE_COPY_FIX_SLUGS){
+      const item=bySlug.get(slug);
+      if(item?.excerpt && item?.body){
+        const body=Array.isArray(item.body)?item.body.join('\n\n'):String(item.body);
+        statements.push(env.DB.prepare(
+          "UPDATE news SET excerpt=?,body=?,updated_at=? WHERE slug=? AND status='published'"
+        ).bind(item.excerpt,body,new Date().toISOString(),slug));
+      }
+    }
+    const results=statements.length?await env.DB.batch(statements):[];
+    const changed=results.reduce((sum,r)=>sum+Number(r?.meta?.changes||0),0);
+    await env.KV.put(ARCHIVE_CORRECTION_SYNC_KEY,JSON.stringify({
+      at:new Date().toISOString(),sourceFixes:ARCHIVE_SOURCE_FIX_SLUGS.length,
+      copyFixes:ARCHIVE_COPY_FIX_SLUGS.length,statements:statements.length,changed
+    }));
+    await env.KV.delete(ARCHIVE_CORRECTION_RETRY_KEY).catch(()=>{});
+    console.log('[archive-sync] curated article corrections applied',JSON.stringify({statements:statements.length,changed}));
+    return {ok:true,statements:statements.length,changed};
+  }catch(error){
+    const message=String(error?.message||error);
+    const quota=/row read limit|exceeded d1|7500/i.test(message);
+    const now=new Date();
+    const retry=quota
+      ? Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()+1,0,5,0)
+      : Date.now()+15*60*1000;
+    await env.KV.put(ARCHIVE_CORRECTION_RETRY_KEY,String(retry),{expirationTtl:172800}).catch(()=>{});
+    console.warn('[archive-sync] correction sync deferred:',message.slice(0,220));
+    return {ok:false,error:message.slice(0,220),retryAt:retry};
+  }
+}
+
 const PUBLISHED_NEWS_SNAPSHOT_KEY='news:published-snapshot:v1:last-good';
 const PUBLISHED_NEWS_REFRESH_KEY='news:published-snapshot:v1:refresh-after';
 const PUBLISHED_NEWS_SNAPSHOT_TTL=7*24*60*60;
@@ -2274,6 +2347,9 @@ export default { async scheduled(controller, env, ctx){
   // Additive read-optimized indexes are installed once after D1's daily free
   // quota window reopens. If quota is exhausted, KV backoff avoids retry spam.
   await ensureD1ReadIndexes(env);
+  // Curated archive fixes are copied to matching published D1 rows once.
+  // Failed attempts back off until the daily free quota opens again.
+  await syncCuratedArchiveCorrections(env);
   // Store a bounded, last-good copy of published articles in KV. This keeps
   // article pages and sitemap links resolvable if the daily D1 free quota is
   // exhausted later in the day.
