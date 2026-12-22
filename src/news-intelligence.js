@@ -8,6 +8,7 @@ import { kaynakKaydet, kaynakBagla, ensureKaynakMasasiTables, ilceBul } from "./
  * Güvenli otomatik yayın ayrı olarak Sabah Masası'nın kaynak/metin/rakam/ad/
  * kalite denetimlerinden geçer.
  */
+// Balıkesir yerel keşif hattı: resmî kaynaklar ayrı, bağımsız yerel yayınlar competitor olarak sınıflandırılır.
 const FEEDS = [
   {id:'google-balikesir', name:'Google News / Balıkesir', url:'https://news.google.com/rss/search?q=Bal%C4%B1kesir&hl=tr&gl=TR&ceid=TR:tr', category:'Yerel', tier:'discovery'},
   {id:'balikesir-haber-tv', name:'Balıkesir Haber TV / Tüm Haberler', url:'https://www.balikesirhabertv.com/rss/', category:'Yerel', tier:'competitor'},
