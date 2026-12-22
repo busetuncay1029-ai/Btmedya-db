@@ -52,9 +52,14 @@ jobs:
           node --check src/metricool-scheduler.js
           node --check src/direct-social.js
           node --check src/news-intelligence.js
+          node --check src/homepage-live-content.js
           node tools/news-intelligence-enrichment.test.mjs
           node tools/robots-accessibility.test.mjs
           node tools/autopilot-media-relevance.test.mjs
+          node tools/homepage-live-content.test.mjs
+          node tools/autopilot-draft-quality.test.mjs
+          node tools/tcdd-cover-relevance.test.mjs
+          node tools/social-feed-freshness.test.mjs
           node --check src/autopilot.js
           node --check src/agency-supervisor.js
           node --check src/btmedya-core.js

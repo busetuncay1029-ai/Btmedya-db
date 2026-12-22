@@ -181,53 +181,83 @@ function mediaUrl(key){
   const k=String(key||"");
   return k.startsWith("static/")?"/assets/"+k.slice(7):"/pub/"+encodeURIComponent(k);
 }
+function draftWordCount(body){
+  return String(body||"").replace(/<[^>]*>/g," ").split(/\s+/).filter(Boolean).length;
+}
+function draftParagraphCount(body){
+  return String(body||"").trim().split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean).length;
+}
+export function draftBodyQuality(draft={}){
+  const title=String(draft.title||"").trim();
+  const excerpt=String(draft.excerpt||"").trim();
+  const body=String(draft.body||"").trim();
+  const words=draftWordCount(body),paragraphs=draftParagraphCount(body);
+  const missing=[];
+  if(title.length<10||title.length>65) missing.push("Başlık 10–65 karakter olmalı");
+  if(excerpt.length<50||excerpt.length>170) missing.push("Spot 50–170 karakter olmalı");
+  if(words<250) missing.push("Gövde en az 250 kelime olmalı ("+words+"/250)");
+  if(paragraphs<4) missing.push("Gövde en az 4 paragraf olmalı ("+paragraphs+"/4)");
+  return {ok:missing.length===0,words,paragraphs,missing};
+}
 async function aiDraft(env,candidate){
   const title=String(candidate.title||"").trim();
   const sourceMaterial=String(candidate.article_text||candidate.excerpt||"").trim();
-  const excerpt=String(candidate.excerpt||sourceMaterial).trim();
+  const sourceExcerpt=String(candidate.excerpt||sourceMaterial).trim();
   const source=String(candidate.source_url||candidate.link||"").trim();
-  if(env.AI){
-    try{
-      const prompt=[
-        "BTMEDYA otomatik editör taslağısın.",
-        "Yalnız aşağıdaki kaynak metninde açıkça bulunan olguları kullan.",
-        "Yeni bilgi, rakam, kişi, tarih, kurum, alıntı veya yorum uydurma.",
-        "Kaynağın desteklemediği ayrıntıyı yazma; aynı bilgiyi farklı cümlelerle tekrar ederek uzatma.",
-        "Başlık 10-65 karakter, spot 50-170 karakter olsun.",
-        "Kaynak yeterli olgusal ayrıntı içeriyorsa gövdeyi en az 250 kelime ve en az 4 ayrı paragraf halinde yaz.",
-        "Kaynak bu uzunluğu desteklemiyorsa metni uydurarak uzatma; mevcut olgularla sınırlı kal. Yayın kalite kapısı kısa metni taslakta tutacaktır.",
-        "Türkçe JSON döndür: title, excerpt, body, social_caption.",
-        "body 4-6 paragraf olsun; her paragraf tek ana fikri taşısın.",
-        "Kaynak bağlantısını metin içinde belirtme; ayrı source_url alanında tutulacak.",
-        "Bu otomatik taslak yayına hazır kabul edilmemeli.",
-        "",
-        "Kaynak başlığı: "+title,
-        "Kaynak metni: "+sourceMaterial.slice(0,10000),
-        "Kaynak URL: "+source
-      ].join("\n");
-      const r=await env.AI.run("@cf/openai/gpt-oss-120b",{messages:[
-        {role:"system",content:"Yalnızca kaynak metnine sadık kal. JSON dışında açıklama yazma."},
-        {role:"user",content:prompt}
-      ],max_tokens:900,temperature:0.1});
-      const raw=String(r?.response||r?.output_text||"").trim();
-      const m=raw.match(/\{[\s\S]*\}/);
-      if(m){
+  let lastQuality=null;
+  if(env.AI && sourceMaterial.length>=600){
+    for(let attempt=0;attempt<2;attempt++){
+      try{
+        const prompt=[
+          "BTMEDYA otomatik editör taslağısın.",
+          "Yalnız aşağıdaki kaynak metninde açıkça bulunan olguları kullan.",
+          "Yeni bilgi, rakam, kişi, tarih, kurum, alıntı, neden-sonuç veya yorum uydurma.",
+          "Kaynağın desteklemediği ayrıntıyı yazma; aynı bilgiyi farklı cümlelerle tekrar ederek uzatma.",
+          "Kaynak metnini aynen kopyalama; olguları özgün Türkçe haber anlatımıyla yeniden yaz ve kaynağa atıf ver.",
+          "Başlık 10-65 karakter, spot 50-170 karakter olmalı.",
+          "Gövde en az 260 kelime ve en az 4 ayrı paragraf olmalı; ideal uzunluk 280-340 kelime ve 5-6 paragraftır.",
+          "Her paragraf kaynakta bulunan ayrı bir bilgi grubunu kapsasın. Kaynakta olmayan bağlamı veya ayrıntıyı ekleme.",
+          "Yanıt yalnızca geçerli Türkçe JSON olsun: title, excerpt, body, social_caption.",
+          "body alanında paragraflar arasında iki satır boşluk kullan.",
+          "Kaynak başlığı: "+title,
+          "Kaynak metni: "+sourceMaterial.slice(0,10000),
+          "Kaynak URL: "+source,
+          attempt===0?"İlk üretim: yayıma hazır metin değil, editörün inceleyeceği kaynak bağlı taslak oluştur.":"Önceki yanıt kalite kontrolünü geçemedi. Yeni metni tamamla; kelime ve paragraf sayısı koşullarını sağlamadan yanıt verme. Önceki metindeki hatayı tekrarlama."
+        ].join("\n");
+        const r=await env.AI.run("@cf/openai/gpt-oss-120b",{messages:[
+          {role:"system",content:"Kaynak dışı bilgi ekleme. JSON dışında açıklama yazma. 250 kelime/4 paragraf koşulunu sağla."},
+          {role:"user",content:prompt}
+        ],max_tokens:2200,temperature:0.1});
+        const raw=String(r?.response||r?.output_text||"").trim();
+        const m=raw.match(/\{[\s\S]*\}/);
+        if(!m) throw new Error("JSON taslak yanıtı bulunamadı");
         const j=JSON.parse(m[0]);
-        if(j?.title || j?.body) return {
-          title:String(j.title||title).slice(0,240),
-          excerpt:String(j.excerpt||excerpt).slice(0,1000),
-          body:String(j.body||excerpt).slice(0,12000),
-          social_caption:String(j.social_caption||excerpt).slice(0,1800)
+        const draft={
+          title:String(j.title||title).trim().slice(0,240),
+          excerpt:String(j.excerpt||sourceExcerpt).trim().slice(0,1000),
+          body:String(j.body||"").trim().slice(0,12000),
+          social_caption:String(j.social_caption||j.excerpt||sourceExcerpt).trim().slice(0,1800)
         };
+        const quality=draftBodyQuality(draft);
+        if(quality.ok) return {...draft,quality};
+        lastQuality=quality;
+      }catch(error){
+        lastQuality={ok:false,missing:[String(error?.message||error).slice(0,180)]};
       }
-    }catch{}
+    }
+  }else{
+    lastQuality={ok:false,missing:[sourceMaterial.length<600?"Kaynak metni 600 karakterden kısa":"AI yazım servisi yapılandırılmamış"]};
   }
-  return {
+  // Kaynak notu saklanır fakat kısa özet, haber gövdesi gibi gösterilmez.
+  // Kalite kapısı başarısız taslağı otomatik yayından alıkoyar.
+  const fallback={
     title:title.slice(0,240),
-    excerpt:excerpt.slice(0,1000),
-    body:excerpt ? excerpt : "Kaynak özeti mevcut; editoryal doğrulama bekleniyor.",
-    social_caption:excerpt.slice(0,1200)
+    excerpt:sourceExcerpt.slice(0,1000),
+    body:sourceMaterial.slice(0,12000),
+    social_caption:sourceExcerpt.slice(0,1200)
   };
+  const quality=draftBodyQuality(fallback);
+  return {...fallback,quality:{...quality,ok:false,missing:[...(quality.missing||[]),...(lastQuality?.missing||["AI taslağı kalite kontrolünü geçemedi"])]}};
 }
 
 const MEDIA_MATCH_STOP_WORDS = new Set([
@@ -319,10 +349,12 @@ async function createOrUpdateNews(env,candidate,draft,publish,media){
   const taxonomy=normalizeContentTaxonomy({},category);
   const mediaRights=String(media?.media_rights||"");
   const baseNote="BTMEDYA Autopilot · kaynak korundu · ";
-  const initialNote=appendMediaRightsNote(baseNote+(publish?"otomatik yayın kararı":"editör onayı gerekli"),mediaRights);
+  const draftQuality=draftBodyQuality(draft);
+  const qualityNote=draftQuality.ok?"":" · taslak kalite kontrolü başarısız: "+draftQuality.missing.join("; ");
+  const initialNote=appendMediaRightsNote(baseNote+(publish?"otomatik yayın kararı":"editör onayı gerekli")+qualityNote,mediaRights);
   const guard=publicationGuard({slug,title:draft.title,excerpt:draft.excerpt,body:draft.body,source_url:candidate.source_url||candidate.link,cover_url:cover,archive_note:initialNote,media_rights:mediaRights});
   if(publish && !guard.ok) publish=false;
-  const finalNote=appendMediaRightsNote(baseNote+(publish?"otomatik yayın kararı":"yayın kapısı geçilmedi; editör/medya hakkı incelemesi gerekli"),mediaRights);
+  const finalNote=appendMediaRightsNote(baseNote+(publish?"otomatik yayın kararı":"yayın kapısı geçilmedi; editör/medya hakkı incelemesi gerekli")+qualityNote,mediaRights);
   await env.DB.prepare(`INSERT INTO news(slug,title,excerpt,body,category,author,cover_url,video_url,status,published_at,source_url,original_date,archive_note,updated_at)
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT(slug) DO UPDATE SET

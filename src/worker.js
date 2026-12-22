@@ -2,6 +2,7 @@
 import { BtmedyaWorkflow } from "./btmedya-workflow.js";
 import { WorkflowStatusDO } from "./workflow-status-do.js";
 import { renderNewsPage } from "./news-page.js";
+import { renderLiveHomepage } from "./homepage-live-content.js";
 import { socialProviderStatus, metricoolConnectedNetworks } from "./social-platforms.js";
 import { ensureContentTaxonomy, normalizeContentTaxonomy, saveContentTaxonomy } from "./content-taxonomy.js";
 import { runNewsIntelligence, newsIntelligenceStatus } from "./news-intelligence.js";
@@ -2781,6 +2782,9 @@ async function servisEt(request, env) {
     return new Response(request.method === 'HEAD' ? null : upstream.body, {status: upstream.status, headers: out});
   }
   let res = await env.ASSETS.fetch(request);
+  if(url.pathname==='/' && request.method==='GET' && res.status===200 && env.DB){
+    res = await renderLiveHomepage(res,env);
+  }
   if (request.method === 'GET' && VIDEO_UZANTI.test(url.pathname)) {
     const aralik = await aralikYaniti(request, res);
     if (aralik) return aralik;
