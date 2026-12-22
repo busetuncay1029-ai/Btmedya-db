@@ -17,4 +17,10 @@ assert.ok(allowedResearchUrl("https://www.bandirma.edu.tr/haber/ornek","official
 assert.equal(allowedResearchUrl("https://news.google.com/rss/articles/abc","discovery"),null);
 assert.equal(allowedResearchUrl("http://127.0.0.1/admin","official"),null);
 assert.equal(allowedResearchUrl("https://trthaber.com.evil.example/article","publisher"),null);
+
+// News pages may contain a short recommended-story <article> before the real <main>.
+const teaser='<article class="recommended"><p>Bu kısa öneri kartı haber metni değildir ve tek başına araştırma eşiğini karşılamaz.</p></article>';
+const mainArticle=Array.from({length:9},(_,i)=>'<p>Asıl haber metninde doğrulanabilir bilgi, tarih, kurum, açıklama ve gelişmenin kapsamı ayrıntılı biçimde aktarılmaktadır. Paragraf '+(i+1)+' içerik araştırma eşiği için yeterli uzunluktadır.</p>').join('');
+const mixed=extractPublisherArticle('<html><body>'+teaser+'<main><article class="story">'+mainArticle+'</article></main></body></html>');
+assert.ok(mixed.articleText.length>=600,'extractor should prefer the full main article over a short leading teaser card');
 console.log("NEWS_INTELLIGENCE_ENRICHMENT_TESTS_OK");
