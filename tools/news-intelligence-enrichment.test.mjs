@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { extractPublisherArticle, allowedResearchUrl } from "../src/news-intelligence.js";
 
 const body=Array.from({length:8},(_,i)=>"<p>Balıkesir için doğrulanabilir kurumsal açıklama "+(i+1)+". Bu paragraf kaynak sayfasında yer alan tarih, kurum ve hizmet kapsamı gibi somut bilgileri açıkça içerir.</p>").join("");
@@ -23,4 +24,7 @@ const teaser='<article class="recommended"><p>Bu kısa öneri kartı haber metni
 const mainArticle=Array.from({length:9},(_,i)=>'<p>Asıl haber metninde doğrulanabilir bilgi, tarih, kurum, açıklama ve gelişmenin kapsamı ayrıntılı biçimde aktarılmaktadır. Paragraf '+(i+1)+' içerik araştırma eşiği için yeterli uzunluktadır.</p>').join('');
 const mixed=extractPublisherArticle('<html><body>'+teaser+'<main><article class="story">'+mainArticle+'</article></main></body></html>');
 assert.ok(mixed.articleText.length>=600,'extractor should prefer the full main article over a short leading teaser card');
+
+const workerSource=readFileSync(new URL("../src/worker.js",import.meta.url),"utf8");
+assert.match(workerSource,/enrichNewsIntelligenceSources\(env,\{limit:3\}\)/,"scheduled maintenance lane should drain three trusted research records per run");
 console.log("NEWS_INTELLIGENCE_ENRICHMENT_TESTS_OK");
