@@ -34,7 +34,7 @@ const generatedPrompt=editorialCoverPrompt({
   article_text:"Enerji ve Tabii Kaynaklar Bakanı açıklama yaptı."
 });
 assert.match(generatedPrompt,/rüzgâr ve güneş enerjisi/i);
-assert.match(generatedPrompt,/Landscape 16:9/);
+assert.match(generatedPrompt,/wide horizontal news scene for a 16:9 center crop/);
 assert.match(generatedPrompt,/No words, no letters/);
 assert.match(generatedPrompt,/not a generic category symbol/);
 assert.match(generatedPrompt,/Do not invent or depict a real identifiable person/);
