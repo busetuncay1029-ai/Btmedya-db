@@ -448,12 +448,9 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
       const data = await r.json();
       allNews = data.items || [];
     } catch {
-      try {
-        const r = await fetch('/data/haberler.json');
-        allNews = await r.json();
-      } catch {
-        allNews = [];
-      }
+      // Canlı haber API'si başarısızsa eski snapshot güncel haber gibi gösterilmez.
+      // Arşiv sayfası ayrı kalır; ana sayfa yalnız doğrulanmış canlı yayınları gösterir.
+      allNews = [];
     }
     updateHeroNews(allNews);
     // Tum editoryal kategoriler veri yokken de navigasyonda gorunur.

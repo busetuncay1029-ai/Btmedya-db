@@ -62,6 +62,7 @@ jobs:
           node tools/autopilot-draft-quality.test.mjs
           node tools/tcdd-cover-relevance.test.mjs
           node tools/social-feed-freshness.test.mjs
+          node tools/homepage-news-freshness.test.mjs
           node --check src/autopilot.js
           node --check src/agency-supervisor.js
           node --check src/btmedya-core.js
