@@ -46,24 +46,38 @@ assert.equal(await fetchLicensedSourceCover({MEDIA:{put:async()=>{throw new Erro
   source_image_url:"https://evil.example/photo.jpg",source_image_rights:"open",source_host:"publisher.example"
 }),null,"image host must belong to the trusted publisher host");
 
+
 const originalFetch=globalThis.fetch;
 let storedKey="";
+let storedMediaValues=null;
+const mediaDb={
+  prepare(sql){
+    assert.match(sql,/source_note,source_url,license_url/);
+    return {bind(...values){storedMediaValues=values;return {run:async()=>({success:true})}}};
+  }
+};
 try{
-  globalThis.fetch=async()=>new Response(new Uint8Array([1,2,3,4]),{status:200,headers:{"content-type":"image/jpeg"}});
+  globalThis.fetch=async()=>new Response(new Uint8Array([0xff,0xd8,0xff,0xd9]),{status:200,headers:{"content-type":"image/jpeg"}});
   const sourceCover=await fetchLicensedSourceCover({
+    DB:mediaDb,
     MEDIA:{put:async(key,bytes,options)=>{storedKey=key;assert.equal(bytes.byteLength,4);assert.equal(options.httpMetadata.contentType,"image/jpeg");}}
   },{
     source_image_url:"https://cdn.publisher.example/photo.jpg",
     source_image_rights:"open",
     source_image_license:"https://creativecommons.org/licenses/by/4.0/",
-    source_host:"publisher.example",
+    source_host:"www.publisher.example",
+    source_url:"https://www.publisher.example/news/story",
     source_name:"Publisher",
     title:"Kaynak haber"
   });
   assert.ok(sourceCover?.cover_url,"licensed source image should become the primary cover");
-  assert.match(storedKey,/^source-covers\\/.+\\.jpg$/);
+  assert.ok(storedKey.startsWith("source-covers/")&&storedKey.endsWith(".jpg"));
   assert.equal(sourceCover.media_rights,'cc_by');
   assert.match(sourceCover.attribution_note,/Publisher/);
   assert.match(sourceCover.attribution_note,/creativecommons/);
+  assert.ok(storedMediaValues,"media record must store provenance");
+  assert.ok(storedMediaValues.includes("https://www.publisher.example/news/story"));
+  assert.ok(storedMediaValues.includes("https://creativecommons.org/licenses/by/4.0/"));
 }finally{globalThis.fetch=originalFetch}
+console.log("AUTOPILOT_MEDIA_RELEVANCE_TESTS_OK");
 console.log("AUTOPILOT_MEDIA_RELEVANCE_TESTS_OK");
