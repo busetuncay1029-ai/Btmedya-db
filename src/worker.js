@@ -2218,9 +2218,14 @@ export default { async scheduled(controller, env, ctx){
      "Siteye ekle" onayı olmadan buradan açılamaz. */
   if(url.pathname.startsWith('/gorsel/otomasyon/') && (request.method==='GET'||request.method==='HEAD')){
     const key=decodeURIComponent(url.pathname.slice('/gorsel/'.length));
-    if(!/^otomasyon\/[a-z0-9-]+\.jpg$/.test(key) || !env.MEDIA) return text('Bulunamadı',404);
-    const obj=await env.MEDIA.get(key); if(!obj) return text('Bulunamadı',404);
-    return new Response(request.method==='HEAD'?null:obj.body,{headers:{'content-type':'image/jpeg','cache-control':'public, max-age=604800','access-control-allow-origin':'*'}});
+    // Alt klasörler (commons/, temsil/, haber-kapak-ai/) ve SVG de servis edilir.
+    const tur=key.match(/^otomasyon\/(?:[a-z0-9-]+\/)?[a-z0-9-]+\.(jpg|jpeg|png|webp|svg)$/);
+    if(!tur || !env.MEDIA) return text('Bulunamadı',404);
+    const obj=await env.MEDIA.get(key);
+    // Nesne yoksa kırık görsel yerine marka görseli gösterilir.
+    if(!obj) return new Response(null,{status:302,headers:{'location':'/assets/paylasim/btmedya-og-v2.jpg','cache-control':'no-store'}});
+    const mime={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',svg:'image/svg+xml'}[tur[1]];
+    return new Response(request.method==='HEAD'?null:obj.body,{headers:{'content-type':mime,'cache-control':'public, max-age=604800','access-control-allow-origin':'*','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"}});
   }
 
   if(url.pathname==='/api/admin/yayin-zinciri'){
