@@ -22,7 +22,8 @@ const satirlar = [
   // Plaka ama üretilmiş kapak yok: plaka kalır.
   { id: 4, slug: 'kapaksiz', title: 'Kapaksız', excerpt: '', body: 'x', category: 'Spor', status: 'published', published_at: '2026-10-04T02:00:00Z', cover_url: '/assets/paylasim/haberler.webp' },
   // Başka haberin statik kapak dosyası bu habere bağlanmış: kendi kapağı varsa değiştirilir.
-  { id: 5, slug: 'yanlis-kapakli', title: 'Yanlış kapaklı', excerpt: '', body: 'x', category: 'Spor', status: 'published', published_at: '2026-10-04T01:00:00Z', cover_url: '/assets/haber-kapak/baska-haber.webp' }
+  { id: 5, slug: 'yanlis-kapakli', title: 'Yanlış kapaklı', excerpt: '', body: 'x', category: 'Spor', status: 'published', published_at: '2026-10-04T01:00:00Z', cover_url: '/assets/haber-kapak/baska-haber.webp' },
+  { id: 6, slug: 'yanlis-kapak-yok', title: 'Doğru kapak bulunamadı', excerpt: '', body: 'x', category: 'Spor', status: 'published', published_at: '2026-10-04T00:00:00Z', cover_url: '/assets/haber-kapak/baska-bir-haber.webp' }
 ];
 const env = {
   DB: { prepare: sql => ({ all: async () => ({ results: sql.includes('SELECT n.slug FROM news n JOIN') ? [] : satirlar }), bind() { return this; } }) },
@@ -38,19 +39,20 @@ const env = {
 };
 const al = async q => (await (await worker.fetch(new Request('https://btmedya.com.tr/api/news' + q), env, { waitUntil() {} })).json());
 const tam = await al('?limit=10');
-assert.equal(tam.items.length, 6);
+assert.equal(tam.items.length, 7);
 assert.ok(tam.items.every(n => 'body' in n), 'parametresiz yanıt gövdeyi taşımalı');
 const ozet = await al('?limit=10&ozet=1');
-assert.equal(ozet.items.length, 6);
+assert.equal(ozet.items.length, 7);
 const live = await al('?limit=10&live=1');
 assert.equal(live.source, 'd1');
-assert.equal(live.items.length, 5, 'live-only feed must return published D1 records without static archive merge');
+assert.equal(live.items.length, 6, 'live-only feed must return published D1 records without static archive merge');
 assert.ok(live.items.every(n => !('body' in n)), 'live-only homepage feed must omit article bodies');
 const kapak = slug => ozet.items.find(n => n.slug === slug).cover_url;
 assert.equal(kapak('plakali'), '/assets/haber-kapak/plakali.webp', 'üretilmiş kapak plakanın önüne geçmeli');
 assert.equal(kapak('panel-secimi'), '/gorsel/otomasyon/kare.webp', 'panel seçimi değişmemeli');
 assert.equal(kapak('kapaksiz'), '/assets/paylasim/haberler.webp', 'kapağı olmayan plaka kalmalı');
 assert.equal(kapak('yanlis-kapakli'), '/assets/haber-kapak/yanlis-kapakli.webp', 'başka haberin kapağı yerine haberin kendi kapağı seçilmeli');
+assert.equal(kapak('yanlis-kapak-yok'), '', 'doğru kapak bulunamazsa başka haberin fotoğrafı boş bırakılmalı');
 assert.ok(ozet.items.every(n => !('body' in n)), 'ozet=1 gövdeyi düşürmeli');
 assert.equal(ozet.items[0].title, 'Yeni');
 
@@ -79,6 +81,8 @@ const yolKalibi = betik.match(/location\.pathname\.match\((\/.*\/)\);/);
 assert.ok(yolKalibi, 'kategori yol kalıbı bulunamadı');
 assert.ok(eval(yolKalibi[1]).test('/haberler/spor/'), 'temiz kategori adresi eşleşmiyor');
 assert.ok(!/href="\/haberler\/\?kategori=' \+/.test(betik), 'blok bağlantısı eski ?kategori= biçiminde');
+assert.match(betik, /function kapak\(n\) \{ return n\.cover_url \|\| '\/assets\/paylasim\/haberler\.webp'; \}/, 'kapaksız kart boş src yerine genel yer tutucu kullanmalı');
+assert.match(betik, /if \(!n\.cover_url\) return 'Kapak bekliyor/, 'yer tutucu görsel gerçek haber fotoğrafı gibi etiketlenmemeli');
 
 // 4) Kategori eşlemesi: betiğin kendi işleviyle, gerçek kategori yazımlarıyla.
 const kum = { document: { querySelector: () => null }, matchMedia: () => ({ matches: false }) };
