@@ -575,7 +575,48 @@ export function editorialCoverPrompt(candidate={}){
   ].join(" ");
 }
 
-export async function generateAutopilotImage(env,{prompt,category="Yapay Zekâ",title="BTMEDYA AI LAB görseli"}={}){
+export async function fetchLicensedSourceCover(env,candidate={}){
+  const imageUrl=String(candidate.source_image_url||'').trim();
+  const rights=String(candidate.source_image_rights||'').toLowerCase();
+  const sourceHost=String(candidate.source_host||'').toLowerCase().replace(/^www\\./,'');
+  if(!imageUrl||rights!=='open'||!sourceHost||!env.MEDIA) return null;
+  let url;
+  try{url=new URL(imageUrl)}catch{return null}
+  const imageHost=url.hostname.toLowerCase().replace(/^www\\./,'');
+  if(url.protocol!=='https:'||!(imageHost===sourceHost||imageHost.endsWith('.'+sourceHost))||url.username||url.password) return null;
+  try{
+    const response=await fetch(url.toString(),{headers:{accept:'image/avif,image/webp,image/png,image/jpeg'},redirect:'error',signal:AbortSignal.timeout(7000)});
+    if(!response.ok) return null;
+    const mime=String(response.headers.get('content-type')||'').split(';')[0].toLowerCase();
+    if(!['image/jpeg','image/png','image/webp','image/avif'].includes(mime)) return null;
+    const length=Number(response.headers.get('content-length')||0);
+    if(length>5*1024*1024) return null;
+    const bytes=new Uint8Array(await response.arrayBuffer());
+    if(!bytes.length||bytes.byteLength>5*1024*1024) return null;
+    const ext=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/avif':'avif'})[mime];
+    const id=crypto.randomUUID(),now=nowIso();
+    const key='source-covers/'+id+'.'+ext;
+    const license=String(candidate.source_image_license||'').slice(0,500);
+    await env.MEDIA.put(key,bytes,{httpMetadata:{contentType:mime,cacheControl:'public, max-age=31536000, immutable'}});
+    if(env.DB){
+      await env.DB.prepare(`INSERT INTO media (id,key,original_name,mime,size,category,tags,title,description,alt_text,published,slot,sort_order,created_at,updated_at,width,height,duration_s,has_audio,aspect,suggested,routed,posted,youtube_id,ai_generated)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .bind(id,key,key.split('/').pop(),mime,bytes.byteLength,'haber',JSON.stringify(['BTMEDYA','kaynak-gorseli','acik-lisans']),
+        String(candidate.title||'Kaynak haber fotoğrafı').slice(0,240),
+        'Kaynak: '+String(candidate.source_name||sourceHost)+' · Lisans: '+license,
+        String(candidate.source_image_alt||candidate.title||'Kaynak haber fotoğrafı').slice(0,300),
+        1,'',0,now,now,0,0,0,0,'16:9','[]','[]','[]','',0).run();
+    }
+    return {id,key,mime,title:String(candidate.title||'Kaynak fotoğrafı'),ai_generated:false,
+      public_url:'/pub/'+encodeURIComponent(key),cover_key:key,cover_url:'/pub/'+encodeURIComponent(key),
+      media_rights:'source_open_license:'+license+'; attribution:'+String(candidate.source_name||sourceHost),
+      alt_text:String(candidate.source_image_alt||candidate.title||'Kaynak haber fotoğrafı')};
+  }catch(error){
+    return null;
+  }
+}
+
+async function generateAutopilotImage(env,{prompt,category="Yapay Zekâ",title="BTMEDYA AI LAB görseli"}={}){
   if(!env.AI) return {ok:false,error:"Workers AI bağlantısı yok"};
   const p=String(prompt||"").trim().slice(0,1800);
   if(!p) return {ok:false,error:"Görsel promptu gerekli"};
@@ -714,10 +755,13 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
     }
 
     const draft=await aiDraft(env,candidate);
-    let media=await chooseMedia(env,category,policy,draft.title,candidate.source_url||candidate.link||"");
+    // Source-first: use the publisher's original image only when the image
+    // itself carries an explicit reusable open license. Unknown rights are
+    // never treated as permission to republish.
+    let media=await fetchLicensedSourceCover(env,{...candidate,title:draft.title});
     let coverFallback=null;
-    // Arşivde haberle gerçekten eşleşen bir kapak yoksa kategori görseli
-    // seçmek yerine konuya özel, özgün bir editoryal illüstrasyon üret.
+    // No reusable source image? Create an original story-specific editorial
+    // illustration. Do not fall back to an unrelated archive/category photo.
     if(!media?.cover_url && policy.allowAiMedia && env.AI && env.MEDIA){
       const generated=await generateAutopilotImage(env,{
         prompt:editorialCoverPrompt({...candidate,title:draft.title,excerpt:draft.excerpt}),
