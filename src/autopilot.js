@@ -332,11 +332,15 @@ async function chooseMedia(env,category,policy,storyTitle="",sourceUrl=""){
 
   // A cover may represent one story only. Do not reuse a photo assigned to
   // another draft or published story; leave the new item for editorial review.
+  const normalizeCoverUrl=value=>{
+    const raw=String(value||"").trim();if(!raw)return "";
+    try{return new URL(raw,"https://btmedya.com.tr").pathname}catch{return raw.split(/[?#]/)[0]}
+  };
   const usedRows=(await env.DB.prepare(
-    "SELECT cover_url FROM news WHERE status IN ('draft','published') AND COALESCE(cover_url,'')<>'' AND source_url<>?"
+    "SELECT cover_url FROM news WHERE status IN ('draft','published') AND COALESCE(cover_url,'')<>'' AND COALESCE(source_url,'')<>?"
   ).bind(String(sourceUrl||"")).all().catch(()=>({results:[]}))).results||[];
-  const usedCovers=new Set(usedRows.map(x=>String(x.cover_url||"").trim()).filter(Boolean));
-  const uniqueRelevant=relevant.filter(item=>!usedCovers.has(String(mediaUrl(item.key)||"").trim()));
+  const usedCovers=new Set(usedRows.map(x=>normalizeCoverUrl(x.cover_url)).filter(Boolean));
+  const uniqueRelevant=relevant.filter(item=>!usedCovers.has(normalizeCoverUrl(mediaUrl(item.key))));
   if(!uniqueRelevant.length) return null;
 
   const clean=uniqueRelevant.filter(x=>!SENSITIVE.test(String(x.title||"")));
