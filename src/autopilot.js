@@ -592,7 +592,7 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
   // own public article pages. This feeds source text to the existing 600-char
   // evidence gate; it does not relax publication, rights, or sensitivity rules.
   try{
-    result.sourceResearch=await enrichNewsIntelligenceSources(env,{limit:2});
+    result.sourceResearch=await enrichNewsIntelligenceSources(env,{limit:3});
   }catch(e){
     result.sourceResearch={attempted:0,enriched:0,errors:[String(e?.message||e).slice(0,180)]};
   }
