@@ -2499,9 +2499,10 @@ export default { async scheduled(controller, env, ctx){
   // Güncel kategori akışı 14 günlük yayın penceresi kullanır; tarih yoksa haber arşivde kalır, manşete çıkmaz.
   // Public feed smoke tests accept a last-good KV snapshot while D1 quota recovers.
   const HABER_AKISI_MAX_YAS_MS=14*24*60*60*1000;
+  const HABER_AKISI_GELECEK_TOLERANSI_MS=5*60*1000;
   function haberAkisiGuncelMi(haber,now=Date.now()){
     const ts=Date.parse(String(haber?.published_at||''));
-    return Number.isFinite(ts)&&ts<=now+5*60*1000&&now-ts<=HABER_AKISI_MAX_YAS_MS;
+    return Number.isFinite(ts)&&ts<=now+HABER_AKISI_GELECEK_TOLERANSI_MS&&now-ts<=HABER_AKISI_MAX_YAS_MS;
   }
   async function temizKategoriSayfasi(request, env, url, key, ilce=''){
     const kategoriBilgi=HABER_KATEGORILERI[key];
