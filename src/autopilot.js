@@ -29,9 +29,9 @@ const DEFAULT_POLICY = {
   minScore: 60,
   autoPublish: true,
   autoPublishMinScore: 84,
-  autoPublishSourceTiers: ["publisher"],
+  autoPublishSourceTiers: ["publisher","official"],
   approvalRequiredCategories: ["Gündem","Sağlık","Ulaşım","Asayiş","Yerel"],
-  autoPublishCategories: ["Yerel","Eğitim","Ekonomi","Kültür","Spor","Yapay Zekâ","Teknoloji","Medya","Prodüksiyon"],
+  autoPublishCategories: ["Balıkesir","Yerel","Eğitim","Ekonomi","Kültür","Spor","Yapay Zekâ","Teknoloji","Medya","Prodüksiyon"],
   neverAutoPublishSensitive: true,
   mediaMode: "archive-first",
   allowAiMedia: true,
@@ -71,9 +71,9 @@ function trimPolicy(p){
   out.neverAutoPublishSensitive=out.neverAutoPublishSensitive!==false;
   out.allowAiMedia=out.allowAiMedia!==false;
   out.allowedNetworks=[...new Set(normalizeArray(out.allowedNetworks,DEFAULT_POLICY.allowedNetworks).map(x=>String(x).toLowerCase()).filter(Boolean))];
-  out.autoPublishCategories=normalizeArray(out.autoPublishCategories,DEFAULT_POLICY.autoPublishCategories).map(String);
+  out.autoPublishCategories=[...new Set(normalizeArray(out.autoPublishCategories,DEFAULT_POLICY.autoPublishCategories).map(String))];
   out.approvalRequiredCategories=normalizeArray(out.approvalRequiredCategories,DEFAULT_POLICY.approvalRequiredCategories).map(String);
-  out.autoPublishSourceTiers=normalizeArray(out.autoPublishSourceTiers,DEFAULT_POLICY.autoPublishSourceTiers).map(String);
+  out.autoPublishSourceTiers=[...new Set(normalizeArray(out.autoPublishSourceTiers,DEFAULT_POLICY.autoPublishSourceTiers).map(String))];
   out.competitorHosts=[...new Set(normalizeArray(out.competitorHosts,DEFAULT_POLICY.competitorHosts).map(x=>String(x).toLowerCase().replace(/^https?:\/\//,"").replace(/^www\./,"").replace(/\/$/,"")).filter(Boolean))].slice(0,20);
   out.trackedQueries=[...new Set(normalizeArray(out.trackedQueries,DEFAULT_POLICY.trackedQueries).map(String).map(x=>x.trim()).filter(Boolean))].slice(0,30);
   return out;
@@ -83,7 +83,20 @@ export async function autopilotPolicy(env){
   if(!env.KV) return {...DEFAULT_POLICY,autoPublish:env.BTMEDYA_AUTO_PUBLISH==='false'?false:(env.BTMEDYA_AUTO_PUBLISH==='true'||DEFAULT_POLICY.autoPublish)};
   const raw=await env.KV.get(KV_KEY).catch(()=>null);
   if(!raw) return {...DEFAULT_POLICY,autoPublish:env.BTMEDYA_AUTO_PUBLISH==='false'?false:(env.BTMEDYA_AUTO_PUBLISH==='true'||DEFAULT_POLICY.autoPublish)};
-  try{const p=trimPolicy(JSON.parse(raw));if(env.BTMEDYA_AUTO_PUBLISH==='false')p.autoPublish=false;else if(env.BTMEDYA_AUTO_PUBLISH==='true')p.autoPublish=true;return p;}catch{return {...DEFAULT_POLICY,autoPublish:env.BTMEDYA_AUTO_PUBLISH!=='false'};}
+  try{
+    const p=trimPolicy(JSON.parse(raw));
+    if(env.BTMEDYA_AUTO_PUBLISH==='false') p.autoPublish=false;
+    else if(env.BTMEDYA_AUTO_PUBLISH==='true'){
+      p.autoPublish=true;
+      // Migrate stored policy so verified, low-risk Balıkesir items are not
+      // held as drafts solely because the old policy omitted this category.
+      let changed=false;
+      if(!p.autoPublishCategories.includes('Balıkesir')){p.autoPublishCategories.push('Balıkesir');changed=true;}
+      if(!p.autoPublishSourceTiers.includes('official')){p.autoPublishSourceTiers.push('official');changed=true;}
+      if(changed) await env.KV.put(KV_KEY,JSON.stringify(p)).catch(()=>{});
+    }
+    return p;
+  }catch{return {...DEFAULT_POLICY,autoPublish:env.BTMEDYA_AUTO_PUBLISH!=='false'};}
 }
 
 export async function setAutopilotPolicy(env,value){
@@ -205,8 +218,8 @@ export function draftBodyQuality(draft={}){
   const missing=[];
   if(title.length<10||title.length>65) missing.push("Başlık 10–65 karakter olmalı");
   if(excerpt.length<50||excerpt.length>170) missing.push("Spot 50–170 karakter olmalı");
-  if(words<250) missing.push("Gövde en az 250 kelime olmalı ("+words+"/250)");
-  if(paragraphs<4) missing.push("Gövde en az 4 paragraf olmalı ("+paragraphs+"/4)");
+  if(words<120) missing.push("Gövde en az 120 kelime olmalı ("+words+"/120)");
+  if(paragraphs<3) missing.push("Gövde en az 3 paragraf olmalı ("+paragraphs+"/3)");
   return {ok:missing.length===0,words,paragraphs,missing};
 }
 // Uzun spotu yalnız tam cümle sınırından kısaltır; anlamı yarım bırakmaz.
@@ -236,17 +249,17 @@ async function aiDraft(env,candidate){
           "Kaynağın desteklemediği ayrıntıyı yazma; aynı bilgiyi farklı cümlelerle tekrar ederek uzatma.",
           "Kaynak metnini aynen kopyalama; olguları özgün Türkçe haber anlatımıyla yeniden yaz ve kaynağa atıf ver.",
           "Başlık 10-65 karakter, spot 50-170 karakter olmalı.",
-          "Gövde en az 260 kelime ve en az 4 ayrı paragraf olmalı; ideal uzunluk 280-340 kelime ve 5-6 paragraftır.",
-          "Her paragraf kaynakta bulunan ayrı bir bilgi grubunu kapsasın. Kaynakta olmayan bağlamı veya ayrıntıyı ekleme.",
+          "Gövde en az 120 kelime ve en az 3 ayrı paragraf olmalı; ideal uzunluk 140-200 kelime ve 3-4 paragraftır.",
+          "Kısa haber formatını koru. Her paragraf kaynakta bulunan ayrı bir bilgi grubunu kapsasın. Kaynakta olmayan bağlamı veya ayrıntıyı ekleme.",
           "Yanıt yalnızca geçerli Türkçe JSON olsun: title, excerpt, body, social_caption.",
           "body alanında paragraflar arasında iki satır boşluk kullan.",
           "Kaynak başlığı: "+title,
           "Kaynak metni: "+sourceMaterial.slice(0,10000),
           "Kaynak URL: "+source,
-          attempt===0?"İlk üretim: yayıma hazır metin değil, editörün inceleyeceği kaynak bağlı taslak oluştur.":"Önceki yanıtın hataları: "+(lastQuality?.missing||[]).join("; ")+". Başlığı en çok 60, spotu en çok 150 karakter yaz. Önceki yanıt kalite kontrolünü geçemedi. Yeni metni tamamla; kelime ve paragraf sayısı koşullarını sağlamadan yanıt verme. Önceki metindeki hatayı tekrarlama."
+          attempt===0?"İlk üretim: haber metnini kaynakta doğrulanan olgularla kısa, tamamlanmış ve yayıma hazır biçimde oluştur.":"Önceki yanıtın hataları: "+(lastQuality?.missing||[]).join("; ")+". Başlığı en çok 60, spotu en çok 150 karakter yaz. Yeni metni kaynakta yer alan bilgilerle tamamla; en az 120 kelime ve 3 paragraf koşulunu sağlamadan yanıt verme. Kaynakta bulunmayan bilgi ekleme."
         ].join("\n");
         const r=await env.AI.run("@cf/openai/gpt-oss-120b",{messages:[
-          {role:"system",content:"Kaynak dışı bilgi ekleme. JSON dışında açıklama yazma. 250 kelime/4 paragraf koşulunu sağla."},
+          {role:"system",content:"Kaynak dışı bilgi ekleme. JSON dışında açıklama yazma. En az 120 kelime ve 3 paragraf koşulunu sağla."},
           {role:"user",content:prompt}
         ],max_tokens:2200,temperature:0.1});
         const raw=String(r?.response||r?.output_text||"").trim();
@@ -784,9 +797,8 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
       return query.results||[];
     };
     // Balıkesir-first editorial lane: trusted official/publisher local stories
-    // with source evidence are considered at 45+, even when national stories
-    // score higher. This creates a review draft; it does NOT lower the auto-
-    // publish score or bypass the Yerel editor-approval policy.
+    // are considered early, while the same high score, freshness, evidence,
+    // cover-rights and sensitivity gates still govern automatic publication.
     const localCandidates=(await env.DB.prepare(
       "SELECT ni.* FROM news_intelligence ni LEFT JOIN news n ON n.source_url=ni.source_url WHERE n.id IS NULL AND ni.status='new' AND ni.risk=0 AND ni.source_tier IN ('official','publisher') AND (ni.category='Yerel' OR ni.title LIKE '%Balıkesir%' OR ni.source_host IN ('cumha.com.tr','balikesirtv.com','gazetemerhaba.com','balikesirim.net','politikam.com','habercigazetesi.net','korfezdehaber.com')) AND ni.score>=45 AND julianday(ni.first_seen_at)>=julianday('now','-48 hours') AND ni.source_published_at IS NOT NULL AND julianday(ni.source_published_at)>=julianday('now','-72 hours') AND julianday(ni.source_published_at)<=julianday('now','+5 minutes') AND (length(trim(COALESCE(ni.article_text,'')))>=600 OR length(trim(COALESCE(ni.excerpt,'')))>=600) ORDER BY ni.score DESC,ni.updated_at DESC LIMIT 1"
     ).all().catch(()=>({results:[]}))).results||[];
@@ -794,7 +806,7 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
     const selectedUrls=new Set(localCandidates.map(x=>String(x.source_url||'')));
     candidates=[...localCandidates,...nationalCandidates.filter(x=>!selectedUrls.has(String(x.source_url||'')))];
     if(localCandidates.length){
-      result.localPriority={used:true,candidates:localCandidates.length,minimumScore:45,requiresEditorApproval:true};
+      result.localPriority={used:true,candidates:localCandidates.length,minimumScore:45,autoPublishMinScore:policy.autoPublishMinScore,requiresEditorApproval:"only items below the automatic-publish gates"};
     }
     // If neither lane finds an eligible story, retain the existing bounded
     // discovery fallback for a fresh, lower-scoring review draft.
@@ -820,9 +832,10 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
     const sensitive=sensitiveText(candidate.title,String(candidate.excerpt||"")+" "+String(candidate.article_text||""));
     const category=categoryFor(candidate);
     const tier=String(candidate.source_tier||"discovery");
-    // Local Balıkesir reporting always remains an editor-review item, even
-    // if a stale KV policy accidentally removes Yerel from its approval list.
-    const localRequiresApproval=category==="Yerel" || category==="Balıkesir";
+    // Generic non-Balıkesir local submissions remain in editor review. The
+    // dedicated Balıkesir lane can auto-publish only trusted, fresh, low-risk
+    // official/publisher material after the same content and cover checks.
+    const localRequiresApproval=category==="Yerel";
     let auto=(policy.autoPublish || env.BTMEDYA_AUTO_PUBLISH==='true') &&
       candidate.score>=policy.autoPublishMinScore &&
       policy.autoPublishCategories.includes(category) &&
