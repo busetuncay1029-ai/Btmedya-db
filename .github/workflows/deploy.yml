@@ -116,7 +116,7 @@ jobs:
           test "$(grep -o 'data-mobile-nav=' public/index.html | wc -l)" -eq 4
           grep -q 'data-fallback="social"' public/index.html
           grep -q 'data-fallback="media"' public/index.html
-          grep -q 'preserve verified fallbacks' public/home.js
+          grep -q 'Stale snapshots are never displayed as recent publications.' public/home.js
           grep -q 'Canlı sosyal yayın verisi şu anda alınamıyor; eski gönderiler gösterilmiyor.' public/home.js
           grep -q "Gerçek arşiv geçici olarak güncellenemedi." public/home.js
           grep -q 'prefers-reduced-motion' public/mobile-fixes.css
