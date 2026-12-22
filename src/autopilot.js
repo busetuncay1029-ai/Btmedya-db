@@ -10,7 +10,7 @@
  * - Tüm kararlar D1 audit tablosuna yazılır.
  */
 
-import { runNewsIntelligence, enrichNewsIntelligenceSources } from "./news-intelligence.js";
+import { runNewsIntelligence, enrichNewsIntelligenceSources, sourceImageEvidenceKey } from "./news-intelligence.js";
 import { metricoolConnectedNetworks } from "./social-platforms.js";
 import { queueAutopilotSocial } from "./direct-social.js";
 import { sonrakiYuva, altyazi, statikGorselAiMi } from "./sosyal-otomasyon.js";
@@ -795,7 +795,18 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
     // Source-first: use the publisher's original image only when the image
     // itself carries an explicit reusable open license. Unknown rights are
     // never treated as permission to republish.
-    let media=await fetchLicensedSourceCover(env,{...candidate,title:draft.title});
+    let sourceImageEvidence={};
+    if(env.KV){
+      try{
+        const evidenceKey=await sourceImageEvidenceKey(candidate.source_url||candidate.link||'');
+        const rawEvidence=evidenceKey?await env.KV.get(evidenceKey):null;
+        if(rawEvidence){
+          const parsed=JSON.parse(rawEvidence);
+          if(parsed&&typeof parsed==='object') sourceImageEvidence=parsed;
+        }
+      }catch(e){console.warn('[autopilot] source image evidence unavailable:',e?.message||e);}
+    }
+    let media=await fetchLicensedSourceCover(env,{...candidate,...sourceImageEvidence,title:draft.title});
     let coverFallback=null;
     // No reusable source image? Create an original story-specific editorial
     // illustration. Do not fall back to an unrelated archive/category photo.
