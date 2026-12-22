@@ -2495,6 +2495,11 @@ export default { async scheduled(controller, env, ctx){
   function htmlKac(s){
     return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   }
+  const HABER_AKISI_MAX_YAS_MS=14*24*60*60*1000;
+  function haberAkisiGuncelMi(haber,now=Date.now()){
+    const ts=Date.parse(String(haber?.published_at||''));
+    return Number.isFinite(ts)&&ts<=now+5*60*1000&&now-ts<=HABER_AKISI_MAX_YAS_MS;
+  }
   async function temizKategoriSayfasi(request, env, url, key, ilce=''){
     const kategoriBilgi=HABER_KATEGORILERI[key];
     if(!kategoriBilgi) return null;
@@ -2508,12 +2513,37 @@ export default { async scheduled(controller, env, ctx){
 
     // Bölüm listesi: ana bölümü bu olan haberler + ikincil olarak bu bölüme
     // giren haberler (ör. Balıkesir'deki ekonomi haberi Ekonomi'de de görünür).
-    let items=[], ilceSayilari={};
-    if(env.DB){
-      const rows=(await env.DB.prepare(
-        "SELECT slug,title,excerpt,category,cover_url,published_at,updated_at FROM news WHERE status='published' AND slug<>'' ORDER BY published_at DESC LIMIT 500"
-      ).all().catch(()=>({results:[]}))).results||[];
-      const kapaklar=await uretilmisKapaklar(env);
+    let items=[], ilceSayilari={},rows=null;
+    const categoryHotKey='news:category-index:v1:hot';
+    const categoryStaleKey='news:category-index:v1:last-good';
+    if(env.KV){
+      try{
+        const hot=await env.KV.get(categoryHotKey,'json');
+        if(hot&&Array.isArray(hot.rows)) rows=hot.rows;
+      }catch(e){console.warn('[category] KV hot cache read failed:',e?.message||e);}
+    }
+    if(!rows&&env.DB){
+      try{
+        const result=await env.DB.prepare(
+          "SELECT slug,title,excerpt,category,cover_url,published_at,updated_at FROM news WHERE status='published' AND slug<>'' ORDER BY published_at DESC LIMIT 500"
+        ).all();
+        rows=result?.results||[];
+        if(env.KV) await Promise.all([
+          env.KV.put(categoryHotKey,JSON.stringify({rows,cached_at:new Date().toISOString()}),{expirationTtl:60}).catch(()=>{}),
+          env.KV.put(categoryStaleKey,JSON.stringify({rows,cached_at:new Date().toISOString()}),{expirationTtl:21600}).catch(()=>{})
+        ]);
+      }catch(e){
+        console.warn('[category] D1 unavailable; trying last-good category index:',e?.message||e);
+        if(env.KV){
+          try{const stale=await env.KV.get(categoryStaleKey,'json');if(stale&&Array.isArray(stale.rows)) rows=stale.rows;}catch{}
+        }
+        if(!rows) rows=[];
+      }
+    }
+    const categoryNow=Date.now();
+    rows=(rows||[]).filter(haber=>haberAkisiGuncelMi(haber,categoryNow));
+    const kapaklar=await uretilmisKapaklar(env).catch(()=>new Map());
+    if(rows.length){
       const bolum=rows.map(n=>({n,c:kategoriCoz(n)})).filter(x=>kategoridenMi(x.n,key,x.c));
       if(key==='balikesir') for(const x of bolum){
         const metin=ilceNorm(x.n.title+' '+x.n.excerpt+' '+x.n.category);
@@ -2531,23 +2561,23 @@ export default { async scheduled(controller, env, ctx){
     }catch{}
 
     const tarih=n=>n.published_at?new Date(n.published_at).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}):'';
-    const gorselEtiketi=n=>{const p=coverMap[n.slug];return p==='gercek'?'Gerçek çekim':p==='arsiv'?'Arşiv fotoğrafı':p==='grafik'?'BTMEDYA grafik':p==='harita'?'Harita':'Temsili görsel';};
+    const gorselEtiketi=n=>!n.cover_url?'Kapak bekliyor · genel yer tutucu':(coverMap[n.slug]==='gercek'?'Gerçek çekim':coverMap[n.slug]==='arsiv'?'Arşiv fotoğrafı':coverMap[n.slug]==='grafik'?'BTMEDYA grafik':coverMap[n.slug]==='harita'?'Harita':'Temsili görsel');
     // Kart etiketi: haberin kendi ana bölümü + alt konu (EKONOMİ · EMLAK).
     const etiket=n=>htmlKac(n._c.ad+(n._c.alt?' · '+n._c.alt:''));
     const konu=n=>n._c.ana===key?n._c.alt:n._c.ad;
     const kare=img=>img.replace(/(\/assets\/haber-kapak\/[^/]+)\.webp$/,'$1-foto.webp');
     const kartHtml=(n)=>{
-      const img=kare(n.cover_url || ('/assets/haber-kapak/'+encodeURIComponent(n.slug)+'.webp'));
+      const img=kare(n.cover_url || '/assets/paylasim/haberler.webp');
       return '<article class="hm-kat-sunucu-kart" data-konu="'+htmlKac(konu(n))+'">'+
         '<a class="hm-kart" data-kat="'+n._c.ana+'" href="/haberler/'+encodeURIComponent(n.slug)+'">'+
-        '<figure><img src="'+htmlKac(img)+'" alt="'+htmlKac(n.title)+'" loading="lazy" decoding="async" width="600" height="450"><span class="hm-kaynak">'+htmlKac(gorselEtiketi(n))+'</span></figure>'+
+        '<figure><img src="'+htmlKac(img)+'" alt="'+htmlKac(n.cover_url?n.title:'BTMEDYA genel haber yer tutucusu')+'" loading="lazy" decoding="async" width="600" height="450"><span class="hm-kaynak">'+htmlKac(gorselEtiketi(n))+'</span></figure>'+
         '<span class="hm-ust-bilgi"><span class="hm-kat">'+etiket(n)+'</span><time class="hm-zaman" datetime="'+htmlKac(n.published_at||'')+'">'+htmlKac(tarih(n))+'</time></span>'+
         '<h3>'+htmlKac(n.title)+'</h3><p class="hm-kat-spot">'+htmlKac(n.excerpt||'')+'</p></a></article>';
     };
     // Bölüm manşeti: en yeni haber geniş kartta, başlığı basılı tam kapakla.
     const lider=items[0];
     const manset=lider?'<article class="hm-kat-manset" data-konu="'+htmlKac(konu(lider))+'"><a href="/haberler/'+encodeURIComponent(lider.slug)+'" data-kat="'+lider._c.ana+'">'+
-      '<figure><img src="'+htmlKac(lider.cover_url || ('/assets/haber-kapak/'+encodeURIComponent(lider.slug)+'.webp'))+'" alt="'+htmlKac(lider.title)+'" decoding="async" fetchpriority="high" width="1200" height="675"></figure>'+
+      '<figure><img src="'+htmlKac(lider.cover_url || '/assets/paylasim/haberler.webp')+'" alt="'+htmlKac(lider.cover_url?lider.title:'BTMEDYA genel haber yer tutucusu')+'" decoding="async" fetchpriority="high" width="1200" height="675"></figure>'+
       '<div class="hm-kat-manset-metin"><span class="hm-ust-bilgi"><span class="hm-kat">'+etiket(lider)+'</span><span class="hm-format">'+htmlKac(gorselEtiketi(lider))+'</span><time class="hm-zaman" datetime="'+htmlKac(lider.published_at||'')+'">'+htmlKac(tarih(lider))+'</time></span>'+
       '<h3>'+htmlKac(lider.title)+'</h3><p>'+htmlKac(lider.excerpt||'')+'</p></div></a></article>':'';
     const cards=items.slice(1).map(kartHtml).join('');
