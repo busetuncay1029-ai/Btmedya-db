@@ -2227,11 +2227,57 @@ async function ensureD1ReadIndexes(env){
   }
 }
 
+const PUBLISHED_NEWS_SNAPSHOT_KEY='news:published-snapshot:v1:last-good';
+const PUBLISHED_NEWS_REFRESH_KEY='news:published-snapshot:v1:refresh-after';
+const PUBLISHED_NEWS_SNAPSHOT_TTL=7*24*60*60;
+async function readPublishedNewsSnapshot(env){
+  if(!env.KV) return null;
+  try{
+    const snapshot=await env.KV.get(PUBLISHED_NEWS_SNAPSHOT_KEY,'json');
+    return snapshot&&Array.isArray(snapshot.items)?snapshot:null;
+  }catch(e){
+    console.warn('[news-snapshot] KV read failed:',e?.message||e);
+    return null;
+  }
+}
+async function refreshPublishedNewsSnapshot(env){
+  if(!env.DB||!env.KV) return {ok:false,reason:'DB/KV binding missing'};
+  try{
+    const retryAt=Number(await env.KV.get(PUBLISHED_NEWS_REFRESH_KEY)||0);
+    if(retryAt>Date.now()) return {ok:false,skipped:true,retryAt};
+  }catch{}
+  try{
+    const result=await env.DB.prepare(
+      "SELECT id,slug,title,excerpt,body,category,author,cover_url,video_url,published_at,source_url,original_date,archive_note,updated_at FROM news WHERE status='published' AND COALESCE(slug,'')<>'' ORDER BY published_at DESC LIMIT 500"
+    ).all();
+    const items=Array.isArray(result?.results)?result.results:[];
+    const snapshot={at:new Date().toISOString(),items};
+    await env.KV.put(PUBLISHED_NEWS_SNAPSHOT_KEY,JSON.stringify(snapshot),{expirationTtl:PUBLISHED_NEWS_SNAPSHOT_TTL});
+    await env.KV.put(PUBLISHED_NEWS_REFRESH_KEY,String(Date.now()+15*60*1000),{expirationTtl:172800});
+    console.log('[news-snapshot] refreshed',items.length,'published articles');
+    return {ok:true,count:items.length};
+  }catch(error){
+    const message=String(error?.message||error);
+    const quota=/row read limit|exceeded d1|7500/i.test(message);
+    const now=new Date();
+    const retry=quota
+      ? Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()+1,0,5,0)
+      : Date.now()+15*60*1000;
+    await env.KV.put(PUBLISHED_NEWS_REFRESH_KEY,String(retry),{expirationTtl:172800}).catch(()=>{});
+    console.warn('[news-snapshot] refresh deferred:',message.slice(0,220));
+    return {ok:false,error:message.slice(0,220),retryAt:retry};
+  }
+}
+
 /* production-reconcile: keep GitHub main as the sole Cloudflare Workers Builds source of truth. */
 export default { async scheduled(controller, env, ctx){
   // Additive read-optimized indexes are installed once after D1's daily free
   // quota window reopens. If quota is exhausted, KV backoff avoids retry spam.
   await ensureD1ReadIndexes(env);
+  // Store a bounded, last-good copy of published articles in KV. This keeps
+  // article pages and sitemap links resolvable if the daily D1 free quota is
+  // exhausted later in the day.
+  await refreshPublishedNewsSnapshot(env);
   const cron=String(controller?.cron||"");
   const scheduledRaw=Number(controller?.scheduledTime||0);
   const scheduledAt=new Date(scheduledRaw>1e12?scheduledRaw:(scheduledRaw?scheduledRaw*1000:Date.now()));
@@ -2765,12 +2811,14 @@ export default { async scheduled(controller, env, ctx){
           }catch(e){console.warn('[news-page] hot KV cache unavailable:',e?.message||e);}
         }
         let n = null;
+        let newsLookupFailed=false;
         if(env.DB){
           try{
             n = await env.DB.prepare(
               "SELECT * FROM news WHERE slug=? AND status='published'"
             ).bind(slug).first();
           }catch(e){
+            newsLookupFailed=true;
             // Once son dogrulanmis KV sayfasini dene; bulunamazsa statik arsive gec.
             console.warn('[news-page] D1 lookup failed; trying KV/static fallback:',e?.message||e);
             if(env.KV){
@@ -2780,6 +2828,13 @@ export default { async scheduled(controller, env, ctx){
               }catch(cacheError){console.warn('[news-page] stale KV cache unavailable:',cacheError?.message||cacheError);}
             }
           }
+        }
+        // D1 günlük kotası/erişimi kapalıysa son doğrulanmış yayın snapshot'ını kullan.
+        // D1 sorgusu başarılı olup kayıt yoksa yayından kaldırılmış haber geri getirilmez.
+        if(!n && newsLookupFailed){
+          const snapshot=await readPublishedNewsSnapshot(env);
+          n=(snapshot?.items||[]).find(item=>item.slug===slug)||null;
+          if(n) console.warn('[news-page] served from last-good published KV snapshot:',slug);
         }
         // D1 kaydi yoksa repository'deki gerçek haber arşivinden üret.
         if(!n && env.ASSETS){
@@ -2973,9 +3028,23 @@ function haberHaritasiUret(satirlar, kok, simdi = Date.now()) {
 }
 
 async function haritayaPanelHaberleriniEkle(yol, metin, env, origin) {
-  const satirlar = (await env.DB.prepare(
-    "SELECT slug,title,excerpt,published_at,updated_at FROM news WHERE status='published' AND slug<>'' ORDER BY published_at DESC LIMIT 500"
-  ).all()).results || [];
+  // Sitemap requests use the same bounded KV snapshot as article fallback;
+  // crawlers must not create a full-table D1 read on every sitemap fetch.
+  let satirlar=[];
+  const snapshot=await readPublishedNewsSnapshot(env);
+  if(snapshot){
+    satirlar=snapshot.items.map(({slug,title,excerpt,published_at,updated_at})=>({slug,title,excerpt,published_at,updated_at}));
+  }else{
+    try{
+      const result=await env.DB.prepare(
+        "SELECT slug,title,excerpt,published_at,updated_at FROM news WHERE status='published' AND slug<>'' ORDER BY published_at DESC LIMIT 500"
+      ).all();
+      satirlar=Array.isArray(result?.results)?result.results:[];
+    }catch(error){
+      console.warn('[sitemap] using static sitemap only; D1/KV snapshot unavailable:',error?.message||error);
+      return metin;
+    }
+  }
   // Yerelde http gelebilir; haritadaki adres her zaman kanonik https olmali.
   const kok = 'https://' + new URL(origin).host;
   if (yol === '/news-sitemap.xml') return haberHaritasiUret(satirlar, kok);
