@@ -80,4 +80,3 @@ try{
   assert.ok(storedMediaValues.includes("https://creativecommons.org/licenses/by/4.0/"));
 }finally{globalThis.fetch=originalFetch}
 console.log("AUTOPILOT_MEDIA_RELEVANCE_TESTS_OK");
-console.log("AUTOPILOT_MEDIA_RELEVANCE_TESTS_OK");
