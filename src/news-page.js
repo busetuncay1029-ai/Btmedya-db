@@ -282,6 +282,16 @@ ${ldYaz(videoLd)}
 <link rel="stylesheet" href="/kategori-menu.css?v=20261011-v4c">
 <link rel="stylesheet" href="/tipografi-v2.css?v=20261006-1">
 <script src="/kategori-menu.js?v=20261011-v4c" defer></script>
+<script>
+document.addEventListener('error',function(event){
+  var img=event.target;
+  if(!img||img.tagName!=='IMG'||!String(img.getAttribute('src')||'').includes('/gorsel/otomasyon/'))return;
+  if(img.dataset.neutralFallback==='1')return;
+  img.dataset.neutralFallback='1';img.src='/assets/paylasim/haberler.webp';img.alt='BTMEDYA genel haber görseli — temsili';
+  var figure=img.closest('figure');
+  if(figure){var caption=figure.querySelector('figcaption');if(caption)caption.textContent='BTMEDYA · Genel haber görseli (temsili)';var badge=figure.querySelector('span');if(badge)badge.textContent='Temsili görsel';}
+},true);
+</script>
 </head>
 <body>
 <a class="skip-link" href="#main">İçeriğe geç</a>
@@ -376,14 +386,7 @@ document.querySelectorAll('.yt-lite').forEach(function(el){
 });
 /* R2'de bulunamayan eski otomasyon görsellerinde gerçek fotoğraf yerine
    açıkça temsili olduğu belirtilen nötr BTMEDYA haber görselini göster. */
-document.addEventListener('error',function(event){
-  var img=event.target;
-  if(!img||img.tagName!=='IMG'||!String(img.getAttribute('src')||'').includes('/gorsel/otomasyon/'))return;
-  if(img.dataset.neutralFallback==='1')return;
-  img.dataset.neutralFallback='1';img.src='/assets/paylasim/haberler.webp';img.alt='BTMEDYA genel haber görseli — temsili';
-  var figure=img.closest('figure');
-  if(figure){var caption=figure.querySelector('figcaption');if(caption)caption.textContent='BTMEDYA · Genel haber görseli (temsili)';var badge=figure.querySelector('span');if(badge)badge.textContent='Temsili görsel';}
-},true);
+
 </script>
 <script src="/editorial-cover-system.js?v=20261004-1" defer></script>
 <script src="/olcum.js?v=20261003-2" defer></script><script src="/yonetim-cubugu.js?v=20261011-1" defer></script></body>
