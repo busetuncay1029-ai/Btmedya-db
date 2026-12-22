@@ -464,21 +464,27 @@ async function newsApi(request, env, url, ctx){
     // Her habere kategori kimliği eklenir (src/kategori-sistemi.js): portal,
     // ana sayfa ve uygulamalar sınıflandırmayı kendileri tahmin etmez.
     const listeJson=(veri,...a)=>json({...veri,items:veri.items.map(n=>{const k=kategoriAlanlari(n);if(!ozet)return {...n,...k};const {body,...kisa}=n;return {...kisa,...k};})},...a);
+    const liveOnly=url.searchParams.get('live')==='1';
     let d1Items=[];
+    let d1ReadOk=!!env.DB;
     if(env.DB){
       try{
         const rows=await env.DB.prepare("SELECT id,slug,title,excerpt,body,category,author,cover_url,video_url,status,published_at,source_url,original_date,archive_note,updated_at FROM news WHERE status='published' ORDER BY COALESCE(published_at,updated_at) DESC LIMIT 500").all();
-        const kapaklar=await uretilmisKapaklar(env);
-        // Sabah Masası'nın yazdığı kapak metni (ust/kanca/ana/vurgu) kapak
-        // otomasyonuna (tools/kapak-otomasyonu.py) bu uçtan gider.
-        const kapakMetinleri=await kapakMetinleriOku(env);
+        let kapaklar=new Map();
+        let kapakMetinleri={};
+        try{kapaklar=await uretilmisKapaklar(env)||new Map();}catch(e){console.error('[news] cover enrichment unavailable:',e?.message||e);}
+        try{kapakMetinleri=await kapakMetinleriOku(env)||{};}catch(e){console.error('[news] cover text enrichment unavailable:',e?.message||e);}
         d1Items=(rows.results||[]).map(n=>({...n,cover_url:kapakSec(n,kapaklar),kapak_turu:kapaklar.get(n.slug)||'',...(kapakMetinleri[n.slug]?{kapak_metni:kapakMetinleri[n.slug]}:{})}));
       }catch(e){
-        // D1 geçici olarak erişilemezse public haber API'si 500 vermesin.
-        // Repository arşivi aşağıda salt-okur fallback olarak sunulur.
-        console.error('[news] D1 read failed; using static archive fallback:',e?.message||e);
+        d1ReadOk=false;
+        // Arşiv modu salt-okur fallback'i korur; canlı mod eski kayıt döndürmez.
+        console.error('[news] D1 read failed:',e?.message||e);
         d1Items=[];
       }
+    }
+    if(liveOnly){
+      if(!d1ReadOk) return listeJson({ok:false,source:'unavailable',items:[]},503);
+      return listeJson({ok:true,source:'d1',items:d1Items.slice(0,limit)});
     }
     try{
       const req=new Request(new URL('/data/haberler.json',url.origin));

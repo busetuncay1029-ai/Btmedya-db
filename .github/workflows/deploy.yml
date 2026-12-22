@@ -333,7 +333,16 @@ jobs:
           echo "SMOKE www: HTTP $www_status (expected 301)"
           test "$www_status" = "301"
 
+          news_live="$(curl_url btmedya.com.tr "$HOME_IP" 'https://btmedya.com.tr/api/news?limit=1&live=1')"
+          echo "SMOKE live news API: ${news_live:0:700}"
+          echo "$news_live" | grep -q '"source":"d1"'
+          news_slug="$(jq -r '.items[0].slug // empty' <<<"$news_live")"
+          test -n "$news_slug"
           home="$(curl_url btmedya.com.tr "$HOME_IP" https://btmedya.com.tr/)"
+          if [[ "$home" != *"$news_slug"* ]]; then
+            echo "SMOKE homepage is missing latest D1 story slug: $news_slug"
+            exit 1
+          fi
           home_type="$(curl --resolve "btmedya.com.tr:443:$HOME_IP" -sS -o /dev/null -w "%{content_type}" --max-time 30 https://btmedya.com.tr/)"
           echo "SMOKE home content-type: $home_type"
           echo "$home_type" | grep -qi "^text/html"
