@@ -558,7 +558,7 @@ export async function referenceDraft(env,{url,instructions=""}={}){
   }};
 }
 
-export export function editorialCoverPrompt(candidate={}){
+export function editorialCoverPrompt(candidate={}){
   const title=String(candidate.title||"").trim().slice(0,220);
   const excerpt=String(candidate.excerpt||"").trim().slice(0,650);
   const body=String(candidate.article_text||"").replace(/<[^>]*>/g," ").replace(/\\s+/g," ").trim().slice(0,900);
