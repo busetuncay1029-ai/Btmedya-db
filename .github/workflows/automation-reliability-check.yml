@@ -10,6 +10,8 @@ on:
       - "wrangler.toml"
       - ".github/workflows/d1-migrations.yml"
       - ".github/workflows/automation-reliability-check.yml"
+      - ".github/actions/imzali-pr/**"
+      - "tools/imzali-pr-testi.py"
       - ".github/workflows/worker-observability.yml"
       - "migrations/**"
       - "tools/site-os-migration-test.py"
@@ -37,6 +39,8 @@ jobs:
         run: python3 tools/site-os-migration-test.py
       - name: Compile read-only production D1 audit
         run: python3 -m py_compile control-plane/audit-d1-schema.py
+      - name: Signed automation PR recovery guards
+        run: python3 tools/imzali-pr-testi.py
       - name: Reliability and migration guard checks
         shell: bash
         run: |
