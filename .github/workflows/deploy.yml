@@ -242,7 +242,7 @@ jobs:
             rm -f "$headers"
             # Admin alt sayfaları anonim isteklerde güvenlik gereği 302 ile
             # girişe yönlenmeli; 200 beklemek güvenlik kapısıyla çelişirdi.
-            if [[ "$asset" == *"/admin/taslaklar/"* ]] && [[ "$panel_status" == "302" ]] && [[ "$panel_location" == "/admin/?sonra=%2Fadmin%2Ftaslaklar%2F" ]]; then
+            if [[ "$asset" == *"/admin/taslaklar/"* ]] && [[ "$panel_status" == "302" ]] && [[ "$panel_location" == "https://btmedya.com.tr/admin/?sonra=%2Fadmin%2Ftaslaklar%2F" ]]; then
               echo "Workers Builds deployment is live: draft shortcut present; admin route preserves login return path"
               deployed=1
               break
