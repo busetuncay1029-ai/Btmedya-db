@@ -65,7 +65,8 @@ const archiveRequest=()=>worker.fetch(new Request('https://btmedya.com.tr/api/ne
 const firstArchive=await (await archiveRequest()).json();
 const readsAfterFirst=archiveDbReads;
 const secondArchive=await (await archiveRequest()).json();
-assert.equal(secondArchive.source,'kv','repeat portal feed should use KV');
+assert.equal(secondArchive.source,firstArchive.source,'cache must preserve the original D1/static source classification');
+assert.equal(secondArchive.cache,'kv','repeat portal feed should report KV cache use');
 assert.equal(archiveDbReads,readsAfterFirst,'repeat portal visit must not reread D1');
 assert.equal(secondArchive.items.length,firstArchive.items.length);
 const kapak = slug => ozet.items.find(n => n.slug === slug).cover_url;
