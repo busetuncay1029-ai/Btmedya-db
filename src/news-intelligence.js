@@ -170,12 +170,20 @@ export function extractPublisherArticle(html,sourceUrl=''){
     }
   }
 
-  const root=(source.match(/<article\b[\s\S]*?<\/article>/i)||source.match(/<main\b[\s\S]*?<\/main>/i)||[])[0]||source;
-  const cleanRoot=root.replace(/<(script|style|nav|header|footer|aside|noscript|form|svg)[^>]*>[\s\S]*?<\/\1>/gi,' ');
-  const paragraphs=[...cleanRoot.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
-    .map(match=>htmlText(match[1]))
-    .filter(text=>text.length>=55&&!/^(paylaş|yorum|reklam|çerez|cookie|devamını oku|ilgili haberler|bizi takip edin)\b/i.test(text));
-  const paragraphBody=[...new Set(paragraphs)].join('\n\n');
+  // Önce ilk <article> etiketini almak, haber sayfasındaki kısa öneri kartını
+  // asıl metin sanabiliyordu. Ana içerik ve article bloklarının en dolu olanını seç.
+  const contentBlocks=[
+    ...[...source.matchAll(/<main\b[\s\S]*?<\/main>/gi)].map(match=>match[0]),
+    ...[...source.matchAll(/<article\b[\s\S]*?<\/article>/gi)].map(match=>match[0])
+  ];
+  const paragraphBodyOf=block=>{
+    const cleanRoot=String(block||'').replace(/<(script|style|nav|header|footer|aside|noscript|form|svg)[^>]*>[\s\S]*?<\/\1>/gi,' ');
+    const paragraphs=[...cleanRoot.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
+      .map(match=>htmlText(match[1]))
+      .filter(text=>text.length>=55&&!/^(paylaş|yorum|reklam|çerez|cookie|devamını oku|ilgili haberler|bizi takip edin)\b/i.test(text));
+    return [...new Set(paragraphs)].join('\n\n');
+  };
+  const paragraphBody=contentBlocks.map(paragraphBodyOf).sort((a,b)=>b.length-a.length)[0]||paragraphBodyOf(source);
   const jsonBody=jsonLdBodies.sort((a,b)=>b.length-a.length)[0]||'';
   const articleText=(jsonBody.length>=paragraphBody.length?jsonBody:paragraphBody).slice(0,12000);
   return {articleText,canonicalUrl,publishedAt:normalizeSourceDate(publishedAt)};
