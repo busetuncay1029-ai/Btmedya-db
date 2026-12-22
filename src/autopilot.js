@@ -30,7 +30,7 @@ const DEFAULT_POLICY = {
   autoPublish: true,
   autoPublishMinScore: 84,
   autoPublishSourceTiers: ["publisher","official"],
-  approvalRequiredCategories: ["Gündem","Sağlık","Ulaşım","Asayiş","Yerel"],
+  approvalRequiredCategories: ["Gündem","Sağlık","Asayiş"],
   autoPublishCategories: ["Balıkesir","Yerel","Eğitim","Ekonomi","Kültür","Spor","Yapay Zekâ","Teknoloji","Medya","Prodüksiyon"],
   neverAutoPublishSensitive: true,
   mediaMode: "archive-first",
@@ -838,13 +838,13 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
     // Generic non-Balıkesir local submissions remain in editor review. The
     // dedicated Balıkesir lane can auto-publish only trusted, fresh, low-risk
     // official/publisher material after the same content and cover checks.
-    const localRequiresApproval=category==="Yerel";
+    // Local news may auto-publish when every source, score, freshness,
+    // sensitivity, copy-quality and image-rights gate passes.
     let auto=(policy.autoPublish || env.BTMEDYA_AUTO_PUBLISH==='true') &&
       candidate.score>=policy.autoPublishMinScore &&
       policy.autoPublishCategories.includes(category) &&
       policy.autoPublishSourceTiers.includes(tier) &&
       !policy.approvalRequiredCategories.includes(category) &&
-      !localRequiresApproval &&
       !sensitive;
     if(policy.neverAutoPublishSensitive && sensitive) auto=false;
 
