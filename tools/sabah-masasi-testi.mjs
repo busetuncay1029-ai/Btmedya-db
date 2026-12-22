@@ -55,12 +55,14 @@ assert.equal(M.jsonAyikla('yanıt yok'), null);
       candidates: [{ content: { parts: [{ text: '{"baslik":"Deneme"}' }] } }]
     }), { status: 200, headers: { 'content-type': 'application/json' } });
   });
-  assert.match(sent.url, /models\\/gemini-3\\.8-flash:generateContent$/);
+  assert.ok(sent.url.includes('/models/gemini-3.8-flash:generateContent'));
   assert.equal(sent.init.headers['x-goog-api-key'], 'test-gemini-key');
   assert.equal(sent.body.systemInstruction.parts[0].text, 'Sistem talimatı');
+  assert.equal(sent.body.contents.length, 1, 'Gemini geçmişi tek kullanıcı bağlamında gönderilmeli');
   assert.equal(sent.body.contents[0].role, 'user');
-  assert.equal(sent.body.contents[1].role, 'model');
+  assert.ok(sent.body.contents[0].parts[0].text.includes('ÖNCEKİ MODEL TASLAĞI:'));
   assert.equal(sent.body.generationConfig.responseMimeType, 'application/json');
+  assert.equal('temperature' in sent.body.generationConfig, false, 'Gemini 3.8 sıcaklık alanı almamalı');
   assert.equal(result.response, '{"baslik":"Deneme"}');
   assert.equal(result.modelVersion, 'gemini-3.8-flash-test');
   await assert.rejects(() => M.geminiIstek({}, 'gemini-3.8-flash', { messages: [{ role: 'user', content: 'x' }] }, async () => { throw new Error('must not call'); }), /anahtarı yapılandırılmamış/);
