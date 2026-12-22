@@ -533,7 +533,7 @@ async function newsApi(request, env, url, ctx){
     const coverFilter=String(url.searchParams.get('cover')||'').toLowerCase();
     const limit=Math.max(10,Math.min(100,Number(url.searchParams.get('limit'))||30));
     const offset=Math.max(0,Math.min(100000,Number(url.searchParams.get('offset'))||0));
-    const coverIssue="(COALESCE(cover_url,'')='' OR cover_url LIKE '/assets/kategori-kapak/%' OR cover_url LIKE '/assets/paylasim/%' OR cover_url IN (SELECT cover_url FROM news WHERE status='published' AND COALESCE(cover_url,'')<>'' GROUP BY cover_url HAVING COUNT(*)>=2))";
+    const coverIssue="(COALESCE(cover_url,'')='' OR cover_url LIKE '%/assets/kategori-kapak/%' OR cover_url LIKE '%/assets/paylasim/%' OR cover_url IN (SELECT cover_url FROM news WHERE status='published' AND COALESCE(cover_url,'')<>'' GROUP BY cover_url HAVING COUNT(*)>=2))";
     const where=[]; const args=[];
     if(status){where.push('status=?');args.push(status);}
     if(q){where.push('(title LIKE ? OR slug LIKE ? OR source_url LIKE ?)');const like='%'+q+'%';args.push(like,like,like);}
@@ -1891,7 +1891,8 @@ async function uretilmisKapaklar(env){
 const PLAKA_KAPAK=/^\/assets\/(?:kategori-kapak|paylasim)\/[^/]+$/;
 function kapakSec(n,kapaklar){
   const c=String(n.cover_url||'');
-  const sorunlu=!c || PLAKA_KAPAK.test(c) || Boolean(kapaklar?.tekrarSlugs?.has(n.slug));
+  const cPath=c.replace(/^https?:\\/\\/btmedya\\.com\\.tr/i,'').split(/[?#]/)[0];
+  const sorunlu=!c || PLAKA_KAPAK.test(cPath) || Boolean(kapaklar?.tekrarSlugs?.has(n.slug));
   const slug=String(n.slug||'');
   const dosyaVar=Boolean(slug && kapaklar?.has(slug) && kapaklar?.assetSlugs?.has(slug));
   return sorunlu && dosyaVar
