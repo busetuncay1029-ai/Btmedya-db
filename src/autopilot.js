@@ -54,7 +54,8 @@ const DEFAULT_POLICY = {
   ]
 };
 
-const SENSITIVE = /\b(siyaset|seçim|secim|milletvekili|parti|cumhurbaşkanı|cumhurbaskani|tutuklan\w*|gözaltı|gozalti|soruşturma|sorusturma|iddianame|sanık|sanik|cinayet|öldür\w*|oldur\w*|silahlı|silahli|taciz|istismar|intihar|terör|teror|casus|ölü|olu|ölüm|olum|yaralı|yarali|yaralan\w*)\b/i;
+// Unicode-aware boundaries are essential for Turkish: JavaScript \\b treats ş/ğ/ı/ö/ü/ç as non-word characters, so the old \\bolu\\b pattern matched the start of ordinary words such as "oluşması" and blocked harmless economy stories.
+const SENSITIVE = /(?:^|[^\p{L}\p{N}_])(?:siyaset|seçim|secim|milletvekili|parti|cumhurbaşkanı|cumhurbaskani|tutuklan\p{L}*|gözaltı\p{L}*|gozalti\p{L}*|soruşturma\p{L}*|sorusturma\p{L}*|iddianame\p{L}*|sanık\p{L}*|sanik\p{L}*|cinayet\p{L}*|öldür\p{L}*|oldur\p{L}*|silahlı|silahli|taciz\p{L}*|istismar\p{L}*|intihar\p{L}*|terör\p{L}*|teror\p{L}*|casus\p{L}*|ölü|olu|ölüm\p{L}*|olum\p{L}*|yaralı|yarali|yaralan\p{L}*)(?=$|[^\p{L}\p{N}_])/iu;
 
 function nowIso(){ return new Date().toISOString(); }
 function normalizeArray(v,fallback=[]){ return Array.isArray(v)?v:fallback; }
@@ -162,7 +163,10 @@ function safeSlug(s){
     .replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,110);
 }
 
-function sensitiveText(title,excerpt){ return SENSITIVE.test(String(title||"")+" "+String(excerpt||"")); }
+function sensitiveText(title,excerpt){
+  // The headline and concise feed summary define story sensitivity. Full article extraction may contain unrelated sidebar/recommendation headlines.
+  return SENSITIVE.test(String(title||"")+" "+String(excerpt||""));
+}
 function categoryCoverKey(category){
   const c=String(category||"").toLocaleLowerCase("tr-TR").normalize("NFKD").replace(/[\u0300-\u036f]/g,"");
   const slug=/spor/.test(c)?"spor"
@@ -605,21 +609,25 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
       ).bind(minimumScore,limit).all().catch(()=>({results:[]}));
       return query.results||[];
     };
-    candidates=await selectCandidates(policy.minScore);
-    // Keep the configured high-score path first. If it produces nothing, create
-    // one fresh review draft from the lower-score queue instead of letting the
-    // newsroom autopilot run idle. The fallback never lowers the auto-publish
-    // threshold and only considers sources first seen within the last 48 hours.
+    // Balıkesir-first editorial lane: trusted official/publisher local stories
+    // with source evidence are considered at 45+, even when national stories
+    // score higher. This creates a review draft; it does NOT lower the auto-
+    // publish score or bypass the Yerel editor-approval policy.
+    const localCandidates=(await env.DB.prepare(
+      "SELECT ni.* FROM news_intelligence ni LEFT JOIN news n ON n.source_url=ni.source_url WHERE n.id IS NULL AND ni.status='new' AND ni.risk=0 AND ni.source_tier IN ('official','publisher') AND (ni.category='Yerel' OR ni.title LIKE '%Balıkesir%' OR ni.source_host IN ('cumha.com.tr','balikesirtv.com','gazetemerhaba.com','balikesirim.net','politikam.com','habercigazetesi.net','korfezdehaber.com')) AND ni.score>=45 AND julianday(ni.first_seen_at)>=julianday('now','-48 hours') AND (length(trim(COALESCE(ni.article_text,'')))>=600 OR length(trim(COALESCE(ni.excerpt,'')))>=600) ORDER BY ni.score DESC,ni.updated_at DESC LIMIT 1"
+    ).all().catch(()=>({results:[]}))).results||[];
+    const nationalCandidates=await selectCandidates(policy.minScore,policy.maxItemsPerRun);
+    const selectedUrls=new Set(localCandidates.map(x=>String(x.source_url||'')));
+    candidates=[...localCandidates,...nationalCandidates.filter(x=>!selectedUrls.has(String(x.source_url||'')))];
+    if(localCandidates.length){
+      result.localPriority={used:true,candidates:localCandidates.length,minimumScore:45,requiresEditorApproval:true};
+    }
+    // If neither lane finds an eligible story, retain the existing bounded
+    // discovery fallback for a fresh, lower-scoring review draft.
     if(!candidates.length && policy.minScore>45){
       candidates=await selectCandidates(45);
       if(candidates.length){
-        result.discoveryFallback={
-          used:true,
-          configuredMinScore:policy.minScore,
-          draftFloor:45,
-          sourceWindowHours:48,
-          candidates:candidates.length
-        };
+        result.discoveryFallback={used:true,configuredMinScore:policy.minScore,draftFloor:45,sourceWindowHours:48,candidates:candidates.length};
       }
     }
   }
@@ -638,11 +646,15 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
     const sensitive=sensitiveText(candidate.title,String(candidate.excerpt||"")+" "+String(candidate.article_text||""));
     const category=categoryFor(candidate);
     const tier=String(candidate.source_tier||"discovery");
+    // Local Balıkesir reporting always remains an editor-review item, even
+    // if a stale KV policy accidentally removes Yerel from its approval list.
+    const localRequiresApproval=category==="Yerel";
     let auto=(policy.autoPublish || env.BTMEDYA_AUTO_PUBLISH==='true') &&
       candidate.score>=policy.autoPublishMinScore &&
       policy.autoPublishCategories.includes(category) &&
       policy.autoPublishSourceTiers.includes(tier) &&
       !policy.approvalRequiredCategories.includes(category) &&
+      !localRequiresApproval &&
       !sensitive;
     if(policy.neverAutoPublishSensitive && sensitive) auto=false;
 
