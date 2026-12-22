@@ -35,8 +35,8 @@ export function editorialSeoScore(input = {}) {
     [slug.length >= 5 && slug.length <= 100, 10, 'SEO slug eksik veya geçersiz'],
     [/^https?:\/\//i.test(source), 15, 'Kaynak URL eksik veya geçersiz'],
     [Boolean(cover), 15, 'Kapak görseli eksik'],
-    [words >= 250, 15, `Haber gövdesi kısa (${words}/250 kelime)`],
-    [paragraphs >= 4, 10, `Paragraf yapısı kısa (${paragraphs}/4)`]
+    [words >= 120, 15, `Haber gövdesi kısa (${words}/120 kelime)`],
+    [paragraphs >= 3, 10, `Paragraf yapısı kısa (${paragraphs}/3)`]
   ];
   const score = checks.reduce((sum, [ok, points]) => sum + (ok ? points : 0), 0);
   return { score, passed: score >= MIN_PUBLICATION_SEO, words, paragraphs, missing: checks.filter(([ok]) => !ok).map(([, , reason]) => reason) };
