@@ -177,5 +177,7 @@ assert.ok(betik.includes('if (!cevap.ok) { akisYuklenemedi(); return; }'), 'API 
 assert.ok(betik.includes('if (!guncel.length) { akisYuklenemedi(true); return; }'), 'güncel haber yoksa açıklayıcı boş durum gösterilmeli');
 assert.match(betik,/14 \* 24 \* 60 \* 60 \* 1000/,'haber portalı yalnız son 14 günün yayınlarını göstermeli');
 assert.match(betik,/Number\.isFinite\(tarih\).*tarih <= simdi \+ 5 \* 60 \* 1000/,'yayın tarihi eksik veya gelecekte olan haberler akışa girmemeli');
+assert.match(betik,/function sayilariYayinla\(yayinda\)[\s\S]*?yayinda\.forEach\(function \(n\) \{ if \(n\._kat === 'balikesir'\)/,'bölüm sayaçları kendi yayın kümesini kullanmalı');
+assert.match(betik,/guncel\.forEach\(function \(n\) \{\s*n\._kat = AD\[n\.kategori_anahtari\]/,'yalnız güncel haberler istemci tarafında sınıflandırılmalı');
 assert.ok(betik.includes("yukle().catch(function (e) { akisYuklenemedi();"), 'beklenmeyen hata yedek duruma geçmiyor');
 console.log('HABER PORTALI TESTI GECTI');
