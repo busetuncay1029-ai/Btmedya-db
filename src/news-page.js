@@ -74,24 +74,24 @@ const RICH_DROP_TAGS=new Set(['script','style','iframe','object','embed','svg','
 const RICH_VOID_TAGS=new Set(['br','img','hr']);
 function richEscape(value){
   return String(value??'')
-    .replace(/&(?!(?:#\\d+|#x[0-9a-f]+|[a-z][a-z0-9]+);)/gi,'&amp;')
+    .replace(/&(?!(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]+);)/gi,'&amp;')
     .replace(/</g,'&lt;').replace(/>/g,'&gt;')
     .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 function richUrl(value){
   const u=String(value||'').trim();
   if(!u || /^(?:javascript|vbscript|data):/i.test(u) || u.startsWith('//')) return '';
-  if(/^https?:\\/\\//i.test(u) || /^mailto:/i.test(u) || (u.startsWith('/') && !u.startsWith('//'))) return u;
+  if(/^https?:\/\//i.test(u) || /^mailto:/i.test(u) || (u.startsWith('/') && !u.startsWith('//'))) return u;
   return '';
 }
 function sanitizeRichHtml(html){
-  const source=String(html||'').replace(/<!--\\s*BTMEDYA_RICH_V1\\s*-->/gi,'');
-  const tokens=source.match(/<!--[\\s\\S]*?-->|<![^>]*>|<\\/?[a-zA-Z][^>]*>|[^<]+|</g)||[];
+  const source=String(html||'').replace(/<!--\s*BTMEDYA_RICH_V1\s*-->/gi,'');
+  const tokens=source.match(/<!--[\s\S]*?-->|<![^>]*>|<\/?[a-zA-Z][^>]*>|[^<]+|</g)||[];
   const stack=[]; const blocked=[];
   let out='';
   for(const token of tokens){
     if(token.startsWith('<!--')||/^<!/i.test(token)) continue;
-    const m=token.match(/^<\\s*(\\/?)\\s*([a-z][a-z0-9-]*)([\\s\\S]*?)>$/i);
+    const m=token.match(/^<\s*(\/?)\s*([a-z][a-z0-9-]*)([\s\S]*?)>$/i);
     if(!m){ if(!blocked.length) out+=richEscape(token); continue; }
     const closing=Boolean(m[1]),tag=m[2].toLowerCase(),attrs=m[3]||'';
     if(blocked.length){
@@ -107,7 +107,7 @@ function sanitizeRichHtml(html){
       continue;
     }
     let clean='';
-    const attrRe=/([a-zA-Z][a-zA-Z0-9:-]*)\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>]+))/g;
+    const attrRe=/([a-zA-Z][a-zA-Z0-9:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+))/g;
     let a;
     while((a=attrRe.exec(attrs))){
       const name=a[1].toLowerCase(),value=a[2]??a[3]??a[4]??'';
@@ -123,9 +123,9 @@ function sanitizeRichHtml(html){
         const num=Number(value);if(Number.isInteger(num)&&num>0&&num<=20)clean+=' '+name+'="'+num+'"';
       }
     }
-    if(tag==='a'&&/\\bhref=/i.test(clean)&&/^https?:\\/\\//i.test(clean.replace(/^.*?href="([^"]*)".*$/i,'$1')))clean+=' rel="noopener noreferrer"';
+    if(tag==='a'&&/\bhref=/i.test(clean)&&/^https?:\/\//i.test(clean.replace(/^.*?href="([^"]*)".*$/i,'$1')))clean+=' rel="noopener noreferrer"';
     if(tag==='img'){
-      if(!/\\bsrc="/i.test(clean))continue;
+      if(!/\bsrc="/i.test(clean))continue;
       clean+=' loading="lazy" decoding="async"';
     }
     out+='<'+tag+clean+'>';
@@ -137,9 +137,9 @@ function sanitizeRichHtml(html){
 function govde(body){
   const t=String(body||'').trim();
   if(!t)return '';
-  const rich=/<!--\\s*BTMEDYA_RICH_V1\\s*-->/i.test(t)||/<(?:p|figure|h[2-4]|ul|ol|blockquote|table|img|a)\\b/i.test(t);
+  const rich=/<!--\s*BTMEDYA_RICH_V1\s*-->/i.test(t)||/<(?:p|figure|h[2-4]|ul|ol|blockquote|table|img|a)\b/i.test(t);
   if(rich)return sanitizeRichHtml(t);
-  return t.split(/\\n{2,}/).map(p=>'<p>'+esc(p.trim()).replace(/\\n/g,'<br>')+'</p>').join('');
+  return t.split(/\n{2,}/).map(p=>'<p>'+esc(p.trim()).replace(/\n/g,'<br>')+'</p>').join('');
 }
 
 export function renderNewsPage(n, origin, vlib, related=[]){
