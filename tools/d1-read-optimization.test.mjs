@@ -15,9 +15,8 @@ assert.match(worker,/refreshPublishedNewsSnapshot\(env\)/,"scheduled job must re
 assert.match(worker,/syncCuratedArchiveCorrections\(env\)/,"scheduled job must sync curated archive corrections into existing live D1 records");
 assert.match(worker,/ARCHIVE_SOURCE_FIX_SLUGS/,"verified legacy source fixes must have a one-time sync list");
 assert.match(worker,/ARCHIVE_COPY_FIX_SLUGS/,"verified copy rewrites must have a one-time sync list");
-assert.match(worker,/R2_HABER_KAPAK_ALLOWLIST/,"generated representative covers must be allowlisted");
-assert.match(worker,/haber-kapak\\\/\(\[a-z0-9-\]\+\)\\\.webp/,"R2 generated covers must only allow WebP objects under the cover folder");
-assert.match(worker,/ARCHIVE_COVER_FIXES/,"corrected representative cover must sync into live D1");
+assert.match(worker,/ARCHIVE_COVER_FIXES/,"corrected source covers must sync into live D1");
+assert.match(worker,/UPDATE news SET cover_url=\?,archive_note=\?,updated_at=\? WHERE slug=\? AND status='published'/,"official source cover corrections must update only published rows");
 assert.match(worker,/UPDATE news SET source_url=\? WHERE slug=\? AND status='published'/,"source updates must only touch published news rows");
 assert.match(worker,/UPDATE news SET excerpt=\?,body=\?,updated_at=\? WHERE slug=\? AND status='published'/,"copy updates must only touch published news rows");
 assert.match(worker,/news:archive-corrections-sync:v1:complete/,"archive-to-D1 sync must be idempotent");
