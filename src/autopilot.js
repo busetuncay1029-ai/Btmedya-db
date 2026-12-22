@@ -582,7 +582,7 @@ function imageBytesMatchMime(bytes,mime){
   if(mime==='image/avif') return bytes.length>=12&&String.fromCharCode(...bytes.slice(4,12)).includes('ftypavif');
   return false;
 }
-function coverImageDimensions(bytes,mime){
+export function coverImageDimensions(bytes,mime){
   if(mime==='image/png'&&bytes.length>=24){
     return {width:(bytes[16]*0x1000000)+(bytes[17]<<16)+(bytes[18]<<8)+bytes[19],height:(bytes[20]*0x1000000)+(bytes[21]<<16)+(bytes[22]<<8)+bytes[23]};
   }
