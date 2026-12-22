@@ -606,18 +606,27 @@ export function kapakMetniSuz(kapak, kaynakMetin) {
 async function kapakTablosu(env) {
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS haber_kapak_metni (slug TEXT PRIMARY KEY, metin TEXT NOT NULL, guncellendi TEXT NOT NULL)').run();
 }
+const KAPAK_METNI_KV_KEY='news:cover-text:v1';
 export async function kapakMetniKaydet(env, slug, kapak) {
   if (!env.DB || !slug || !kapak || !Object.keys(kapak).length) return;
   await kapakTablosu(env);
   await env.DB.prepare('INSERT OR REPLACE INTO haber_kapak_metni (slug, metin, guncellendi) VALUES (?, ?, ?)')
     .bind(slug, JSON.stringify(kapak), new Date().toISOString()).run();
+  if(env.KV) await env.KV.delete(KAPAK_METNI_KV_KEY).catch(()=>{});
 }
 export async function kapakMetinleriOku(env) {
   if (!env.DB) return {};
+  if(env.KV){
+    try{
+      const cached=await env.KV.get(KAPAK_METNI_KV_KEY,'json');
+      if(cached&&typeof cached==='object'&&!Array.isArray(cached)) return cached;
+    }catch{}
+  }
   try {
     const r = await env.DB.prepare('SELECT slug, metin FROM haber_kapak_metni').all();
     const out = {};
     for (const s of r.results || []) { try { out[s.slug] = JSON.parse(s.metin); } catch { /* bozuk kayıt atlanır */ } }
+    if(env.KV) await env.KV.put(KAPAK_METNI_KV_KEY,JSON.stringify(out),{expirationTtl:3600}).catch(()=>{});
     return out;
   } catch { return {}; }  // tablo henüz yoksa
 }
