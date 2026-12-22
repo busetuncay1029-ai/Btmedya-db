@@ -467,6 +467,7 @@ async function newsApi(request, env, url, ctx){
     const listeJson=(veri,...a)=>json({...veri,items:veri.items.map(n=>{const k=kategoriAlanlari(n);if(!compact)return {...n,...k};const {body,...kisa}=n;return {...kisa,...k};})},...a);
     const liveLimit=Math.max(1,Math.min(limit,100));
     const liveHotKey='news:live-feed:v1:'+liveLimit;
+    // Preserve the original D1/static provenance when a cached archive response is served.
     const archiveHotKey='news:archive-feed:v1:'+limit+':'+(compact?'compact':'full');
     let lastGood=null,archiveLastGood=null;
     if(env.KV){
