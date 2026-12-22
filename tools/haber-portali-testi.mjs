@@ -166,11 +166,16 @@ assert.match(plainPage, /@media\(max-width:680px\)\{\.article-page\{padding:30px
 const workerSource=readFileSync('src/worker.js','utf8');
 assert.match(workerSource, /baskaHabereAit/, 'başka haberin kapak dosyası eşleşme hatası algılanmalı');
 assert.match(workerSource, /lower\(cover_url\) LIKE '%\/assets\/haber-kapak\/%'/, 'yönetim paneli yanlış haber kapağını sorun filtresinde göstermeli');
+assert.match(workerSource,/HABER_AKISI_MAX_YAS_MS=14\*24\*60\*60\*1000/,'server category pages must hide stale publications');
+assert.match(workerSource,/news:category-index:v1:last-good/,'category page D1 quota fallback must use a cached last-good index');
+assert.match(workerSource,/Kapak bekliyor · genel yer tutucu/,'category pages must label unverified generic covers');
 
 // API hata/boş sonuç halinde manşet yer tutucuları kalıcı olmamalı; RSS ve arşiv erişilebilir kalmalı.
 assert.ok(betik.includes('function akisYuklenemedi()'), 'akış yedek fonksiyonu eksik');
 assert.ok(betik.includes('href="/rss.xml"'), 'RSS yedek bağlantısı eksik');
 assert.ok(betik.includes('if (!cevap.ok) { akisYuklenemedi(); return; }'), 'API hatası yedek duruma geçmiyor');
-assert.ok(betik.includes('if (!guncel.length) { akisYuklenemedi(); return; }'), 'boş haber listesi yedek duruma geçmiyor');
+assert.ok(betik.includes('if (!guncel.length) { akisYuklenemedi(true); return; }'), 'güncel haber yoksa açıklayıcı boş durum gösterilmeli');
+assert.match(betik,/14 \* 24 \* 60 \* 60 \* 1000/,'haber portalı yalnız son 14 günün yayınlarını göstermeli');
+assert.match(betik,/Number\.isFinite\(tarih\).*tarih <= simdi \+ 5 \* 60 \* 1000/,'yayın tarihi eksik veya gelecekte olan haberler akışa girmemeli');
 assert.ok(betik.includes("yukle().catch(function (e) { akisYuklenemedi();"), 'beklenmeyen hata yedek duruma geçmiyor');
 console.log('HABER PORTALI TESTI GECTI');
