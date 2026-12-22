@@ -19,7 +19,7 @@ assert.match(worker,/ARCHIVE_COVER_FIXES/,"corrected source covers must sync int
 assert.match(worker,/UPDATE news SET cover_url=\?,archive_note=\?,updated_at=\? WHERE slug=\? AND status='published'/,"official source cover corrections must update only published rows");
 assert.match(worker,/UPDATE news SET source_url=\? WHERE slug=\? AND status='published'/,"source updates must only touch published news rows");
 assert.match(worker,/UPDATE news SET excerpt=\?,body=\?,updated_at=\? WHERE slug=\? AND status='published'/,"copy updates must only touch published news rows");
-assert.match(worker,/news:archive-corrections-sync:v1:complete/,"archive-to-D1 sync must be idempotent");
+assert.match(worker,/news:archive-corrections-sync:v2:complete/,"archive-to-D1 sync must be idempotent");
 assert.match(worker,/invalidateStaticArchivePageCaches\(env\)/,"scheduled job must remove stale article HTML cache for corrected static archive pages");
 assert.match(worker,/public-news-page-stale:v3:/,"stale article HTML cache key must be invalidated");
 assert.match(worker,/news:archive-page-cache-invalidation:v2/,"article cache invalidation must run once");
@@ -45,4 +45,8 @@ assert.match(auto,/p\.autoPublishSourceTiers\.push\('official'\)/,"official sour
 assert.match(guard,/words >= 120/,"short-form news word count gate must be consistent");
 assert.match(guard,/paragraphs >= 3/,"short-form news paragraph gate must be consistent");
 
+assert.match(worker,/overlayStaticArchiveOnPublishedSnapshot\(env\)/,"static archive corrections must overlay last-good KV snapshot while D1 quota is unavailable");
+assert.match(worker,/news:published-snapshot:archive-overlay:refresh-after/,"static archive overlay must be rate limited through KV");
+assert.match(worker,/assets\/paylasim\/haberler\.webp/,"neutral generic placeholder must not be replaced by a stale mismatched cover");
+assert.match(worker,/Object\.prototype\.hasOwnProperty\.call\(item,'cover_url'\)/,"D1 sync must support explicit cover clearing");
 console.log("D1_READ_OPTIMIZATION_TESTS_OK");
