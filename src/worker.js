@@ -533,7 +533,7 @@ async function newsApi(request, env, url, ctx){
     const coverFilter=String(url.searchParams.get('cover')||'').toLowerCase();
     const limit=Math.max(10,Math.min(100,Number(url.searchParams.get('limit'))||30));
     const offset=Math.max(0,Math.min(100000,Number(url.searchParams.get('offset'))||0));
-    const coverIssue="(COALESCE(cover_url,'')='' OR cover_url LIKE '%/assets/kategori-kapak/%' OR cover_url LIKE '%/assets/paylasim/%' OR cover_url IN (SELECT cover_url FROM news WHERE status='published' AND COALESCE(cover_url,'')<>'' GROUP BY cover_url HAVING COUNT(*)>=2))";
+    const coverIssue="(COALESCE(cover_url,'')='' OR cover_url LIKE '%/assets/kategori-kapak/%' OR cover_url LIKE '%/assets/paylasim/%' OR (lower(cover_url) LIKE '%/assets/haber-kapak/%' AND NOT (lower(cover_url) LIKE '%/assets/haber-kapak/'||lower(slug)||'.webp%' OR lower(cover_url) LIKE '%/assets/haber-kapak/'||lower(slug)||'.svg%' OR lower(cover_url) LIKE '%/assets/haber-kapak/'||lower(slug)||'.png%' OR lower(cover_url) LIKE '%/assets/haber-kapak/'||lower(slug)||'.jpg%' OR lower(cover_url) LIKE '%/assets/haber-kapak/'||lower(slug)||'.jpeg%' OR lower(cover_url) LIKE '%/assets/haber-kapak/'||lower(slug)||'.avif%')) OR cover_url IN (SELECT cover_url FROM news WHERE status='published' AND COALESCE(cover_url,'')<>'' GROUP BY cover_url HAVING COUNT(*)>=2))";
     const where=[]; const args=[];
     if(status){where.push('status=?');args.push(status);}
     if(q){where.push('(title LIKE ? OR slug LIKE ? OR source_url LIKE ?)');const like='%'+q+'%';args.push(like,like,like);}
@@ -1883,9 +1883,14 @@ async function uretilmisKapaklar(env){
     const r=env.ASSETS && await env.ASSETS.fetch(new Request('https://btmedya.internal/data/medya-listesi.json'));
     if(r && r.ok){
       const items=await r.json();
+      v.assetExtensions=new Map();
       for(const item of (Array.isArray(items)?items:[])){
-        const match=String(item.path||'').match(/^haber-kapak\/([a-z0-9-]+)\.webp$/i);
-        if(match) v.assetSlugs.add(match[1]);
+        const match=String(item.path||'').match(/^haber-kapak\/([a-z0-9-]+)\.(webp|svg|png|jpe?g|avif)$/i);
+        if(!match) continue;
+        const slug=match[1].toLowerCase(), ext=match[2].toLowerCase();
+        const once=v.assetExtensions.get(slug);
+        if(!once || ext==='webp') v.assetExtensions.set(slug,ext);
+        if(ext==='webp') v.assetSlugs.add(slug);
       }
     }
   }catch{}
@@ -1905,11 +1910,13 @@ const PLAKA_KAPAK=/^\/assets\/(?:kategori-kapak|paylasim)\/[^/]+$/;
 function kapakSec(n,kapaklar){
   const c=String(n.cover_url||'');
   const cPath=c.replace(/^https?:\/\/btmedya\.com\.tr/i,'').split(/[?#]/)[0];
-  const sorunlu=!c || PLAKA_KAPAK.test(cPath) || Boolean(kapaklar?.tekrarSlugs?.has(n.slug));
-  const slug=String(n.slug||'');
-  const dosyaVar=Boolean(slug && kapaklar?.has(slug) && kapaklar?.assetSlugs?.has(slug));
-  return sorunlu && dosyaVar
-    ? '/assets/haber-kapak/'+encodeURIComponent(slug)+'.webp'
+  const slug=String(n.slug||'').toLowerCase();
+  const kapakDosya=cPath.match(/^\/assets\/haber-kapak\/([a-z0-9-]+)\.(?:webp|svg|png|jpe?g|avif)$/i);
+  const baskaHabereAit=Boolean(kapakDosya && slug && kapakDosya[1].toLowerCase()!==slug);
+  const sorunlu=!c || PLAKA_KAPAK.test(cPath) || baskaHabereAit || Boolean(kapaklar?.tekrarSlugs?.has(n.slug));
+  const ext=kapaklar?.assetExtensions?.get(slug) || (kapaklar?.assetSlugs?.has(slug)?'webp':'');
+  return sorunlu && slug && kapaklar?.has(slug) && ext
+    ? '/assets/haber-kapak/'+encodeURIComponent(slug)+'.'+ext
     : n.cover_url;
 }
 
