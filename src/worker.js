@@ -2227,7 +2227,7 @@ async function ensureD1ReadIndexes(env){
   }
 }
 
-const ARCHIVE_PAGE_CACHE_INVALIDATION_KEY='news:archive-page-cache-invalidation:v1';
+const ARCHIVE_PAGE_CACHE_INVALIDATION_KEY='news:archive-page-cache-invalidation:v2';
 async function invalidateStaticArchivePageCaches(env){
   if(!env.KV||!env.ASSETS) return {ok:false,reason:'KV/ASSETS binding missing'};
   try{if(await env.KV.get(ARCHIVE_PAGE_CACHE_INVALIDATION_KEY)) return {ok:true,already:true};}catch{}
@@ -2257,8 +2257,8 @@ async function invalidateStaticArchivePageCaches(env){
   }
 }
 
-const ARCHIVE_CORRECTION_SYNC_KEY='news:archive-corrections-sync:v1:complete';
-const ARCHIVE_CORRECTION_RETRY_KEY='news:archive-corrections-sync:v1:retry-after';
+const ARCHIVE_CORRECTION_SYNC_KEY='news:archive-corrections-sync:v2:complete';
+const ARCHIVE_CORRECTION_RETRY_KEY='news:archive-corrections-sync:v2:retry-after';
 const ARCHIVE_SOURCE_FIX_SLUGS=[
   'karesi-kocaavsar-orman-yangini-kontrol-altina-alindi',
   'balikesir-de-kira-fiyatlarinda-30-artis-bekleniyor',
