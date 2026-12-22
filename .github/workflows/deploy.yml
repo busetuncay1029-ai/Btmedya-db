@@ -386,19 +386,18 @@ jobs:
           news_slug="$(jq -r '.items[0].slug // empty' <<<"$news_live")"
           test -n "$news_slug"
           case "$news_source" in
-            d1|d1+static-archive)
-              echo "SMOKE news: D1 source is available ($news_source)"
+            d1|d1+static-archive|kv)
+              echo "SMOKE news: live D1-backed source is available ($news_source)"
               home="$(curl_url btmedya.com.tr "$HOME_IP" https://btmedya.com.tr/)"
               if [[ "$home" != *"$news_slug"* ]]; then
                 echo "SMOKE homepage is missing latest D1 story slug: $news_slug"
                 exit 1
               fi
               ;;
-            static-archive)
-              # D1 7500 free-tier row-read exhaustion is transient. Public news
-              # must remain available from the versioned read-only archive;
-              # the admin/editor APIs remain explicitly degraded until reset.
-              echo "SMOKE news: D1 read quota fallback is active; static archive returned $news_slug"
+            static-archive|kv-stale)
+              # D1 free-tier row-read exhaustion is transient. Public news may
+              # use the static archive or a last-good KV snapshot until reset.
+              echo "SMOKE news: D1 quota fallback is active ($news_source); last-good story returned $news_slug"
               ;;
             *)
               echo "SMOKE news: unexpected source '$news_source'"
