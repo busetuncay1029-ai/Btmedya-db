@@ -443,7 +443,7 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
       if (r.ok) kapakKaynagi = await r.json();
     } catch { kapakKaynagi = {}; }
     try {
-      const r = await fetch('/api/news?limit=100', {headers:{accept:'application/json'}});
+      const r = await fetch('/api/news?limit=100&live=1', {headers:{accept:'application/json'}});
       if (!r.ok) throw new Error('api');
       const data = await r.json();
       allNews = data.items || [];
