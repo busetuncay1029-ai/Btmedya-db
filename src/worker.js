@@ -1086,7 +1086,7 @@ async function controlCenterApi(request, env, url){
     },
     admin:{configured:!!(env.ADMIN_PASSWORD_SECRET || env.ADMIN_PASSWORD) && !!(env.ADMIN_SESSION_SECRET_SECRET || env.ADMIN_SESSION_SECRET),mediaSigning:!!env.MEDIA_SIGNING_SECRET},
     readiness:{
-      ai:{openai:!!env.OPENAI_API_KEY},
+      ai:{gemini:!!env.GEMINI_API_KEY,geminiModel:env.GEMINI_MODEL_ID||'gemini-3.8-flash',workersAi:!!env.AI,openai:!!env.OPENAI_API_KEY},
       metricool:{userToken:!!env.METRICOOL_USER_TOKEN,userId:!!env.METRICOOL_USER_ID,brandId:!!env.METRICOOL_BRAND_ID},
       note:'Secret değerleri hiçbir zaman API yanıtında gösterilmez; yalnızca yapılandırma varlığı raporlanır.'
     },
@@ -1109,6 +1109,7 @@ async function controlCenterApi(request, env, url){
       !env.ADMIN_PASSWORD_SECRET?'Cloudflare Worker secret: ADMIN_PASSWORD_SECRET ekle':null,
       !env.ADMIN_SESSION_SECRET_SECRET?'Cloudflare Worker secret: ADMIN_SESSION_SECRET_SECRET ekle':null,
       !env.MEDIA_SIGNING_SECRET?'Cloudflare Worker secret: MEDIA_SIGNING_SECRET ekle':null,
+      !env.GEMINI_API_KEY?'Sabah Masası: Gemini API anahtarı eksik; Cloudflare Workers AI yedeği kullanılacak.':null,
       !env.METRICOOL_USER_TOKEN?'Metricool: Worker secret METRICOOL_USER_TOKEN eksik.':null,
       metricool.igBagli===false?'Metricool: Instagram bağlantısı doğrulanmamış.':null,
       metricool.fbBagli===false?'Metricool: Facebook bağlantısı doğrulanmamış.':null,
