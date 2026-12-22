@@ -150,7 +150,7 @@ export function renderNewsPage(n, origin, vlib, related=[]){
   const kaynakVid=youtubeId(n.video_url);
   const vid=(vlib&&(vlib.own_youtube_id||vlib.youtube_id))||kaynakVid;
   const kanal=vlib?(vlib.own_youtube_id?'BTMEDYA':(vlib.source_channel||'')):'';
-  const kapak=n.cover_url || `${origin}/assets/haber-kapak/${encodeURIComponent(n.slug)}.webp`;
+  const kapak=String(n.cover_url||'').trim();
   const coverWidth=Number(n.cover_width||0),coverHeight=Number(n.cover_height||0);
   const coverIsPublishedMedia=String(kapak).includes('/pub/');
   const coverSizeAttributes=coverWidth>0&&coverHeight>0
@@ -172,9 +172,8 @@ export function renderNewsPage(n, origin, vlib, related=[]){
   // hqdefault her zaman vardir, paylasim kapagi bos kalmasin.
   // Paylasim kapagi sirasi: haberin kendi kapagi > video kucuk resmi >
   // o haber icin uretilmis plaka > kurumsal jenerik gorsel.
-  const plaka = `${origin}/assets/haber-kapak/${n.slug}.webp`;
   const mutlak = (y) => !y ? '' : (/^https?:\/\//.test(y) ? y : origin + (y.startsWith('/') ? y : '/' + y));
-  const ogImg = mutlak(kapak) || (vid?`https://i.ytimg.com/vi/${vid}/hqdefault.jpg`:plaka);
+  const ogImg = mutlak(kapak) || (vid?`https://i.ytimg.com/vi/${vid}/hqdefault.jpg`:'');
 
   const ld={
     "@context":"https://schema.org","@type":"NewsArticle",
@@ -233,7 +232,7 @@ ${kanal?`<p class="video-credit">Video ${esc(kanal)} kanalında yayında. <a hre
 <figure class="article-cover-wrap">
   <img class="article-cover" src="${esc(kapak)}" alt="${esc(baslik)}" loading="eager" decoding="async" ${coverSizeAttributes}>
   <figcaption>${esc(kapakAciklama)}</figcaption>
-</figure>` : '';
+</figure>` : '<div class="article-cover-missing" role="note"><strong>Kapak görseli editoryal kontrolde.</strong><span>Bu haber için doğrulanmış bir görsel bulunana kadar yanlış fotoğraf gösterilmeyecek.</span></div>';
 
   // Videolu haberler icin VideoObject: Google video aramasinda gorunur olur.
   const videoLd = vid ? {
