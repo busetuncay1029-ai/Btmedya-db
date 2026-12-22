@@ -15,7 +15,7 @@ assert.match(route, /if\(env\.DB\)\s*\{\s*try\s*\{\s*const vsrc/,
   'video-library reads must be optional when D1 is unavailable');
 assert.match(route, /video library unavailable; rendering article without library metadata/,
   'video-library failures must not break article rendering');
-assert.doesNotMatch(route, /if\(!vlib\) vlib=await env\.DB\.prepare/,
-  'unprotected video-library query must not remain');
+assert.match(route, /if\\(env\\.DB\\)\\s*\\{\\s*try\\s*\\{[\\s\\S]*?if\\(!vlib\\) vlib=await env\\.DB\\.prepare[\\s\\S]*?catch\\(e\\)/,
+  'video-library lookup must remain inside the protected D1 try/catch');
 
 console.log('News page D1 quota fallback: static archive survives database read failures.');
