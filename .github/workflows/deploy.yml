@@ -60,6 +60,8 @@ jobs:
           node tools/news-intelligence-enrichment.test.mjs
           node tools/news-intelligence-freshness.test.mjs
           node tools/autopilot-source-freshness.test.mjs
+          node --check src/editorial-guardrails.js
+          node tools/d1-read-optimization.test.mjs
           node tools/news-source-extraction-cleanup.test.mjs
           node tools/robots-accessibility.test.mjs
           node tools/autopilot-media-relevance.test.mjs
