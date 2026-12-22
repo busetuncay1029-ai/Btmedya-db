@@ -575,44 +575,80 @@ export function editorialCoverPrompt(candidate={}){
   ].join(" ");
 }
 
+function imageBytesMatchMime(bytes,mime){
+  if(mime==='image/jpeg') return bytes.length>=3&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff;
+  if(mime==='image/png') return bytes.length>=8&&bytes[0]===0x89&&bytes[1]===0x50&&bytes[2]===0x4e&&bytes[3]===0x47;
+  if(mime==='image/webp') return bytes.length>=12&&String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&String.fromCharCode(...bytes.slice(8,12))==='WEBP';
+  if(mime==='image/avif') return bytes.length>=12&&String.fromCharCode(...bytes.slice(4,12)).includes('ftypavif');
+  return false;
+}
 export async function fetchLicensedSourceCover(env,candidate={}){
   const imageUrl=String(candidate.source_image_url||'').trim();
   const rights=String(candidate.source_image_rights||'').toLowerCase();
-  const sourceHost=String(candidate.source_host||'').toLowerCase().replace(/^www\\./,'');
-  if(!imageUrl||rights!=='open'||!sourceHost||!env.MEDIA) return null;
+  const sourcePage=String(candidate.source_url||candidate.link||'').trim();
+  let sourceHost=String(candidate.source_host||'').trim().toLowerCase();
+  if(!sourceHost){
+    try{sourceHost=new URL(sourcePage).hostname.toLowerCase();}catch{}
+  }
+  sourceHost=sourceHost.replace(/^www\./,'').replace(/\.$/,'');
+  if(!imageUrl||rights!=='open'||!sourceHost||!env.MEDIA||!env.DB) return null;
   let url;
   try{url=new URL(imageUrl)}catch{return null}
-  const imageHost=url.hostname.toLowerCase().replace(/^www\\./,'');
-  if(url.protocol!=='https:'||!(imageHost===sourceHost||imageHost.endsWith('.'+sourceHost))||url.username||url.password) return null;
+  const imageHost=url.hostname.toLowerCase().replace(/^www\./,'').replace(/\.$/,'');
+  if(url.protocol!=='https:'||(url.port&&url.port!=='443')||!(imageHost===sourceHost||imageHost.endsWith('.'+sourceHost))||url.username||url.password) return null;
+  let key='';
   try{
-    const response=await fetch(url.toString(),{headers:{accept:'image/avif,image/webp,image/png,image/jpeg'},redirect:'error',signal:AbortSignal.timeout(7000)});
+    const response=await fetch(url.toString(),{
+      headers:{accept:'image/avif,image/webp,image/png,image/jpeg'},
+      redirect:'error',
+      signal:AbortSignal.timeout(7000)
+    });
     if(!response.ok) return null;
     const mime=String(response.headers.get('content-type')||'').split(';')[0].toLowerCase();
     if(!['image/jpeg','image/png','image/webp','image/avif'].includes(mime)) return null;
     const length=Number(response.headers.get('content-length')||0);
     if(length>5*1024*1024) return null;
-    const bytes=new Uint8Array(await response.arrayBuffer());
-    if(!bytes.length||bytes.byteLength>5*1024*1024) return null;
+    const reader=response.body?.getReader();
+    if(!reader) return null;
+    const chunks=[];let total=0;
+    while(true){
+      const part=await reader.read();
+      if(part.done) break;
+      total+=part.value?.byteLength||0;
+      if(total>5*1024*1024){
+        await reader.cancel().catch(()=>{});
+        return null;
+      }
+      if(part.value) chunks.push(part.value);
+    }
+    if(!total) return null;
+    const bytes=new Uint8Array(total);let offset=0;
+    for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+    if(!imageBytesMatchMime(bytes,mime)) return null;
     const ext=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/avif':'avif'})[mime];
     const id=crypto.randomUUID(),now=nowIso();
-    const key='source-covers/'+id+'.'+ext;
+    key='source-covers/'+id+'.'+ext;
     const license=String(candidate.source_image_license||'').slice(0,500);
+    const sourceName=String(candidate.source_name||sourceHost).slice(0,160);
+    const alt=String(candidate.source_image_alt||candidate.title||'Kaynak haber fotoğrafı').slice(0,300);
+    const attribution='Kaynak: '+sourceName+' · Lisans: '+license;
     await env.MEDIA.put(key,bytes,{httpMetadata:{contentType:mime,cacheControl:'public, max-age=31536000, immutable'}});
-    if(env.DB){
-      await env.DB.prepare(`INSERT INTO media (id,key,original_name,mime,size,category,tags,title,description,alt_text,published,slot,sort_order,created_at,updated_at,width,height,duration_s,has_audio,aspect,suggested,routed,posted,youtube_id,ai_generated)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    await env.DB.prepare(\`INSERT INTO media (
+      id,key,original_name,mime,size,category,tags,title,description,alt_text,published,slot,sort_order,created_at,updated_at,
+      width,height,duration_s,has_audio,aspect,suggested,routed,posted,youtube_id,ai_generated,source_note,source_url,license_url
+    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)\`)
       .bind(id,key,key.split('/').pop(),mime,bytes.byteLength,'haber',JSON.stringify(['BTMEDYA','kaynak-gorseli','acik-lisans']),
-        String(candidate.title||'Kaynak haber fotoğrafı').slice(0,240),
-        'Kaynak: '+String(candidate.source_name||sourceHost)+' · Lisans: '+license,
-        String(candidate.source_image_alt||candidate.title||'Kaynak haber fotoğrafı').slice(0,300),
-        1,'',0,now,now,0,0,0,0,'16:9','[]','[]','[]','',0).run();
-    }
-    return {id,key,mime,title:String(candidate.title||'Kaynak fotoğrafı'),ai_generated:false,
+        String(candidate.title||'Kaynak haber fotoğrafı').slice(0,240),attribution,alt,
+        1,'',0,now,now,0,0,0,0,'', '[]','[]','[]','',0,attribution,sourcePage,license).run();
+    return {
+      id,key,mime,title:String(candidate.title||'Kaynak fotoğrafı'),ai_generated:false,
       public_url:'/pub/'+encodeURIComponent(key),cover_key:key,cover_url:'/pub/'+encodeURIComponent(key),
       media_rights:/by-sa/i.test(license)?'cc_by_sa':/publicdomain|public-domain/i.test(license)?'public_domain':/zero|cc0/i.test(license)?'cc0':/by-nd/i.test(license)?'licensed':'cc_by',
-      attribution_note:'Kaynak görsel: '+String(candidate.source_name||sourceHost)+' · Lisans: '+license,
-      alt_text:String(candidate.source_image_alt||candidate.title||'Kaynak haber fotoğrafı')};
+      attribution_note:attribution,
+      alt_text:alt
+    };
   }catch(error){
+    if(key) await env.MEDIA.delete(key).catch(()=>{});
     return null;
   }
 }
