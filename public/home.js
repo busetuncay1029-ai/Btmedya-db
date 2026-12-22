@@ -717,10 +717,19 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
     try{
       let data=null;
       try{const r=await fetch('/api/public/social-feed',{headers:{accept:'application/json'}});if(r.ok)data=await r.json();}catch(e){}
-      if(!data||!Array.isArray(data.profiles)||!Array.isArray(data.items)){
+      const MAX_SOCIAL_FEED_AGE_MS=72*60*60*1000;
+      const isFreshSocialFeed=value=>{
+        const stamp=Date.parse(String(value?.generated_at||''));
+        const age=Date.now()-stamp;
+        return Number.isFinite(stamp)&&age>=-5*60*1000&&age<=MAX_SOCIAL_FEED_AGE_MS;
+      };
+      if(!data||!Array.isArray(data.profiles)||!Array.isArray(data.items)||!isFreshSocialFeed(data)){
         const r=await fetch('/data/social-feed.json',{headers:{accept:'application/json'}});
         if(!r.ok)throw new Error('snapshot '+r.status);
         data=await r.json();
+      }
+      if(!Array.isArray(data.profiles)||!Array.isArray(data.items)||!isFreshSocialFeed(data)){
+        throw new Error('Sosyal yayın verisi 72 saatten eski veya tarih bilgisi yok');
       }
       profiles.innerHTML=(Array.isArray(data.profiles)?data.profiles:[]).map(profileCardSocial).join('');
       const count=Array.isArray(data.items)?data.items.length:0;
@@ -732,8 +741,8 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
       }
       markReady();
     }catch(err){
-      // preserve verified fallbacks: API okunamazsa son doğrulanmış sosyal
-      // snapshot silinmez; kullanıcı boş bir yayın alanıyla karşılaşmaz.
+      // Stale snapshots are never displayed as recent publications. Profile links
+      // remain available in the static fallback while the feed area reports status.
       const fallback=document.querySelector('[data-fallback="social"]');
       profiles.innerHTML=fallback?'':'';
       meta.textContent='Canlı sosyal yayın verisi şu anda alınamıyor; eski gönderiler gösterilmiyor.';
