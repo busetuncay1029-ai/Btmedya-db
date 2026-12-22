@@ -56,22 +56,50 @@ export function renderHomepageRadarCards(items=[]){
     return '<a class="city-radar-card" href="'+escHtml(item.source_url)+'" target="_blank" rel="noopener nofollow"><small>'+escHtml(item.category||"RESMÎ KAYNAK")+(date?' · '+escHtml(date):'')+'</small><h3>'+escHtml(item.title)+'</h3><p>'+escHtml(String(item.excerpt||"").replace(/\s+/g," ").slice(0,200))+'</p><span>'+escHtml(source.toLocaleUpperCase("tr-TR"))+' KAYNAĞI ↗</span></a>';
   }).join("");
 }
+const HOMEPAGE_HOT_KEY="homepage:live:v1:hot";
+const HOMEPAGE_STALE_KEY="homepage:live:v1:last-good";
 export async function buildHomepageContent(env){
-  if(!env?.DB) return {news:[],stories:[],radar:[]};
-  const [newsResult,radarResult]=await Promise.all([
-    env.DB.prepare("SELECT slug,title,excerpt,category,author,cover_url,published_at,original_date,updated_at,archive_note,video_url FROM news WHERE status='published' AND slug<>'' ORDER BY COALESCE(published_at,updated_at) DESC LIMIT 9").all(),
-    env.DB.prepare("SELECT title,excerpt,category,source_name,source_host,source_url,source_published_at FROM news_intelligence WHERE status='new' AND risk=0 AND source_tier='official' AND source_url LIKE 'https://%' AND source_published_at IS NOT NULL AND julianday(source_published_at)>=julianday('now','-7 days') ORDER BY julianday(source_published_at) DESC,score DESC LIMIT 6").all()
-  ]);
-  const news=(newsResult?.results||[]).filter(x=>x.slug&&x.title);
-  const radar=(radarResult?.results||[]).filter(x=>x.title&&x.source_url&&x.source_published_at);
-  const stories=[];
-  for(const item of news){
-    if(stories.length<2 && !stories.some(x=>String(x.category||"")===String(item.category||""))) stories.push(item);
+  let stale=null;
+  if(env?.KV){
+    try{
+      const hot=await env.KV.get(HOMEPAGE_HOT_KEY,"json");
+      if(hot&&Array.isArray(hot.news)) return hot;
+      stale=await env.KV.get(HOMEPAGE_STALE_KEY,"json");
+    }catch(error){
+      console.warn("[homepage-live-content] KV cache read failed:",error?.message||error);
+    }
   }
-  for(const item of news){
-    if(stories.length<2&&!stories.includes(item)) stories.push(item);
+  if(!env?.DB) return stale||{news:[],stories:[],radar:[]};
+  try{
+    const [newsResult,radarResult]=await Promise.all([
+      env.DB.prepare("SELECT slug,title,excerpt,category,author,cover_url,published_at,original_date,updated_at,archive_note,video_url FROM news WHERE status='published' AND slug<>'' ORDER BY COALESCE(published_at,updated_at) DESC LIMIT 9").all(),
+      env.DB.prepare("SELECT title,excerpt,category,source_name,source_host,source_url,source_published_at FROM news_intelligence WHERE status='new' AND risk=0 AND source_tier='official' AND source_url LIKE 'https://%' AND source_published_at IS NOT NULL AND julianday(source_published_at)>=julianday('now','-7 days') ORDER BY julianday(source_published_at) DESC,score DESC LIMIT 6").all()
+    ]);
+    const news=(newsResult?.results||[]).filter(x=>x.slug&&x.title);
+    const radar=(radarResult?.results||[]).filter(x=>x.title&&x.source_url&&x.source_published_at);
+    const stories=[];
+    for(const item of news){
+      if(stories.length<2 && !stories.some(x=>String(x.category||"")===String(item.category||""))) stories.push(item);
+    }
+    for(const item of news){
+      if(stories.length<2&&!stories.includes(item)) stories.push(item);
+    }
+    const data={news,stories,radar};
+    if(env.KV){
+      const value=JSON.stringify(data);
+      await Promise.all([
+        env.KV.put(HOMEPAGE_HOT_KEY,value,{expirationTtl:60}).catch(()=>{}),
+        env.KV.put(HOMEPAGE_STALE_KEY,value,{expirationTtl:21600}).catch(()=>{})
+      ]);
+    }
+    return data;
+  }catch(error){
+    if(stale){
+      console.warn("[homepage-live-content] D1 unavailable; serving last-good homepage data:",error?.message||error);
+      return stale;
+    }
+    throw error;
   }
-  return {news,stories,radar};
 }
 export function renderHomepageUnavailableContent(){
   return {
