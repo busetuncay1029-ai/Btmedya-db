@@ -235,7 +235,7 @@ function setStatus(t,c=''){const x=$('#status');x.textContent=t;x.className='sta
 function slugify(s){return String(s||'haber').toLocaleLowerCase('tr-TR').replace(/ı/g,'i').replace(/ğ/g,'g').replace(/ü/g,'u').replace(/ş/g,'s').replace(/ö/g,'o').replace(/ç/g,'c').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,120)}
 async function req(url,opt={}){const r=await fetch(url,{credentials:'same-origin',...opt});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j}
 
-let editingNewsId=null, editingStatus='draft', currentArchiveNote='', currentOriginalDate='';
+let editingNewsId=null, editingStatus='draft', currentArchiveNote='', currentOriginalDate='', currentAuthor='';
 function setEditorValue(selector,value){const el=$(selector);if(el)el.value=value==null?'':String(value)}
 async function loadExistingNews(){
  const params=new URLSearchParams(location.search),id=Number(params.get('id')||0);
@@ -247,6 +247,7 @@ async function loadExistingNews(){
   editingStatus=n.status==='published'?'published':'draft';
   currentArchiveNote=String(n.archive_note||'');
   currentOriginalDate=String(n.original_date||'');
+  currentAuthor=String(n.author||'');
   setEditorValue('#title',n.title);setEditorValue('#excerpt',n.excerpt);setEditorValue('#slug',n.slug);
   setEditorValue('#body',n.body);setEditorValue('#source',n.source_url);setEditorValue('#video',n.video_url);
   setEditorValue('#cover',n.suggested_cover_url||n.display_cover_url||n.cover_url||'');
@@ -309,7 +310,7 @@ async function save(publish=false){
  const tx=taxonomyMeta(val('#category'));
  const effectivePublish=publish||editingStatus==='published';
  const payload={title,slug:s.slug,excerpt:val('#excerpt'),body:val('#body'),category:val('#category'),...tx,
-  author:'BTMEDYA Haber Merkezi',cover_url:val('#cover'),media_rights:val('#mediaRights'),video_url:val('#video'),
+  author:currentAuthor||'BTMEDYA Haber Merkezi',cover_url:val('#cover'),media_rights:val('#mediaRights'),video_url:val('#video'),
   source_url:val('#source'),status:effectivePublish?'published':'draft',
   original_date:currentOriginalDate||new Date().toLocaleDateString('tr-TR'),
   archive_note:currentArchiveNote||'BTMEDYA AI Editör Masası üzerinden oluşturuldu; kaynak bağlantısı korunur.'};
