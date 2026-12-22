@@ -467,13 +467,20 @@ async function newsApi(request, env, url, ctx){
     const listeJson=(veri,...a)=>json({...veri,items:veri.items.map(n=>{const k=kategoriAlanlari(n);if(!compact)return {...n,...k};const {body,...kisa}=n;return {...kisa,...k};})},...a);
     const liveLimit=Math.max(1,Math.min(limit,100));
     const liveHotKey='news:live-feed:v1:'+liveLimit;
-    let lastGood=null;
-    if(liveOnly&&env.KV){
+    const archiveHotKey='news:archive-feed:v1:'+limit+':'+(compact?'compact':'full');
+    let lastGood=null,archiveLastGood=null;
+    if(env.KV){
       try{
-        const hot=await env.KV.get(liveHotKey,'json');
-        if(hot&&Array.isArray(hot.items)) return listeJson({ok:true,source:'kv',items:hot.items.slice(0,liveLimit)});
-        lastGood=await env.KV.get('news:live-feed:v1:last-good','json');
-      }catch(e){console.warn('[news] live feed KV read failed:',e?.message||e);}
+        if(liveOnly){
+          const hot=await env.KV.get(liveHotKey,'json');
+          if(hot&&Array.isArray(hot.items)) return listeJson({ok:true,source:'kv',items:hot.items.slice(0,liveLimit)});
+          lastGood=await env.KV.get('news:live-feed:v1:last-good','json');
+        }else{
+          const hot=await env.KV.get(archiveHotKey,'json');
+          if(hot&&Array.isArray(hot.items)) return listeJson({ok:true,source:'kv',items:hot.items.slice(0,limit)});
+          archiveLastGood=await env.KV.get('news:archive-feed:v1:last-good:'+(compact?'compact':'full'),'json');
+        }
+      }catch(e){console.warn('[news] feed KV read failed:',e?.message||e);}
     }
     let kapaklar=new Map();
     try{kapaklar=await uretilmisKapaklar(env)||new Map();}catch(e){console.error('[news] cover inventory unavailable:',e?.message||e);}
@@ -511,6 +518,9 @@ async function newsApi(request, env, url, ctx){
       }
       return listeJson({ok:true,source:'d1',items});
     }
+    if(!d1ReadOk&&archiveLastGood&&Array.isArray(archiveLastGood.items)){
+      return listeJson({ok:true,source:'kv-stale',items:archiveLastGood.items.slice(0,limit)});
+    }
     try{
       const req=new Request(new URL('/data/haberler.json',url.origin));
       const asset=await env.ASSETS.fetch(req);
@@ -540,7 +550,15 @@ async function newsApi(request, env, url, ctx){
         const bd=Date.parse(b.published_at||b.original_date||'')||0;
         return bd-ad;
       }).slice(0,limit);
-      return listeJson({ok:true,source:d1Items.length?'d1+static-archive':'static-archive',items});
+      const payload={ok:true,source:d1Items.length?'d1+static-archive':'static-archive',items};
+      if(env.KV){
+        const value=JSON.stringify(payload);
+        await Promise.all([
+          env.KV.put(archiveHotKey,value,{expirationTtl:60}).catch(()=>{}),
+          env.KV.put('news:archive-feed:v1:last-good:'+(compact?'compact':'full'),value,{expirationTtl:21600}).catch(()=>{})
+        ]);
+      }
+      return listeJson(payload);
     }catch(e){
       console.error('[news] static archive fallback failed:',e);
       return listeJson({ok:true,source:'d1',items:d1Items.slice(0,limit)});
