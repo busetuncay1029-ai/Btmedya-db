@@ -721,7 +721,7 @@ export async function generateAutopilotImage(env,{prompt,category="Yapay Zekâ",
       await env.DB.prepare(`INSERT INTO media (id,key,original_name,mime,size,category,tags,title,description,alt_text,published,slot,sort_order,created_at,updated_at,width,height,duration_s,has_audio,aspect,suggested,routed,posted,youtube_id,ai_generated)
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .bind(id,key,key.split("/").pop(),"image/jpeg",bytes.byteLength,category,JSON.stringify(["BTMEDYA","ai-uretimi","ai-lab"]),
-        cleanTitle,"BTMEDYA AI LAB tarafından üretilen görsel",cleanTitle,1,"",0,now,now,1024,576,0,0,"16:9","[\"instagram-post\",\"facebook-post\",\"site-gorsel\"]","[]","[]","",1).run();
+        cleanTitle,"BTMEDYA AI LAB tarafından üretilen görsel",cleanTitle,1,"",0,now,now,dimensions.width,dimensions.height,0,0,coverAspect(dimensions.width,dimensions.height),"[\"instagram-post\",\"facebook-post\",\"site-gorsel\"]","[]","[]","",1).run();
     }
     return {ok:true,id,key,mime:"image/jpeg",title:cleanTitle,ai_generated:true,public_url:"/pub/"+encodeURIComponent(key),width:dimensions.width,height:dimensions.height,aspect:coverAspect(dimensions.width,dimensions.height),model:"@cf/black-forest-labs/flux-1-schnell"};
   }catch(e){
