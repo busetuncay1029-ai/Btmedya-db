@@ -86,10 +86,18 @@ function trendWords(items){
   }
   return w;
 }
+export function isRecentSourceItem(item,now=Date.now(),maxAgeHours=72){
+  const raw=item?.publishedDate||item?.date||item?.updatedDate;
+  const timestamp=Date.parse(String(raw||''));
+  if(!Number.isFinite(timestamp)) return false;
+  const age=now-timestamp;
+  return age>=-5*60*1000&&age<=maxAgeHours*60*60*1000;
+}
 function score(item,feed,trendMap,now=Date.now()){
+  if(!isRecentSourceItem(item,now,72)) return 0;
   const title=duz(item.title+' '+item.description);
-  const age=Date.parse(item.date);
-  const hours=Number.isNaN(age)?72:Math.max(0,(now-age)/3600000);
+  const age=Date.parse(item.publishedDate||item.date||item.updatedDate);
+  const hours=Math.max(0,(now-age)/3600000);
   let s=0;
   if(hours<=2) s+=35; else if(hours<=6) s+=28; else if(hours<=24) s+=20; else if(hours<=72) s+=8;
   if(/balikesir/.test(title)) s+=24;
@@ -419,6 +427,7 @@ export async function runNewsIntelligence(env,{limit=8}={}){
   for(const {feed,items} of fetched){
     for(const item of items.slice(0,12)){
       result.scanned++;
+      if(!isRecentSourceItem(item,Date.now(),72)){result.staleSkipped=(result.staleSkipped||0)+1;continue;}
       const scoreValue=score(item,feed,trendMap);
       const risk=HASSAS.test(duz(item.title+' '+item.description))?1:0;
       const commercial=TICARI.test(duz(item.title+' '+item.description))?1:0;
@@ -441,7 +450,7 @@ export async function runNewsIntelligence(env,{limit=8}={}){
         district:ilceBul(c.title+' '+c.description),title:c.title,text:c.description,score:c.score,
         status:'review'
       });
-      const sourcePublishedAt=normalizeSourceDate(c.publishedDate);
+      const sourcePublishedAt=normalizeSourceDate(c.publishedDate||c.date);
       const sourceUpdatedAt=normalizeSourceDate(c.updatedDate);
       await env.DB.prepare(`INSERT INTO news_intelligence
         (source_url,title,excerpt,category,source_name,source_host,source_tier,score,risk,trend_signal,commercial_signal,status,first_seen_at,updated_at,source_published_at,source_updated_at,article_text,article_canonical_url,corroboration_count,research_status,research_attempted_at)
