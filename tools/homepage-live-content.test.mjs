@@ -11,6 +11,8 @@ assert.match(renderHomepageRadarCards([{title:"Kepsut MYO buluşması",source_ur
 assert.equal(formatHomepageDate("not-a-date"),"");
 const wrongCoverCard=renderHomepageNewsCard({...news,cover_url:"/assets/haber-kapak/another-story.webp"});
 assert.match(wrongCoverCard,/KAPAK BEKLİYOR/,"homepage must not show a cover whose filename belongs to another story");
+const dateSuffixedCover=renderHomepageNewsCard(news,0);
+assert.match(dateSuffixedCover,/tcdd-77-isci-alimi-2026\.svg/,"date-suffixed generated cover remains attached to its story");
 
 // KV hot cache avoids repeated D1 reads; last-good data survives temporary D1 quota failures.
 const cache=new Map();
