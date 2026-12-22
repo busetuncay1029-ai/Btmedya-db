@@ -790,18 +790,21 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
 
   let candidates=[];
   if(env.DB){
+    const firstSeenSince=new Date(Date.now()-48*60*60*1000).toISOString();
+    const sourceSince=new Date(Date.now()-72*60*60*1000).toISOString();
+    const sourceUntil=new Date(Date.now()+5*60*1000).toISOString();
     const selectCandidates=async(minimumScore,limit=policy.maxItemsPerRun)=>{
       const query=await env.DB.prepare(
-        "SELECT ni.* FROM news_intelligence ni LEFT JOIN news n ON n.source_url=ni.source_url WHERE n.id IS NULL AND ni.status='new' AND ni.score>=? AND julianday(ni.first_seen_at)>=julianday('now','-48 hours') AND ni.source_published_at IS NOT NULL AND julianday(ni.source_published_at)>=julianday('now','-72 hours') AND julianday(ni.source_published_at)<=julianday('now','+5 minutes') AND (length(trim(COALESCE(ni.article_text,'')))>=600 OR length(trim(COALESCE(ni.excerpt,'')))>=600) ORDER BY ni.score DESC, ni.updated_at DESC LIMIT ?"
-      ).bind(minimumScore,limit).all().catch(()=>({results:[]}));
+        "SELECT ni.* FROM news_intelligence ni LEFT JOIN news n ON n.source_url=ni.source_url WHERE n.id IS NULL AND ni.status='new' AND ni.score>=? AND ni.first_seen_at>=? AND ni.source_published_at>=? AND ni.source_published_at<=? AND (length(trim(COALESCE(ni.article_text,'')))>=600 OR length(trim(COALESCE(ni.excerpt,'')))>=600) ORDER BY ni.score DESC, ni.updated_at DESC LIMIT ?"
+      ).bind(minimumScore,firstSeenSince,sourceSince,sourceUntil,limit).all().catch(()=>({results:[]}));
       return query.results||[];
     };
     // Balıkesir-first editorial lane: trusted official/publisher local stories
     // are considered early, while the same high score, freshness, evidence,
     // cover-rights and sensitivity gates still govern automatic publication.
     const localCandidates=(await env.DB.prepare(
-      "SELECT ni.* FROM news_intelligence ni LEFT JOIN news n ON n.source_url=ni.source_url WHERE n.id IS NULL AND ni.status='new' AND ni.risk=0 AND ni.source_tier IN ('official','publisher') AND (ni.category='Yerel' OR ni.title LIKE '%Balıkesir%' OR ni.source_host IN ('cumha.com.tr','balikesirtv.com','gazetemerhaba.com','balikesirim.net','politikam.com','habercigazetesi.net','korfezdehaber.com')) AND ni.score>=45 AND julianday(ni.first_seen_at)>=julianday('now','-48 hours') AND ni.source_published_at IS NOT NULL AND julianday(ni.source_published_at)>=julianday('now','-72 hours') AND julianday(ni.source_published_at)<=julianday('now','+5 minutes') AND (length(trim(COALESCE(ni.article_text,'')))>=600 OR length(trim(COALESCE(ni.excerpt,'')))>=600) ORDER BY ni.score DESC,ni.updated_at DESC LIMIT 1"
-    ).all().catch(()=>({results:[]}))).results||[];
+      "SELECT ni.* FROM news_intelligence ni LEFT JOIN news n ON n.source_url=ni.source_url WHERE n.id IS NULL AND ni.status='new' AND ni.risk=0 AND ni.source_tier IN ('official','publisher') AND (ni.category='Yerel' OR ni.title LIKE '%Balıkesir%' OR ni.source_host IN ('cumha.com.tr','balikesirtv.com','gazetemerhaba.com','balikesirim.net','politikam.com','habercigazetesi.net','korfezdehaber.com')) AND ni.score>=45 AND ni.first_seen_at>=? AND ni.source_published_at>=? AND ni.source_published_at<=? AND (length(trim(COALESCE(ni.article_text,'')))>=600 OR length(trim(COALESCE(ni.excerpt,'')))>=600) ORDER BY ni.score DESC,ni.updated_at DESC LIMIT 1"
+    ).bind(firstSeenSince,sourceSince,sourceUntil).all().catch(()=>({results:[]}))).results||[];
     const nationalCandidates=await selectCandidates(policy.minScore,policy.maxItemsPerRun);
     const selectedUrls=new Set(localCandidates.map(x=>String(x.source_url||'')));
     candidates=[...localCandidates,...nationalCandidates.filter(x=>!selectedUrls.has(String(x.source_url||'')))];
