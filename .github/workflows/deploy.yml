@@ -236,13 +236,18 @@ jobs:
           deployed=0
           for attempt in $(seq 1 24); do
             asset="$(curl -fsS --max-time 20 "https://btmedya.com.tr/admin/admin-menu.js?verify=taslaklar" || true)"
-            panel_status="$(curl -sS -o /dev/null -w "%{http_code}" --max-time 20 "https://btmedya.com.tr/admin/taslaklar/" || true)"
-            if [[ "$asset" == *"/admin/taslaklar/"* ]] && [[ "$panel_status" == "200" ]]; then
-              echo "Workers Builds deployment is live: /admin/taslaklar/ HTTP 200"
+            headers="$(mktemp)"
+            panel_status="$(curl -sS -D "$headers" -o /dev/null -w "%{http_code}" -H "Accept: text/html" --max-time 20 "https://btmedya.com.tr/admin/taslaklar/" || true)"
+            panel_location="$(awk 'tolower($1)=="location:" {print $2}' "$headers" | tr -d '\\r' | tail -n 1)"
+            rm -f "$headers"
+            # Admin alt sayfaları anonim isteklerde güvenlik gereği 302 ile
+            # girişe yönlenmeli; 200 beklemek güvenlik kapısıyla çelişirdi.
+            if [[ "$asset" == *"/admin/taslaklar/"* ]] && [[ "$panel_status" == "302" ]] && [[ "$panel_location" == "/admin/?sonra=%2Fadmin%2Ftaslaklar%2F" ]]; then
+              echo "Workers Builds deployment is live: draft shortcut present; admin route preserves login return path"
               deployed=1
               break
             fi
-            echo "Waiting for Workers Builds deployment convergence (attempt $attempt/24, panel HTTP $panel_status)"
+            echo "Waiting for Workers Builds deployment convergence (attempt $attempt/24, panel HTTP $panel_status, redirect $panel_location)"
             sleep 10
           done
           test "$deployed" = "1"
