@@ -2623,9 +2623,11 @@ export default { async scheduled(controller, env, ctx){
         if(env.DB && String(n.cover_url||'').startsWith('/pub/')){
           try{
             const coverKey=decodeURIComponent(String(n.cover_url).slice('/pub/'.length).split(/[?#]/)[0]);
-            const coverMedia=await env.DB.prepare('SELECT ai_generated,source_note,source_url,license_url FROM media WHERE key=? AND published=1').bind(coverKey).first();
+            const coverMedia=await env.DB.prepare('SELECT ai_generated,source_note,source_url,license_url,width,height FROM media WHERE key=? AND published=1').bind(coverKey).first();
             if(coverMedia){
               n.cover_credit=String(coverMedia.source_note||'');
+              n.cover_width=Number(coverMedia.width||0);
+              n.cover_height=Number(coverMedia.height||0);
               if(Number(coverMedia.ai_generated)===1) n.kapak_turu='ai';
               else if(coverMedia.license_url) n.kapak_turu='gercek';
             }
