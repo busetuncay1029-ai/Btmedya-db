@@ -867,7 +867,7 @@ async function adminPageInspectApi(request, env, url){
         if(env.DB && yid)vlib=await env.DB.prepare('SELECT * FROM video_library WHERE youtube_id=?').bind(yid).first();
         if(env.DB && !vlib)vlib=await env.DB.prepare('SELECT * FROM video_library WHERE news_slug=?').bind(slug).first();
         const kapaklar=await uretilmisKapaklar(env);
-        n={...n,cover_url:kapakSec(n,kapaklar),kapak_turu:kapaklar.get(n.slug)||''};
+        n={...n,cover_url:kapakSec(n,kapaklar),kapak_turu:kapaklar.get(n.slug)||'',cover_credit:n.cover_credit||n.archive_note||''};
         const related=await ilgiliHaberler(env,n); html=renderNewsPage(n,target.origin,vlib,related);
         mode='dynamic-news';
         return json({ok:true,path,status,contentType:'text/html; charset=utf-8',html:true,mode,seo:inspectHtml(html)});
@@ -1976,6 +1976,7 @@ const PLAKA_KAPAK=/^\/assets\/(?:kategori-kapak|paylasim)\/[^/]+$/;
 function kapakSec(n,kapaklar){
   const c=String(n.cover_url||'');
   const cPath=c.replace(/^https?:\/\/btmedya\.com\.tr/i,'').split(/[?#]/)[0];
+  if(cPath==='/assets/paylasim/haberler.webp') return c;
   const slug=String(n.slug||'').toLowerCase();
   const kapakDosya=cPath.match(/^\/assets\/haber-kapak\/([a-z0-9-]+)\.(?:webp|svg|png|jpe?g|avif)$/i);
   const dosyaSlug=kapakDosya?.[1].toLowerCase()||'';
@@ -2275,7 +2276,11 @@ const ARCHIVE_SOURCE_FIX_SLUGS=[
 const ARCHIVE_COVER_FIXES=[
   'balikesir-itfaiyesine-8-yeni-arac-katildi',
   'edremit-altinkum-kanalizasyon-altyapi-yatirimi',
-  'balikesir-tarim-ve-hayvancilik-fuari-kapilarini-acti'
+  'balikesir-tarim-ve-hayvancilik-fuari-kapilarini-acti',
+  'balikesir-emniyet-7-13-eylul-2026-faaliyetleri',
+  'balikesir-ali-suuri-pazari-nda-fiyatlar-ne-durumda',
+  'gayrimenkul-uzmani-uyardi',
+  'igneli-epilasyonun-bilinmeyen-riskleri'
 ];
 const ARCHIVE_COPY_FIX_SLUGS=[
   'balikesir-de-kira-fiyatlarinda-30-artis-bekleniyor',
@@ -2306,9 +2311,9 @@ async function syncCuratedArchiveCorrections(env){
     }
     for(const slug of ARCHIVE_COVER_FIXES){
       const item=bySlug.get(slug);
-      if(item?.cover_url) statements.push(env.DB.prepare(
+      if(item && Object.prototype.hasOwnProperty.call(item,'cover_url')) statements.push(env.DB.prepare(
         "UPDATE news SET cover_url=?,archive_note=?,updated_at=? WHERE slug=? AND status='published'"
-      ).bind(item.cover_url,String(item.archive_note||'').slice(0,1000),new Date().toISOString(),slug));
+      ).bind(String(item.cover_url||''),String(item.archive_note||'').slice(0,1000),new Date().toISOString(),slug));
     }
     for(const slug of ARCHIVE_COPY_FIX_SLUGS){
       const item=bySlug.get(slug);
@@ -2338,6 +2343,46 @@ async function syncCuratedArchiveCorrections(env){
     await env.KV.put(ARCHIVE_CORRECTION_RETRY_KEY,String(retry),{expirationTtl:172800}).catch(()=>{});
     console.warn('[archive-sync] correction sync deferred:',message.slice(0,220));
     return {ok:false,error:message.slice(0,220),retryAt:retry};
+  }
+}
+
+const PUBLISHED_ARCHIVE_OVERLAY_RETRY_KEY='news:published-snapshot:archive-overlay:refresh-after';
+async function overlayStaticArchiveOnPublishedSnapshot(env){
+  if(!env.KV||!env.ASSETS) return {ok:false,reason:'KV/ASSETS binding missing'};
+  try{
+    const retryAt=Number(await env.KV.get(PUBLISHED_ARCHIVE_OVERLAY_RETRY_KEY)||0);
+    if(retryAt>Date.now()) return {ok:true,skipped:true,retryAt};
+  }catch{}
+  try{
+    const response=await env.ASSETS.fetch(new Request(new URL('/data/haberler.json','https://btmedya.com.tr')));
+    if(!response.ok) throw new Error('static archive unavailable: HTTP '+response.status);
+    const archive=await response.json();
+    const current=await readPublishedNewsSnapshot(env);
+    const bySlug=new Map((current?.items||[]).filter(x=>x?.slug).map(x=>[x.slug,x]));
+    let changed=0;
+    for(const item of (Array.isArray(archive)?archive:[])){
+      if(!item?.slug) continue;
+      const old=bySlug.get(item.slug)||{};
+      const merged={...old,...item,id:old.id??item.id,status:old.status||'published'};
+      if(JSON.stringify(old)!==JSON.stringify(merged)) changed++;
+      bySlug.set(item.slug,merged);
+    }
+    const items=[...bySlug.values()].sort((a,b)=>{
+      const ad=Date.parse(a.published_at||a.updated_at||0)||0;
+      const bd=Date.parse(b.published_at||b.updated_at||0)||0;
+      return bd-ad;
+    }).slice(0,550);
+    if(changed||!current){
+      await env.KV.put(PUBLISHED_NEWS_SNAPSHOT_KEY,JSON.stringify({at:new Date().toISOString(),items}),{expirationTtl:PUBLISHED_NEWS_SNAPSHOT_TTL});
+      console.log('[news-snapshot] static archive overlay merged',changed,'records');
+    }
+    await env.KV.put(PUBLISHED_ARCHIVE_OVERLAY_RETRY_KEY,String(Date.now()+15*60*1000),{expirationTtl:172800});
+    return {ok:true,changed,items:items.length};
+  }catch(error){
+    const message=String(error?.message||error);
+    await env.KV.put(PUBLISHED_ARCHIVE_OVERLAY_RETRY_KEY,String(Date.now()+15*60*1000),{expirationTtl:172800}).catch(()=>{});
+    console.warn('[news-snapshot] archive overlay deferred:',message.slice(0,220));
+    return {ok:false,error:message.slice(0,220)};
   }
 }
 
@@ -2391,14 +2436,13 @@ export default { async scheduled(controller, env, ctx){
   // Curated archive fixes are copied to matching published D1 rows once.
   // Failed attempts back off until the daily free quota opens again.
   await syncCuratedArchiveCorrections(env);
-  // Drop stale rendered HTML for the 34 static archive stories so source,
-  // excerpt and copy fixes can be served from the corrected repository asset
-  // even while D1's daily quota is unavailable.
-  await invalidateStaticArchivePageCaches(env);
-  // Store a bounded, last-good copy of published articles in KV. This keeps
-  // article pages and sitemap links resolvable if the daily D1 free quota is
-  // exhausted later in the day.
+  // Store a bounded last-good list, then merge corrected static archive
+  // records even while D1 is still over its daily free read quota.
   await refreshPublishedNewsSnapshot(env);
+  await overlayStaticArchiveOnPublishedSnapshot(env);
+  // Clear old rendered HTML only after the source, copy and cover fields are
+  // present in KV; the next page request renders from repaired records.
+  await invalidateStaticArchivePageCaches(env);
   const cron=String(controller?.cron||"");
   const scheduledRaw=Number(controller?.scheduledTime||0);
   const scheduledAt=new Date(scheduledRaw>1e12?scheduledRaw:(scheduledRaw?scheduledRaw*1000:Date.now()));
@@ -2998,7 +3042,7 @@ export default { async scheduled(controller, env, ctx){
             }
           }
           const kapaklar=await uretilmisKapaklar(env);
-        n={...n,cover_url:kapakSec(n,kapaklar),kapak_turu:kapaklar.get(n.slug)||''};
+        n={...n,cover_url:kapakSec(n,kapaklar),kapak_turu:kapaklar.get(n.slug)||'',cover_credit:n.cover_credit||n.archive_note||''};
         // Kaynak veya AI kapaklarının gerçek medya kaydını bulup künye bilgisini
         // haber fotoğrafının altında göster; lisans kanıtı D1 media satırında kalır.
         if(env.DB && String(n.cover_url||'').startsWith('/pub/')){
