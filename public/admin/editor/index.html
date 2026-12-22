@@ -249,7 +249,7 @@ async function loadExistingNews(){
   currentOriginalDate=String(n.original_date||'');
   setEditorValue('#title',n.title);setEditorValue('#excerpt',n.excerpt);setEditorValue('#slug',n.slug);
   setEditorValue('#body',n.body);setEditorValue('#source',n.source_url);setEditorValue('#video',n.video_url);
-  setEditorValue('#cover',n.cover_url||n.suggested_cover_url||n.display_cover_url||'');
+  setEditorValue('#cover',n.suggested_cover_url||n.display_cover_url||n.cover_url||'');
   const category=$('#category'),cat=String(n.category||'').trim();
   if(category&&cat&&!Array.from(category.options).some(o=>o.value===cat)){const option=document.createElement('option');option.value=cat;option.textContent=cat;category.appendChild(option)}
   if(category&&cat)category.value=cat;
