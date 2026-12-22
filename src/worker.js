@@ -577,13 +577,18 @@ async function newsApi(request, env, url, ctx){
     const coverFilter=String(url.searchParams.get('cover')||'').toLowerCase();
     const limit=Math.max(10,Math.min(100,Number(url.searchParams.get('limit'))||30));
     const offset=Math.max(0,Math.min(100000,Number(url.searchParams.get('offset'))||0));
-    const coverIssue="(COALESCE(cover_url,'')='' OR cover_url LIKE '%/assets/kategori-kapak/%' OR cover_url LIKE '%/assets/paylasim/%' OR (instr(lower(cover_url),'/assets/haber-kapak/')>0 AND NOT (lower(substr(cover_url,instr(lower(cover_url),'/assets/haber-kapak/')+length('/assets/haber-kapak/'),length(slug)))=lower(slug) AND substr(cover_url,instr(lower(cover_url),'/assets/haber-kapak/')+length('/assets/haber-kapak/')+length(slug),1) IN ('.','-'))) OR cover_url IN (SELECT cover_url FROM news WHERE status='published' AND COALESCE(cover_url,'')<>'' GROUP BY cover_url HAVING COUNT(*)>=2))";
+    const kapaklar=await uretilmisKapaklar(env).catch(()=>new Map());
+    const duplicateSlugs=[...(kapaklar.tekrarSlugs||[])].slice(0,500);
+    const duplicateSet=new Set(duplicateSlugs);
+    const coverIssue="(COALESCE(cover_url,'')='' OR cover_url LIKE '%/assets/kategori-kapak/%' OR cover_url LIKE '%/assets/paylasim/%' OR (instr(lower(cover_url),'/assets/haber-kapak/')>0 AND NOT (lower(substr(cover_url,instr(lower(cover_url),'/assets/haber-kapak/')+length('/assets/haber-kapak/'),length(slug)))=lower(slug) AND substr(cover_url,instr(lower(cover_url),'/assets/haber-kapak/')+length('/assets/haber-kapak/')+length(slug),1) IN ('.','-'))))";
+    const duplicatePlaceholders=duplicateSlugs.map(()=>'?').join(',');
+    const duplicateIssue=duplicateSlugs.length?'slug IN ('+duplicatePlaceholders+')':'0';
     const where=[]; const args=[];
     if(status){where.push('status=?');args.push(status);}
     if(q){where.push('(title LIKE ? OR slug LIKE ? OR source_url LIKE ?)');const like='%'+q+'%';args.push(like,like,like);}
     if(category){where.push('category=?');args.push(category);}
-    if(coverFilter==='problem'){where.push(coverIssue);}
-    else if(coverFilter==='ok'){where.push('NOT '+coverIssue);}
+    if(coverFilter==='problem'){where.push('('+coverIssue+' OR '+duplicateIssue+')');args.push(...duplicateSlugs);}
+    else if(coverFilter==='ok'){where.push('NOT ('+coverIssue+' OR '+duplicateIssue+')');args.push(...duplicateSlugs);}
     const whereSql=where.length?' WHERE '+where.join(' AND '):'';
     const totalRow=await env.DB.prepare('SELECT COUNT(*) AS total FROM news'+whereSql).bind(...args).first();
     const rows=await env.DB.prepare(
@@ -593,14 +598,13 @@ async function newsApi(request, env, url, ctx){
     const summary={draft:0,published:0};
     for(const item of summaryRows) if(item.status in summary) summary[item.status]=Number(item.total||0);
     const categories=(await env.DB.prepare("SELECT DISTINCT category FROM news WHERE COALESCE(category,'')<>'' ORDER BY category").all()).results||[];
-    const kapaklar=await uretilmisKapaklar(env);
     const items=(rows.results||[]).map(row=>{
       const display=kapakSec(row,kapaklar)||'';
       const suggested=display && display!==row.cover_url ? display : '';
       const tur=String(kapaklar.get(row.slug)||'');
       return {...row,display_cover_url:display,suggested_cover_url:suggested,
         suggested_media_rights:tur==='grafik'?'btmedya':tur==='ai'?'ai_original':'',
-        cover_needs_review:Boolean(row.cover_needs_review)};
+        cover_needs_review:Boolean(row.cover_needs_review)||duplicateSet.has(row.slug)};
     });
     const total=Number(totalRow?.total||0);
     return json({ok:true,items,total,limit,offset,has_more:offset+items.length<total,summary,categories:categories.map(x=>x.category)});
@@ -883,13 +887,20 @@ async function ilgiliHaberler(env,n){
   if(!env.DB || !n?.slug) return [];
   try{
     const category=String(n.category||'').trim();
-    const result=await env.DB.prepare(
-      "SELECT slug,title,category,cover_url FROM news WHERE status='published' AND slug<>? ORDER BY CASE WHEN category=? THEN 0 ELSE 1 END, published_at DESC LIMIT 3"
-    ).bind(n.slug,category).all();
-    const rows=Array.isArray(result?.results)?result.results:[];
-    // Kartlar haber sayfasindaki kapak kuraliyla ayni gorseli gostersin.
+    // Kategori indeksini kullan: tüm haberleri CASE ile sıralamak yerine
+    // önce aynı kategoriden, eksik kalırsa en yeni diğer haberlerden getir.
+    const same=await env.DB.prepare(
+      "SELECT slug,title,category,cover_url FROM news WHERE status='published' AND category=? AND slug<>? ORDER BY published_at DESC LIMIT 3"
+    ).bind(category,n.slug).all();
+    const rows=Array.isArray(same?.results)?same.results:[];
+    if(rows.length<3){
+      const rest=await env.DB.prepare(
+        "SELECT slug,title,category,cover_url FROM news WHERE status='published' AND category<>? AND slug<>? ORDER BY published_at DESC LIMIT ?"
+      ).bind(category,n.slug,3-rows.length).all();
+      rows.push(...(Array.isArray(rest?.results)?rest.results:[]));
+    }
     const kapaklar=await uretilmisKapaklar(env);
-    return rows.map(x=>({...x,cover_url:kapakSec(x,kapaklar),kapak_turu:kapaklar.get(x.slug)||''}));
+    return rows.slice(0,3).map(x=>({...x,cover_url:kapakSec(x,kapaklar),kapak_turu:kapaklar.get(x.slug)||''}));
   }catch(e){
     console.error('[news-related] query failed:',e);
     return [];
@@ -1939,14 +1950,25 @@ async function uretilmisKapaklar(env){
     }
   }catch{}
   v.tekrarSlugs=new Set();
-  try{
-    if(env.DB){
+  // Tekrarlanan kapaklar isolate belleğine ek olarak ortak KV'de tutulur.
+  // 15 dakikada bir tarama yeterlidir; sayfa isteği başına GROUP BY yapılmaz.
+  const duplicateKey='news:cover-duplicates:v1';
+  let duplicateCache=null;
+  if(env.KV){
+    try{duplicateCache=await env.KV.get(duplicateKey,'json');}catch{}
+  }
+  if(Array.isArray(duplicateCache)){
+    v.tekrarSlugs=new Set(duplicateCache.filter(x=>typeof x==='string'&&x));
+  }else if(env.DB){
+    try{
       const tekrar=await env.DB.prepare(
         "SELECT n.slug FROM news n JOIN (SELECT cover_url FROM news WHERE status='published' AND cover_url<>'' GROUP BY cover_url HAVING COUNT(*)>=2) r ON r.cover_url=n.cover_url WHERE n.status='published'"
       ).all();
-      v.tekrarSlugs=new Set((tekrar.results||[]).map(x=>x.slug).filter(Boolean));
-    }
-  }catch{}
+      const slugs=(tekrar.results||[]).map(x=>x.slug).filter(Boolean);
+      v.tekrarSlugs=new Set(slugs);
+      if(env.KV) await env.KV.put(duplicateKey,JSON.stringify(slugs),{expirationTtl:900}).catch(()=>{});
+    }catch(e){console.warn('[covers] duplicate scan unavailable:',e?.message||e);}
+  }
   kapakOnbellek={t:Date.now(),v};
   return v;
 }
@@ -2166,8 +2188,49 @@ async function hydrateR2FromManifest(env, limit=3){
   return result;
 }
 
+const D1_READ_INDEX_KEY='btmedya:d1-read-indexes:v1';
+const D1_READ_INDEX_RETRY_KEY='btmedya:d1-read-indexes:retry-after';
+async function ensureD1ReadIndexes(env){
+  if(!env.DB||!env.KV) return {ok:false,reason:'DB/KV binding missing'};
+  try{
+    if(await env.KV.get(D1_READ_INDEX_KEY)) return {ok:true,already:true};
+    const retryAt=Number(await env.KV.get(D1_READ_INDEX_RETRY_KEY)||0);
+    if(retryAt>Date.now()) return {ok:false,skipped:true,retryAt};
+  }catch{}
+  const indexes=[
+    "CREATE INDEX IF NOT EXISTS idx_news_pub_category_date ON news(category,published_at DESC) WHERE status='published'",
+    "CREATE INDEX IF NOT EXISTS idx_news_pub_date ON news(published_at DESC) WHERE status='published'",
+    "CREATE INDEX IF NOT EXISTS idx_news_pub_order ON news(COALESCE(published_at,updated_at) DESC) WHERE status='published'",
+    "CREATE INDEX IF NOT EXISTS idx_news_source_url ON news(source_url) WHERE source_url IS NOT NULL AND source_url<>''",
+    "CREATE INDEX IF NOT EXISTS idx_news_pub_cover ON news(cover_url) WHERE status='published' AND cover_url<>''",
+    "CREATE INDEX IF NOT EXISTS idx_media_pub_slot_created ON media(slot,created_at DESC) WHERE published=1 AND slot<>''",
+    "CREATE INDEX IF NOT EXISTS idx_news_intel_candidates ON news_intelligence(status,risk,source_tier,score DESC,updated_at DESC,source_published_at)",
+    "CREATE INDEX IF NOT EXISTS idx_news_intel_research ON news_intelligence(status,risk,source_tier,research_status,first_seen_at,score DESC,updated_at DESC)"
+  ];
+  try{
+    for(const sql of indexes) await env.DB.prepare(sql).run();
+    await env.KV.put(D1_READ_INDEX_KEY,JSON.stringify({at:new Date().toISOString(),count:indexes.length}));
+    await env.KV.delete(D1_READ_INDEX_RETRY_KEY).catch(()=>{});
+    console.log('[d1] read optimization indexes ready',indexes.length);
+    return {ok:true,count:indexes.length};
+  }catch(error){
+    const message=String(error?.message||error);
+    const quota=/row read limit|exceeded d1|7500/i.test(message);
+    const now=new Date();
+    const retry=quota
+      ? Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()+1,0,5,0)
+      : Date.now()+15*60*1000;
+    await env.KV.put(D1_READ_INDEX_RETRY_KEY,String(retry),{expirationTtl:172800}).catch(()=>{});
+    console.warn('[d1] read optimization index setup deferred:',message.slice(0,240));
+    return {ok:false,error:message.slice(0,240),retryAt:retry};
+  }
+}
+
 /* production-reconcile: keep GitHub main as the sole Cloudflare Workers Builds source of truth. */
 export default { async scheduled(controller, env, ctx){
+  // Additive read-optimized indexes are installed once after D1's daily free
+  // quota window reopens. If quota is exhausted, KV backoff avoids retry spam.
+  await ensureD1ReadIndexes(env);
   const cron=String(controller?.cron||"");
   const scheduledRaw=Number(controller?.scheduledTime||0);
   const scheduledAt=new Date(scheduledRaw>1e12?scheduledRaw:(scheduledRaw?scheduledRaw*1000:Date.now()));
