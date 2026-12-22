@@ -22,7 +22,12 @@ assert.match(worker,/UPDATE news SET excerpt=\?,body=\?,updated_at=\? WHERE slug
 assert.match(worker,/news:archive-corrections-sync:v1:complete/,"archive-to-D1 sync must be idempotent");
 assert.match(worker,/invalidateStaticArchivePageCaches\(env\)/,"scheduled job must remove stale article HTML cache for corrected static archive pages");
 assert.match(worker,/public-news-page-stale:v3:/,"stale article HTML cache key must be invalidated");
-assert.match(worker,/news:archive-page-cache-invalidation:v1/,"article cache invalidation must run once");
+assert.match(worker,/news:archive-page-cache-invalidation:v2/,"article cache invalidation must run once");
+assert.match(worker,/news:archive-corrections-sync:v2:complete/,"archive-to-D1 sync must use the upgraded idempotency key");
+assert.match(worker,/overlayStaticArchiveOnPublishedSnapshot\(env\)/,"static archive corrections must overlay last-good KV snapshot while D1 quota is unavailable");
+assert.match(worker,/news:published-snapshot:archive-overlay:refresh-after/,"static archive overlay must be rate limited through KV");
+assert.match(worker,/assets\/paylasim\/haberler\.webp/,"neutral generic placeholder must not be replaced by a stale mismatched cover");
+assert.match(worker,/Object\.prototype\.hasOwnProperty\.call\(item,'cover_url'\)/,"D1 sync must support explicit cover clearing");
 assert.match(worker,/news:published-snapshot:v1:last-good/,"published article fallback snapshot must use a stable KV key");
 assert.match(worker,/newsLookupFailed/,"article pages must use KV snapshot only after failed D1 lookup");
 assert.match(worker,/readPublishedNewsSnapshot\(env\)/,"article and sitemap routes must read the last-good snapshot");
