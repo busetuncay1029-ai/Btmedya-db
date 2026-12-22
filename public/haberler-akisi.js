@@ -73,7 +73,7 @@
     for (var i = 0; i < aliased.length; i++) if (aliased[i][1].test(metin)) return aliased[i][0];
     return bul(norm(c.split('·')[0])) || bul(norm(c)) || bul(metin) || 'gundem';
   }
-  function kapak(n) { return n.cover_url || ''; }
+  function kapak(n) { return n.cover_url || '/assets/paylasim/haberler.webp'; }
   // Kartlarda metinsiz/sade kare; manşette başlığı basılı tam kapak.
   function kare(n) { return kapak(n).replace(/(\/assets\/haber-kapak\/[^/]+)\.webp$/, '$1-foto.webp'); }
   function adres(n) { return '/haberler/' + encodeURIComponent(n.slug); }
@@ -90,6 +90,7 @@
   function tamTarih(n) { var t = zaman(n); return t ? new Date(t).toISOString() : ''; }
   var gorselTuru = {};
   function kaynakEtiketi(n) {
+    if (!n.cover_url) return 'Kapak bekliyor · genel yer tutucu';
     var k = gorselTuru[n.slug];
     return k === 'gercek' ? 'Gerçek çekim' : k === 'arsiv' ? 'Arşiv fotoğrafı' : k === 'grafik' ? 'BTMEDYA grafik' : k === 'harita' ? 'Harita' : 'Temsili görsel';
   }
