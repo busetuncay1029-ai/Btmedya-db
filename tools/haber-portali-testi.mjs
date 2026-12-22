@@ -38,7 +38,7 @@ const env = {
 };
 const al = async q => (await (await worker.fetch(new Request('https://btmedya.com.tr/api/news' + q), env, { waitUntil() {} })).json());
 const tam = await al('?limit=10');
-assert.equal(tam.items.length, 5);
+assert.equal(tam.items.length, 6);
 assert.ok(tam.items.every(n => 'body' in n), 'parametresiz yanıt gövdeyi taşımalı');
 const ozet = await al('?limit=10&ozet=1');
 assert.equal(ozet.items.length, 5);
