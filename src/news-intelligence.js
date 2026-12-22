@@ -138,6 +138,20 @@ export function allowedResearchUrl(value,tier){
   }catch{return null;}
 }
 
+function cleanArticleText(value){
+  let text=String(value||'').replace(/\u00a0/g,' ').replace(/[ \t]+\n/g,'\n').trim();
+  // Source pages often append tags, recommended posts and cookie-consent text
+  // inside the same article/main container. These are not part of the story.
+  const cutPatterns=[
+    /\bEtiketler\s*:/i,
+    /\b(?:Diğer Gönderiler|Diger Gonderiler|Diğer Haberler|Diger Haberler|İlgili Haberler|Ilgili Haberler|Benzer Haberler|En Çok Okunanlar|Popüler Haberler|Related Posts|Related Articles)\b/i,
+    /\b(?:Ziyaret istatistikleri|Çerez Politikası|Çerez Tercihleri|Cookie Policy|Cookie Settings|Reklam Tercihleri)\b/i
+  ];
+  let cut=text.length;
+  for(const pattern of cutPatterns){const match=pattern.exec(text);if(match&&match.index<cut)cut=match.index;}
+  return text.slice(0,cut).replace(/\s+/g,' ').trim();
+}
+
 export function extractPublisherArticle(html,sourceUrl=''){
   const source=String(html||'').slice(0,800000);
   const jsonLdBodies=[];
@@ -145,7 +159,7 @@ export function extractPublisherArticle(html,sourceUrl=''){
   const walk=node=>{
     if(!node||typeof node!=='object') return;
     if(Array.isArray(node)){for(const item of node) walk(item);return;}
-    if(typeof node.articleBody==='string') jsonLdBodies.push(htmlText(node.articleBody));
+    if(typeof node.articleBody==='string') jsonLdBodies.push(cleanArticleText(htmlText(node.articleBody)));
     if(!jsonLdDate&&typeof node.datePublished==='string') jsonLdDate=node.datePublished;
     for(const [key,value] of Object.entries(node)) if(key==='@graph'||key==='mainEntity'||key==='mainEntityOfPage'||Array.isArray(value)||typeof value==='object') walk(value);
   };
@@ -177,11 +191,13 @@ export function extractPublisherArticle(html,sourceUrl=''){
     ...[...source.matchAll(/<article\b[\s\S]*?<\/article>/gi)].map(match=>match[0])
   ];
   const paragraphBodyOf=block=>{
-    const cleanRoot=String(block||'').replace(/<(script|style|nav|header|footer|aside|noscript|form|svg)[^>]*>[\s\S]*?<\/\1>/gi,' ');
+    const cleanRoot=String(block||'')
+      .replace(/<(script|style|nav|header|footer|aside|noscript|form|svg)[^>]*>[\s\S]*?<\/\1>/gi,' ')
+      .replace(/<(div|section|ul|ol|aside|nav)\b(?=[^>]*(?:class|id)=["'][^"']*(?:sidebar|related|recommend|popular|widget|other-post|cookie|consent|banner|comment|tag-list|share|social|breadcrumb)[^"']*["'])[^>]*>[\s\S]*?<\/\1>/gi,' ');
     const paragraphs=[...cleanRoot.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
-      .map(match=>htmlText(match[1]))
+      .map(match=>cleanArticleText(htmlText(match[1])))
       .filter(text=>text.length>=55&&!/^(paylaş|yorum|reklam|çerez|cookie|devamını oku|ilgili haberler|bizi takip edin)\b/i.test(text));
-    return [...new Set(paragraphs)].join('\n\n');
+    return cleanArticleText([...new Set(paragraphs)].join('\n\n'));
   };
   const paragraphBody=contentBlocks.map(paragraphBodyOf).sort((a,b)=>b.length-a.length)[0]||paragraphBodyOf(source);
   const jsonBody=jsonLdBodies.sort((a,b)=>b.length-a.length)[0]||'';

@@ -36,6 +36,8 @@ jobs:
           test -s public/sitemap.xml
 
           node --check src/worker.js
+          node --check src/news-intelligence.js
+          node tools/news-source-extraction-cleanup.test.mjs
           node --check src/homepage-live-content.js
           node tools/homepage-live-content.test.mjs
           node --check src/metricool-scheduler.js
