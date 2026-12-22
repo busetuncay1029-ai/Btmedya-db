@@ -39,6 +39,33 @@ assert.equal(M.yanitMetni({ output: [{ type: 'reasoning', content: [{ text: 'dü
 assert.deepEqual(M.jsonAyikla('```json\n{"baslik":"x"}\n```'), { baslik: 'x' });
 assert.equal(M.jsonAyikla('yanıt yok'), null);
 
+// Gemini GenerateContent adapter: API key yalnız başlıkta; sistem ve konuşma rolleri doğru eşlenir.
+{
+  let sent;
+  const result = await M.geminiIstek({ GEMINI_API_KEY: 'test-gemini-key' }, 'gemini-3.8-flash', {
+    messages: [
+      { role: 'system', content: 'Sistem talimatı' },
+      { role: 'user', content: 'Kaynak metin' },
+      { role: 'assistant', content: '{"taslak":true}' }
+    ], max_tokens: 3000, temperature: 0
+  }, async (url, init) => {
+    sent = { url, init, body: JSON.parse(init.body) };
+    return new Response(JSON.stringify({
+      modelVersion: 'gemini-3.8-flash-test',
+      candidates: [{ content: { parts: [{ text: '{"baslik":"Deneme"}' }] } }]
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  });
+  assert.match(sent.url, /models\\/gemini-3\\.8-flash:generateContent$/);
+  assert.equal(sent.init.headers['x-goog-api-key'], 'test-gemini-key');
+  assert.equal(sent.body.systemInstruction.parts[0].text, 'Sistem talimatı');
+  assert.equal(sent.body.contents[0].role, 'user');
+  assert.equal(sent.body.contents[1].role, 'model');
+  assert.equal(sent.body.generationConfig.responseMimeType, 'application/json');
+  assert.equal(result.response, '{"baslik":"Deneme"}');
+  assert.equal(result.modelVersion, 'gemini-3.8-flash-test');
+  await assert.rejects(() => M.geminiIstek({}, 'gemini-3.8-flash', { messages: [{ role: 'user', content: 'x' }] }, async () => { throw new Error('must not call'); }), /anahtarı yapılandırılmamış/);
+}
+
 // Kalite denetimi: llama denemesindeki kusurlar yakalanır, düzgün haber geçer.
 const iyi = {
   baslik: "Balıkesir'de tarım fuarı dört günde 108 bin ziyaretçiyi ağırladı",
@@ -139,6 +166,10 @@ assert.equal(y.denetim.iddia.gecti, true);
 const kv = new Map([['sabah:ayarlar', JSON.stringify({ model: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', kategoriler: [] })]]);
 const ayar = await M.sabahAyarlari({ KV: { get: async k => kv.get(k) || null } });
 assert.equal(ayar.model, '@cf/openai/gpt-oss-120b');
+const geminiAyar = await M.sabahAyarlari({ GEMINI_API_KEY: 'configured-only', KV: { get: async k => kv.get(k) || null } });
+assert.equal(geminiAyar.provider, 'gemini');
+assert.equal(geminiAyar.model, 'gemini-3.8-flash');
+assert.equal(geminiAyar.fallbackModel, '@cf/openai/gpt-oss-120b');
 // 6 Ekim: Dünya ve Yaşam eklendi (ulusal haber sitesi bölümleri).
 // 10 Ekim: Türkiye eklendi (site gösteriyordu, otomasyon beslemiyordu).
 assert.equal(ayar.kategoriler.length, 11);
