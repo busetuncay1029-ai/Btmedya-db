@@ -17,7 +17,8 @@ assert.match(worker,/category=\? AND slug<>\? ORDER BY published_at DESC LIMIT 3
 assert.doesNotMatch(worker,/ORDER BY CASE WHEN category=\? THEN 0 ELSE 1 END/,"related news must not sort the entire published table");
 assert.match(worker,/duplicatePlaceholders/,"admin cover filters must use cached duplicate slugs");
 assert.match(covers,/news:cover-text:v1/,"cover text metadata must be cached in KV");
-assert.match(auto,/const localRequiresApproval=category==="Yerel"/,"Balıkesir items must not be blocked by the generic local-only manual gate");
+assert.doesNotMatch(auto,/localRequiresApproval/,"local news must not be unconditionally forced into drafts");
+assert.match(auto,/approvalRequiredCategories: \["Gündem","Sağlık","Asayiş"\]/,"default manual review must stay focused on editorially sensitive categories");
 assert.match(auto,/p\.autoPublishCategories\.push\('Balıkesir'\)/,"persisted policy must migrate the Balıkesir lane");
 assert.match(auto,/p\.autoPublishSourceTiers\.push\('official'\)/,"official sources should be eligible for the trusted lane");
 assert.match(guard,/words >= 120/,"short-form news word count gate must be consistent");
