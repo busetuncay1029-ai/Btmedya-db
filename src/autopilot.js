@@ -568,7 +568,7 @@ export function editorialCoverPrompt(candidate={}){
     "Story facts (use only as subject guidance; do not add text): "+facts,
     "Depict the actual topic and event described, not a generic category symbol.",
     "Use a clear, specific visual metaphor and documentary-inspired editorial composition.",
-    "Landscape 16:9 composition, subject centered with safe margins, realistic professional lighting, crisp details.",
+    "Compose a wide horizontal news scene for a 16:9 center crop. Keep all important people and objects in the central horizontal band with safe margins; avoid placing faces, text-like details or key objects near the top and bottom edges. Realistic professional lighting, crisp details.",
     "No words, no letters, no numbers, no logos, no watermark, no UI, no newspaper mastheads.",
     "Do not invent or depict a real identifiable person's face, quote, or exact event scene; use a neutral symbolic/editorial illustration where facts do not establish the visual details.",
     "Avoid unrelated stock-photo collage, generic business people, and category icons."
@@ -581,6 +581,50 @@ function imageBytesMatchMime(bytes,mime){
   if(mime==='image/webp') return bytes.length>=12&&String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&String.fromCharCode(...bytes.slice(8,12))==='WEBP';
   if(mime==='image/avif') return bytes.length>=12&&String.fromCharCode(...bytes.slice(4,12)).includes('ftypavif');
   return false;
+}
+function coverImageDimensions(bytes,mime){
+  if(mime==='image/png'&&bytes.length>=24){
+    return {width:(bytes[16]*0x1000000)+(bytes[17]<<16)+(bytes[18]<<8)+bytes[19],height:(bytes[20]*0x1000000)+(bytes[21]<<16)+(bytes[22]<<8)+bytes[23]};
+  }
+  if(mime==='image/jpeg'&&bytes.length>=4){
+    let offset=2;
+    const frameMarkers=new Set([0xc0,0xc1,0xc2,0xc3,0xc5,0xc6,0xc7,0xc9,0xca,0xcb,0xcd,0xce,0xcf]);
+    while(offset+8<bytes.length){
+      if(bytes[offset]!==0xff){offset++;continue;}
+      const marker=bytes[offset+1];offset+=2;
+      if(marker===0xd9||marker===0xda)break;
+      if(marker===0x01||(marker>=0xd0&&marker<=0xd7))continue;
+      if(offset+4>bytes.length)break;
+      const length=(bytes[offset]<<8)|bytes[offset+1];
+      if(length<2||offset+length>bytes.length)break;
+      if(frameMarkers.has(marker)){
+        const height=(bytes[offset+3]<<8)|bytes[offset+4];
+        const width=(bytes[offset+5]<<8)|bytes[offset+6];
+        return {width,height};
+      }
+      offset+=length;
+    }
+  }
+  if(mime==='image/webp'&&bytes.length>=30){
+    const chunk=String.fromCharCode(...bytes.slice(12,16));
+    if(chunk==='VP8X'){
+      const width=1+bytes[24]+(bytes[25]<<8)+(bytes[26]<<16);
+      const height=1+bytes[27]+(bytes[28]<<8)+(bytes[29]<<16);
+      return {width,height};
+    }
+    if(chunk==='VP8L'&&bytes[20]===0x2f){
+      const width=1+(bytes[21]|((bytes[22]&0x3f)<<8));
+      const height=1+(((bytes[22]&0xc0)>>6)|(bytes[23]<<2)|((bytes[24]&0x0f)<<10));
+      return {width,height};
+    }
+  }
+  return {width:0,height:0};
+}
+function coverAspect(width,height){
+  if(!width||!height)return '';
+  const gcd=(a,b)=>b?gcd(b,a%b):a;
+  const d=gcd(width,height);
+  return (width/d)+':'+(height/d);
 }
 export async function fetchLicensedSourceCover(env,candidate={}){
   const imageUrl=String(candidate.source_image_url||'').trim();
@@ -625,6 +669,7 @@ export async function fetchLicensedSourceCover(env,candidate={}){
     const bytes=new Uint8Array(total);let offset=0;
     for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
     if(!imageBytesMatchMime(bytes,mime)) return null;
+    const dimensions=coverImageDimensions(bytes,mime);
     const ext=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/avif':'avif'})[mime];
     const id=crypto.randomUUID(),now=nowIso();
     key='source-covers/'+id+'.'+ext;
@@ -639,13 +684,14 @@ export async function fetchLicensedSourceCover(env,candidate={}){
     ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .bind(id,key,key.split('/').pop(),mime,bytes.byteLength,'haber',JSON.stringify(['BTMEDYA','kaynak-gorseli','acik-lisans']),
         String(candidate.title||'Kaynak haber fotoğrafı').slice(0,240),attribution,alt,
-        1,'',0,now,now,0,0,0,0,'', '[]','[]','[]','',0,attribution,sourcePage,license).run();
+        1,'',0,now,now,dimensions.width,dimensions.height,0,0,coverAspect(dimensions.width,dimensions.height), '[]','[]','[]','',0,attribution,sourcePage,license).run();
     return {
       id,key,mime,title:String(candidate.title||'Kaynak fotoğrafı'),ai_generated:false,
       public_url:'/pub/'+encodeURIComponent(key),cover_key:key,cover_url:'/pub/'+encodeURIComponent(key),
       media_rights:/by-sa/i.test(license)?'cc_by_sa':/publicdomain|public-domain/i.test(license)?'public_domain':/zero|cc0/i.test(license)?'cc0':/by-nd/i.test(license)?'licensed':'cc_by',
       attribution_note:attribution,
-      alt_text:alt
+      alt_text:alt,width:dimensions.width,height:dimensions.height,
+      aspect:coverAspect(dimensions.width,dimensions.height)
     };
   }catch(error){
     if(key) await env.MEDIA.delete(key).catch(()=>{});
@@ -659,11 +705,14 @@ export async function generateAutopilotImage(env,{prompt,category="Yapay Zekâ",
   if(!p) return {ok:false,error:"Görsel promptu gerekli"};
   const cleanTitle=String(title||"BTMEDYA AI LAB görseli").trim().slice(0,240);
   try{
-    const out=await env.AI.run("@cf/black-forest-labs/flux-1-schnell",{prompt:p,width:1024,height:576});
+    // FLUX.1 Schnell accepts prompt and steps; width/height are not supported.
+    const out=await env.AI.run("@cf/black-forest-labs/flux-1-schnell",{prompt:p});
     const b64=String(out?.image||"");
     if(!b64) return {ok:false,error:"AI görseli boş döndü"};
     if(!env.MEDIA) return {ok:false,error:"R2 medya kasası bağlı değil"};
     const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+    if(!imageBytesMatchMime(bytes,"image/jpeg")) return {ok:false,error:"AI çıktısı geçerli JPEG değil"};
+    const dimensions=coverImageDimensions(bytes,"image/jpeg");
     const id=crypto.randomUUID();
     const key="ai-lab/"+id+"-"+safeSlug(cleanTitle)+".jpg";
     await env.MEDIA.put(key,bytes,{httpMetadata:{contentType:"image/jpeg"}});
@@ -674,7 +723,7 @@ export async function generateAutopilotImage(env,{prompt,category="Yapay Zekâ",
       .bind(id,key,key.split("/").pop(),"image/jpeg",bytes.byteLength,category,JSON.stringify(["BTMEDYA","ai-uretimi","ai-lab"]),
         cleanTitle,"BTMEDYA AI LAB tarafından üretilen görsel",cleanTitle,1,"",0,now,now,1024,576,0,0,"16:9","[\"instagram-post\",\"facebook-post\",\"site-gorsel\"]","[]","[]","",1).run();
     }
-    return {ok:true,id,key,mime:"image/jpeg",title:cleanTitle,ai_generated:true,public_url:"/pub/"+encodeURIComponent(key),model:"@cf/black-forest-labs/flux-1-schnell"};
+    return {ok:true,id,key,mime:"image/jpeg",title:cleanTitle,ai_generated:true,public_url:"/pub/"+encodeURIComponent(key),width:dimensions.width,height:dimensions.height,aspect:coverAspect(dimensions.width,dimensions.height),model:"@cf/black-forest-labs/flux-1-schnell"};
   }catch(e){
     return {ok:false,error:String(e?.message||e).slice(0,500)};
   }
