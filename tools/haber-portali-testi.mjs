@@ -125,7 +125,7 @@ assert.ok(richBody.includes('<figure><img src="https://btmedya.com.tr/assets/hab
 assert.ok(richBody.includes('<p>Son paragraf</p>'),'content after removed scripts should survive');
 assert.ok(!richBody.includes('&lt;p&gt;'),'rich body must not be escaped');
 assert.ok(!richBody.includes('onerror')&&!richBody.includes('alert(1)'),'event handlers and script contents must be removed');
-const plainPage=renderNewsPage({slug:'plain',title:'Düz metin',body:'Birinci paragraf\\n\\nİkinci paragraf'},'https://btmedya.com.tr');
+const plainPage=renderNewsPage({slug:'plain',title:'Düz metin',body:'Birinci paragraf\n\nİkinci paragraf'},'https://btmedya.com.tr');
 assert.ok(plainPage.includes('<p>Birinci paragraf</p><p>İkinci paragraf</p>'),'plain text paragraph behavior should remain');
 
 // API hata/boş sonuç halinde manşet yer tutucuları kalıcı olmamalı; RSS ve arşiv erişilebilir kalmalı.
