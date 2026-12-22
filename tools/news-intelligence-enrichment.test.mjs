@@ -20,6 +20,9 @@ assert.equal(licensedImage.sourceImageRights,"open","explicit image-level CC BY 
 const unlicensedImage=extractPublisherArticle('<html><head><meta property="og:image" content="/images/kapak.jpg"></head><body><main><p>Kaynak metin.</p></main></body></html>',"https://www.trthaber.com/haber/yerel/ornek-haber.html");
 assert.equal(unlicensedImage.sourceImageUrl,"https://www.trthaber.com/images/kapak.jpg");
 assert.equal(unlicensedImage.sourceImageRights,"unknown","og:image alone is not a reuse license");
+const multipleImages=extractPublisherArticle('<html><head><script type="application/ld+json">{"@type":"NewsArticle","image":["https://www.trthaber.com/images/thumb.jpg",{"@type":"ImageObject","url":"https://www.trthaber.com/images/licensed.jpg","license":"https://creativecommons.org/licenses/by-sa/4.0/"}]}</script><meta property="og:image" content="/images/og.jpg"></head><body><main><p>Kaynak metin.</p></main></body></html>',"https://www.trthaber.com/haber/yerel/ornek-haber.html");
+assert.equal(multipleImages.sourceImageUrl,"https://www.trthaber.com/images/licensed.jpg","licensed image must win over earlier unlicensed thumbnail");
+assert.equal(multipleImages.sourceImageRights,"open");
 
 assert.ok(allowedResearchUrl("https://www.trthaber.com/haber/yerel/ornek.html","publisher"));
 assert.ok(allowedResearchUrl("https://www.bandirma.edu.tr/haber/ornek","official"));
