@@ -62,6 +62,8 @@ try{
   });
   assert.ok(sourceCover?.cover_url,"licensed source image should become the primary cover");
   assert.match(storedKey,/^source-covers\\/.+\\.jpg$/);
-  assert.match(sourceCover.media_rights,/source_open_license/);
+  assert.equal(sourceCover.media_rights,'cc_by');
+  assert.match(sourceCover.attribution_note,/Publisher/);
+  assert.match(sourceCover.attribution_note,/creativecommons/);
 }finally{globalThis.fetch=originalFetch}
 console.log("AUTOPILOT_MEDIA_RELEVANCE_TESTS_OK");
