@@ -2591,6 +2591,25 @@ export default { async scheduled(controller, env, ctx){
     {
       const slug = decodeURIComponent(url.pathname.slice('/haberler/'.length).replace(/\.html$/,'').replace(/\/$/,''));
       if(slug){
+        const pageCacheKey=`public-news-page:v3:${slug}`;
+        const stalePageCacheKey=`public-news-page-stale:v3:${slug}`;
+        const pageResponse=(html,cacheState)=>new Response(html,{
+          headers:{...guvenlikBasliklari(url.pathname),
+                   'content-type':'text/html; charset=utf-8',
+                   'x-robots-tag':robotsBasligi(url.pathname),
+                   'x-btmedya-news-cache':cacheState,
+                   'cache-control':'public, max-age=60, s-maxage=60, must-revalidate',
+                   'cache-tag':'btmedya-html'}
+        });
+        // 60 saniyelik sicak cache, tekrar eden ziyaretlerde D1 satir okumasini
+        // azaltir. Uzun cache ise D1 kota/erisim hatasinda son dogrulanmis sayfayi
+        // 6 saat korur; yalniz D1 basarisiz oldugunda kullanilir.
+        if(env.KV){
+          try{
+            const cachedHtml=await env.KV.get(pageCacheKey);
+            if(cachedHtml) return pageResponse(cachedHtml,'KV-HIT');
+          }catch(e){console.warn('[news-page] hot KV cache unavailable:',e?.message||e);}
+        }
         let n = null;
         if(env.DB){
           try{
@@ -2598,9 +2617,14 @@ export default { async scheduled(controller, env, ctx){
               "SELECT * FROM news WHERE slug=? AND status='published'"
             ).bind(slug).first();
           }catch(e){
-            // D1 kotasi veya gecici baglanti hatasi, depodaki statik arsivi
-            // devre disi birakmamali. Haber kaydi asagida ASSETS'ten aranir.
-            console.warn('[news-page] D1 lookup failed; trying static archive fallback:',e?.message||e);
+            // Once son dogrulanmis KV sayfasini dene; bulunamazsa statik arsive gec.
+            console.warn('[news-page] D1 lookup failed; trying KV/static fallback:',e?.message||e);
+            if(env.KV){
+              try{
+                const staleHtml=await env.KV.get(stalePageCacheKey);
+                if(staleHtml) return pageResponse(staleHtml,'KV-STALE');
+              }catch(cacheError){console.warn('[news-page] stale KV cache unavailable:',cacheError?.message||cacheError);}
+            }
           }
         }
         // D1 kaydi yoksa repository'deki gerçek haber arşivinden üret.
@@ -2661,12 +2685,14 @@ export default { async scheduled(controller, env, ctx){
           }catch(e){console.warn('[news-page] cover provenance unavailable:',e?.message||e);}
         }
           const related=await ilgiliHaberler(env,n);
-          return new Response(renderNewsPage(n, url.origin, vlib, related), {
-            headers:{...guvenlikBasliklari(url.pathname),
-                     'content-type':'text/html; charset=utf-8',
-                     'x-robots-tag':robotsBasligi(url.pathname),
-                     'cache-control':'public, max-age=60, s-maxage=60, must-revalidate','cache-tag':'btmedya-html'}
-          });
+          const html=renderNewsPage(n, url.origin, vlib, related);
+          if(env.KV){
+            try{
+              await env.KV.put(pageCacheKey,html,{expirationTtl:60});
+              await env.KV.put(stalePageCacheKey,html,{expirationTtl:21600});
+            }catch(e){console.warn('[news-page] KV page cache write failed:',e?.message||e);}
+          }
+          return pageResponse(html,'ORIGIN');
         }
       }
     }
