@@ -1891,7 +1891,7 @@ async function uretilmisKapaklar(env){
 const PLAKA_KAPAK=/^\/assets\/(?:kategori-kapak|paylasim)\/[^/]+$/;
 function kapakSec(n,kapaklar){
   const c=String(n.cover_url||'');
-  const cPath=c.replace(/^https?:\\/\\/btmedya\\.com\\.tr/i,'').split(/[?#]/)[0];
+  const cPath=c.replace(/^https?:\/\/btmedya\.com\.tr/i,'').split(/[?#]/)[0];
   const sorunlu=!c || PLAKA_KAPAK.test(cPath) || Boolean(kapaklar?.tekrarSlugs?.has(n.slug));
   const slug=String(n.slug||'');
   const dosyaVar=Boolean(slug && kapaklar?.has(slug) && kapaklar?.assetSlugs?.has(slug));
