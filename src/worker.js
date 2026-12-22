@@ -477,7 +477,7 @@ async function newsApi(request, env, url, ctx){
           lastGood=await env.KV.get('news:live-feed:v1:last-good','json');
         }else{
           const hot=await env.KV.get(archiveHotKey,'json');
-          if(hot&&Array.isArray(hot.items)) return listeJson({ok:true,source:'kv',items:hot.items.slice(0,limit)});
+          if(hot&&Array.isArray(hot.items)) return listeJson({ok:true,source:hot.source||'kv',cache:'kv',items:hot.items.slice(0,limit)});
           archiveLastGood=await env.KV.get('news:archive-feed:v1:last-good:'+(compact?'compact':'full'),'json');
         }
       }catch(e){console.warn('[news] feed KV read failed:',e?.message||e);}
