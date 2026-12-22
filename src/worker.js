@@ -524,7 +524,7 @@ async function newsApi(request, env, url, ctx){
         body:Array.isArray(n.body)?n.body.join('\n\n'):String(n.body||''),
         category:n.category||'Haber',
         author:n.author||'BTMEDYA',
-        cover_url:kapakSec({...n,cover_url:n.cover_url||`/assets/haber-kapak/${encodeURIComponent(n.slug)}.webp`},kapaklar),
+        cover_url:kapakSec({...n,cover_url:n.cover_url||''},kapaklar),
         video_url:n.video_url||null,
         status:'published',
         published_at:n.published_at||null,
