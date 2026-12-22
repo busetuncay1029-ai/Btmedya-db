@@ -558,13 +558,30 @@ export async function referenceDraft(env,{url,instructions=""}={}){
   }};
 }
 
-export async function generateAutopilotImage(env,{prompt,category="Yapay Zekâ",title="BTMEDYA AI LAB görseli"}={}){
+export export function editorialCoverPrompt(candidate={}){
+  const title=String(candidate.title||"").trim().slice(0,220);
+  const excerpt=String(candidate.excerpt||"").trim().slice(0,650);
+  const body=String(candidate.article_text||"").replace(/<[^>]*>/g," ").replace(/\\s+/g," ").trim().slice(0,900);
+  const facts=[title,excerpt,body].filter(Boolean).join(" | ");
+  return [
+    "Create an original editorial news cover illustration for a Turkish digital news publisher.",
+    "Story facts (use only as subject guidance; do not add text): "+facts,
+    "Depict the actual topic and event described, not a generic category symbol.",
+    "Use a clear, specific visual metaphor and documentary-inspired editorial composition.",
+    "Landscape 16:9 composition, subject centered with safe margins, realistic professional lighting, crisp details.",
+    "No words, no letters, no numbers, no logos, no watermark, no UI, no newspaper mastheads.",
+    "Do not invent or depict a real identifiable person's face, quote, or exact event scene; use a neutral symbolic/editorial illustration where facts do not establish the visual details.",
+    "Avoid unrelated stock-photo collage, generic business people, and category icons."
+  ].join(" ");
+}
+
+async function generateAutopilotImage(env,{prompt,category="Yapay Zekâ",title="BTMEDYA AI LAB görseli"}={}){
   if(!env.AI) return {ok:false,error:"Workers AI bağlantısı yok"};
   const p=String(prompt||"").trim().slice(0,1800);
   if(!p) return {ok:false,error:"Görsel promptu gerekli"};
   const cleanTitle=String(title||"BTMEDYA AI LAB görseli").trim().slice(0,240);
   try{
-    const out=await env.AI.run("@cf/black-forest-labs/flux-1-schnell",{prompt:p});
+    const out=await env.AI.run("@cf/black-forest-labs/flux-1-schnell",{prompt:p,width:1024,height:576});
     const b64=String(out?.image||"");
     if(!b64) return {ok:false,error:"AI görseli boş döndü"};
     if(!env.MEDIA) return {ok:false,error:"R2 medya kasası bağlı değil"};
@@ -697,10 +714,27 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
     }
 
     const draft=await aiDraft(env,candidate);
-    const media=await chooseMedia(env,category,policy,draft.title,candidate.source_url||candidate.link||"");
-    if(auto && !media){
+    let media=await chooseMedia(env,category,policy,draft.title,candidate.source_url||candidate.link||"");
+    let coverFallback=null;
+    // Arşivde haberle gerçekten eşleşen bir kapak yoksa kategori görseli
+    // seçmek yerine konuya özel, özgün bir editoryal illüstrasyon üret.
+    if(!media?.cover_url && policy.allowAiMedia && env.AI && env.MEDIA){
+      const generated=await generateAutopilotImage(env,{
+        prompt:editorialCoverPrompt({...candidate,title:draft.title,excerpt:draft.excerpt}),
+        category,
+        title:"Temsili kapak - "+draft.title
+      });
+      if(generated?.ok && generated.public_url){
+        coverFallback={...generated,cover_url:generated.public_url,cover_key:generated.key,media_rights:"ai_original",alt_text:"Haber konusu için BTMEDYA tarafından üretilmiş temsili editoryal görsel"};
+        media=coverFallback;
+      }else{
+        result.coverGenerationErrors=result.coverGenerationErrors||[];
+        result.coverGenerationErrors.push({title:draft.title,error:generated?.error||"Temsili kapak üretilemedi"});
+      }
+    }
+    if(auto && !media?.cover_url){
       auto=false;
-      await log(env,runId,"candidate",candidate.source_url,"blocked","otomatik yayın için uygun arşiv medyası bulunamadı",{category});
+      await log(env,runId,"candidate",candidate.source_url,"blocked","Otomatik yayın için haberle eşleşen veya özgün üretilmiş kapak bulunamadı",{category});
     }
     const news=await createOrUpdateNews(env,candidate,draft,auto,media);
     if(!news) continue;
