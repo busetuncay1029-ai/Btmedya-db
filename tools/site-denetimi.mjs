@@ -315,6 +315,32 @@ async function canonicalAlanAdiDenetimi() {
   }
 }
 
+/* ---------- 5c. Public haber API'leri: HTTP 200 tek basina yeterli degil ---------- */
+async function haberAkisiDenetimi() {
+  const r = await getir('/api/news?limit=8&ozet=1');
+  if (!r.ok) { hatalar.push(`haber API ${r.status} donuyor`); return; }
+  const data = await r.json().catch(() => null);
+  const items = Array.isArray(data?.items) ? data.items : [];
+  if (!items.length) {
+    hatalar.push('haber API 200 donuyor ancak yayinlanmis haber listesi bos');
+    return;
+  }
+  const eksik = items.filter((x) => !x || !x.slug || !x.title);
+  if (eksik.length) hatalar.push(`haber API'de ${eksik.length} kaydin slug/baslik alani eksik`);
+
+  const kategori = await getir('/api/public/category-feed');
+  if (!kategori.ok) {
+    hatalar.push(`kategori haber API ${kategori.status} donuyor`);
+  } else {
+    const payload = await kategori.json().catch(() => null);
+    const gruplar = Array.isArray(payload?.categories) ? payload.categories : [];
+    const toplam = gruplar.reduce((n, x) => n + Number(x.count || 0), 0);
+    if (!toplam) hatalar.push('kategori haber API 200 donuyor ancak kategori akisi bos');
+    else notlar.push(`kategori haber API: ${gruplar.length} kategori, ${toplam} haber`);
+  }
+  notlar.push(`haber API: ${items.length} kayit, kaynak ${data?.source || 'belirtilmedi'}`);
+}
+
 /* ---------- 6. Vitrin alanlari: depodaki veri API yanitina ulasiyor mu ---------- */
 async function vitrinDenetimi() {
   const liste = JSON.parse(readFileSync('public/data/medya-listesi.json', 'utf8'));
@@ -349,6 +375,7 @@ await kapakDenetimi();
 await dagitimDenetimi();
 await altyapiDenetimi();
 await canonicalAlanAdiDenetimi();
+await haberAkisiDenetimi();
 await vitrinDenetimi();
 const sure = ((Date.now() - baslangic) / 1000).toFixed(1);
 
