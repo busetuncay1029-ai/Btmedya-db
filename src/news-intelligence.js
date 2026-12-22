@@ -316,8 +316,12 @@ export async function enrichNewsIntelligenceSources(env,{limit=2}={}){
             source_image_license:String(article.sourceImageLicense||'').slice(0,500),
             source_image_rights:String(article.sourceImageRights||'unknown')
           };
-          await env.KV.put(key,JSON.stringify(evidence));
-          result.evidenceSaved++;
+          try{
+            await env.KV.put(key,JSON.stringify(evidence));
+            result.evidenceSaved++;
+          }catch(kvError){
+            result.errors.push({host:sourceHost,reason:'source image evidence could not be saved to KV: '+String(kvError?.message||kvError).slice(0,100)});
+          }
         }
       }
       if(article.articleText.length<600){
