@@ -2590,9 +2590,9 @@ export default { async scheduled(controller, env, ctx){
     // ulasilamazsa depodaki statik surum yedek olarak devreye girer.
     {
       const slug = decodeURIComponent(url.pathname.slice('/haberler/'.length).replace(/\.html$/,'').replace(/\/$/,''));
+      const pageCacheKey=`public-news-page:v3:${slug}`;
+      const stalePageCacheKey=`public-news-page-stale:v3:${slug}`;
       if(slug){
-        const pageCacheKey=`public-news-page:v3:${slug}`;
-        const stalePageCacheKey=`public-news-page-stale:v3:${slug}`;
         const pageResponse=(html,cacheState)=>new Response(html,{
           headers:{...guvenlikBasliklari(url.pathname),
                    'content-type':'text/html; charset=utf-8',
@@ -2695,6 +2695,15 @@ export default { async scheduled(controller, env, ctx){
           return pageResponse(html,'ORIGIN');
         }
       }
+      const staticResponse=await servisEt(request,env);
+      if(slug && env.KV && staticResponse.ok && (staticResponse.headers.get('content-type')||'').includes('text/html')){
+        try{
+          const staticHtml=await staticResponse.clone().text();
+          await env.KV.put(pageCacheKey,staticHtml,{expirationTtl:60});
+          await env.KV.put(stalePageCacheKey,staticHtml,{expirationTtl:21600});
+        }catch(e){console.warn('[news-page] static HTML KV cache write failed:',e?.message||e);}
+      }
+      return staticResponse;
     }
     return servisEt(request, env);
   }
