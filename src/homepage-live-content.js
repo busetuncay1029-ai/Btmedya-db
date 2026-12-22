@@ -7,9 +7,20 @@ export function formatHomepageDate(value){
   if(!raw||Number.isNaN(date.getTime())) return "";
   return new Intl.DateTimeFormat("tr-TR",{day:"numeric",month:"long",year:"numeric",timeZone:"Europe/Istanbul"}).format(date);
 }
-function homeImage(item){
+function homeImage(item,kapaklar){
   const url=String(item?.cover_url||"").trim();
-  if(!url) return "";
+  const slug=String(item?.slug||"").toLowerCase();
+  const path=url.replace(/^https?:\/\/btmedya\.com\.tr/i,"").split(/[?#]/)[0];
+  const file=path.match(/^\/assets\/haber-kapak\/([a-z0-9-]+)\.(webp|svg|png|jpe?g|avif)$/i);
+  const wrongStory=Boolean(file&&slug&&file[1].toLowerCase()!==slug);
+  const placeholder=/^\/assets\/(?:kategori-kapak|paylasim)\//i.test(path);
+  const repeated=Boolean(kapaklar?.tekrarSlugs?.has(item?.slug));
+  const ownExt=kapaklar?.assetExtensions?.get(slug)||(kapaklar?.assetSlugs?.has(slug)?"webp":"");
+  if(!url||wrongStory||placeholder||repeated){
+    return slug&&kapaklar?.has(slug)&&ownExt
+      ? "/assets/haber-kapak/"+encodeURIComponent(slug)+"."+ownExt
+      : "";
+  }
   if(!/^\/|^https:\/\//i.test(url)) return "";
   return url;
 }
@@ -21,12 +32,12 @@ function imageLabel(item){
   if(/GERÇEK ÇEKİM|SAHA FOTOĞRAFI/i.test(note)) return "GERÇEK ÇEKİM";
   return "HABER";
 }
-export function renderHomepageNewsCard(item,index=0){
+export function renderHomepageNewsCard(item,index=0,kapaklar){
   const slug=String(item?.slug||"");
   const title=String(item?.title||"");
   if(!slug||!title) return "";
   const href="/haberler/"+encodeURIComponent(slug);
-  const cover=homeImage(item);
+  const cover=homeImage(item,kapaklar);
   const date=formatHomepageDate(item.original_date)||formatHomepageDate(item.published_at)||formatHomepageDate(item.updated_at);
   const category=String(item.category||"Haber");
   const excerpt=String(item.excerpt||"").replace(/\s+/g," ").trim().slice(0,190);
@@ -36,12 +47,12 @@ export function renderHomepageNewsCard(item,index=0){
   const badge=cover?'<span class="news-kaynak">'+escHtml(imageLabel(item))+'</span>':'';
   return '<article class="news-card'+(index===0?' featured':'')+'"><a href="'+href+'" aria-label="'+escHtml(title)+'"><div class="news-media">'+image+badge+'</div></a><div class="news-body"><small>'+escHtml(category)+(date?' · '+escHtml(date):'')+'</small><h3><a href="'+href+'">'+escHtml(title)+'</a></h3><p>'+escHtml(excerpt)+'</p><a class="news-open" href="'+href+'">HABERİ AÇ ↗</a></div></article>';
 }
-export function renderHomepageStoryCards(items=[]){
+export function renderHomepageStoryCards(items=[],kapaklar){
   const list=(Array.isArray(items)?items:[]).filter(x=>x&&x.slug&&x.title).slice(0,2);
   if(!list.length) return '<article class="story-card story-card-main"><div class="story-card-copy"><small>BTMEDYA / HABER MERKEZİ</small><h3>Yeni haberler hazırlanıyor.</h3><p>Doğrulanmış yayınlar bu alanda otomatik gösterilir.</p><a href="/haberler/">Haber merkezini aç ↗</a></div></article>';
   return list.map((item,index)=>{
     const href="/haberler/"+encodeURIComponent(item.slug);
-    const cover=homeImage(item);
+    const cover=homeImage(item,kapaklar);
     const date=formatHomepageDate(item.original_date)||formatHomepageDate(item.published_at)||formatHomepageDate(item.updated_at);
     const image=cover?'<img src="'+escHtml(cover)+'" alt="'+escHtml(item.title)+'" width="1200" height="675" loading="lazy" decoding="async">':'<div class="story-card-media-fallback" role="img" aria-label="Doğrulanmış kapak görseli yok"><span>BTMEDYA / HİKÂYE</span><b>GÖRSEL KAYDI BEKLENİYOR</b></div>';
     return '<article class="story-card '+(index===0?'story-card-main':'story-card-side')+'">'+image+'<div class="story-card-copy"><small>'+escHtml(item.category||"HABER")+(date?' · '+escHtml(date):'')+'</small><h3>'+escHtml(item.title)+'</h3><p>'+escHtml(String(item.excerpt||"").replace(/\s+/g," ").slice(0,150))+'</p><a href="'+href+'">Haberi aç ↗</a></div></article>';
@@ -58,7 +69,7 @@ export function renderHomepageRadarCards(items=[]){
 }
 const HOMEPAGE_HOT_KEY="homepage:live:v1:hot";
 const HOMEPAGE_STALE_KEY="homepage:live:v1:last-good";
-export async function buildHomepageContent(env){
+export async function buildHomepageContent(env,kapaklar){
   let stale=null;
   if(env?.KV){
     try{
@@ -108,10 +119,10 @@ export function renderHomepageUnavailableContent(){
     radar:'<div class="city-radar-empty">Canlı resmî kaynak akışı geçici olarak alınamıyor. Eski kurum kayıtları güncelmiş gibi gösterilmiyor.</div>'
   };
 }
-export async function renderLiveHomepage(response,env){
+export async function renderLiveHomepage(response,env,kapaklar){
   let data;
   try{
-    data=await buildHomepageContent(env);
+    data=await buildHomepageContent(env,kapaklar);
   }catch(error){
     console.error("[homepage-live-content] live data unavailable; suppressing stale static cards:",error?.message||error);
     data=null;
@@ -121,11 +132,11 @@ export async function renderLiveHomepage(response,env){
     return new HTMLRewriter()
       .on("#newsGrid",{element(element){
         const html=data
-          ? (data.news.length?data.news.map(renderHomepageNewsCard).join(""):'<article class="news-card news-empty-category"><div class="news-body"><small>BTMEDYA / HABER MERKEZİ</small><h3>Yeni doğrulanmış haberler hazırlanıyor.</h3><p>Bu alan yalnızca yayımlanmış haberleri gösterir.</p><a class="news-open" href="/haberler/">HABER MERKEZİ ↗</a></div></article>')
+          ? (data.news.length?data.news.map((item,index)=>renderHomepageNewsCard(item,index,kapaklar)).join(""):'<article class="news-card news-empty-category"><div class="news-body"><small>BTMEDYA / HABER MERKEZİ</small><h3>Yeni doğrulanmış haberler hazırlanıyor.</h3><p>Bu alan yalnızca yayımlanmış haberleri gösterir.</p><a class="news-open" href="/haberler/">HABER MERKEZİ ↗</a></div></article>')
           : fallback.news;
         element.setInnerContent(html,{html:true});element.setAttribute("aria-busy","false");
       }})
-      .on("#storyCards",{element(element){element.setInnerContent(data?renderHomepageStoryCards(data.stories):fallback.stories,{html:true});}})
+      .on("#storyCards",{element(element){element.setInnerContent(data?renderHomepageStoryCards(data.stories,kapaklar):fallback.stories,{html:true});}})
       .on("#cityRadarGrid",{element(element){element.setInnerContent(data?renderHomepageRadarCards(data.radar):fallback.radar,{html:true});}})
       .transform(response);
   }catch(error){
