@@ -41,6 +41,8 @@ jobs:
           test -s public/sitemap.xml
           test -s package.json
           node --check src/worker.js
+          node --check src/news-page.js
+          node --check src/autopilot.js
           node --check src/homepage-live-content.js
           node tools/homepage-live-content.test.mjs
           node --check src/content-taxonomy.js
@@ -153,6 +155,8 @@ jobs:
           test -s public/admin/manifest.webmanifest
           test -s public/admin/autopilot/index.html
           test -s public/admin/editor/index.html
+          test -s public/admin/taslaklar/index.html
+          node --check public/admin/admin-menu.js
           test -s public/admin/agency-os/index.html
           test -s public/admin/yayin/index.html
           test -s public/admin/yayin/yayin.css
