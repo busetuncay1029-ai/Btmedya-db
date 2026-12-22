@@ -247,7 +247,7 @@ jobs:
             return 1
           }
 
-          # Cloudflare Workers Builds publishes the same main push asynchronously.
+          # The dedicated GitHub Actions Worker Production Deploy workflow publishes the same main push asynchronously.
           # Wait before the first live probe so the verification job does not race the production build.
           sleep 90
 
@@ -348,7 +348,7 @@ jobs:
           echo "$home_type" | grep -qi "^text/html"
           # Verify stable newsroom/navigation markers rather than a dated
           # revision string, a specific video cache-buster, or social profile URLs.
-          # Cloudflare Workers Builds and GitHub Actions start in parallel; the
+          # The deployment and verification jobs can overlap; the
           # retry loop allows the edge cache to converge without hiding a bad page.
           live_markers=(
             'Bölümünü seç'
