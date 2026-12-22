@@ -388,7 +388,7 @@ async function createOrUpdateNews(env,candidate,draft,publish,media){
   const initialNote=appendMediaRightsNote(baseNote+(publish?"otomatik yayın kararı":"editör onayı gerekli")+qualityNote,mediaRights);
   const guard=publicationGuard({slug,title:draft.title,excerpt:draft.excerpt,body:draft.body,source_url:candidate.source_url||candidate.link,cover_url:cover,archive_note:initialNote,media_rights:mediaRights});
   if(publish && !guard.ok) publish=false;
-  const finalNote=appendMediaRightsNote(baseNote+(publish?"otomatik yayın kararı":"yayın kapısı geçilmedi; editör/medya hakkı incelemesi gerekli")+qualityNote,mediaRights);
+  const finalNote=appendMediaRightsNote(baseNote+(publish?"otomatik yayın kararı":"yayın kapısı geçilmedi; editör/medya hakkı incelemesi gerekli")+qualityNote+(media?.attribution_note?" · "+media.attribution_note:""),mediaRights);
   await env.DB.prepare(`INSERT INTO news(slug,title,excerpt,body,category,author,cover_url,video_url,status,published_at,source_url,original_date,archive_note,updated_at)
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT(slug) DO UPDATE SET
@@ -609,7 +609,8 @@ export export async function fetchLicensedSourceCover(env,candidate={}){
     }
     return {id,key,mime,title:String(candidate.title||'Kaynak fotoğrafı'),ai_generated:false,
       public_url:'/pub/'+encodeURIComponent(key),cover_key:key,cover_url:'/pub/'+encodeURIComponent(key),
-      media_rights:'source_open_license:'+license+'; attribution:'+String(candidate.source_name||sourceHost),
+      media_rights:/by-sa/i.test(license)?'cc_by_sa':/publicdomain|public-domain/i.test(license)?'public_domain':/zero|cc0/i.test(license)?'cc0':/by-nd/i.test(license)?'licensed':'cc_by',
+      attribution_note:'Kaynak görsel: '+String(candidate.source_name||sourceHost)+' · Lisans: '+license,
       alt_text:String(candidate.source_image_alt||candidate.title||'Kaynak haber fotoğrafı')};
   }catch(error){
     return null;
