@@ -575,7 +575,7 @@ export function editorialCoverPrompt(candidate={}){
   ].join(" ");
 }
 
-export async function fetchLicensedSourceCover(env,candidate={}){
+export export async function fetchLicensedSourceCover(env,candidate={}){
   const imageUrl=String(candidate.source_image_url||'').trim();
   const rights=String(candidate.source_image_rights||'').toLowerCase();
   const sourceHost=String(candidate.source_host||'').toLowerCase().replace(/^www\\./,'');
