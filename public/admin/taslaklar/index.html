@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#060809">
+<title>BTMEDYA · Haber Taslakları</title>
+<link rel="stylesheet" href="/admin/admin-menu.css?v=20261008-5">
+<script src="/admin/admin-menu.js?v=20261008-5" defer></script>
+<style>
+:root{color-scheme:dark;--line:#243137;--text:#edf3f5;--muted:#87979f;--lime:#d9ff3f;--cyan:#64e4ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% 0,#17231d 0,#060809 48%);color:var(--text);font:14px/1.5 Manrope,Inter,system-ui,sans-serif}
+a{color:inherit;text-decoration:none}button,input,select{font:inherit}.shell{max-width:1240px;margin:auto;padding:24px 18px 64px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:8px 0 20px}
+.eyebrow{font:800 10px/1.2 ui-monospace,monospace;letter-spacing:.16em;color:var(--lime);text-transform:uppercase}
+h1{font-size:clamp(34px,7vw,64px);line-height:.95;letter-spacing:-.06em;margin:7px 0}.sub{color:var(--muted);max-width:740px;margin:6px 0 0}
+.actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}.btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;border:1px solid #334149;border-radius:9px;background:#11191d;color:#edf3f5;padding:8px 13px;font-weight:800;font-size:12px}
+.btn.primary{background:var(--lime);border-color:var(--lime);color:#070a05}.btn:disabled{opacity:.4;cursor:not-allowed}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0}
+.stat{background:rgba(13,19,22,.9);border:1px solid var(--line);border-radius:12px;padding:13px}.stat b{display:block;font-size:25px;line-height:1.1}.stat small{color:var(--muted)}
+.filters{display:grid;grid-template-columns:minmax(180px,1.5fr) repeat(3,minmax(130px,1fr)) auto;gap:8px;background:rgba(13,19,22,.9);border:1px solid var(--line);border-radius:14px;padding:12px}
+.field{width:100%;min-height:44px;background:#070b0d;border:1px solid #2a383e;color:var(--text);border-radius:8px;padding:9px 11px}
+.status{min-height:22px;color:var(--muted);margin:10px 2px}.results{display:grid;gap:9px}
+.item{display:grid;grid-template-columns:145px minmax(0,1fr) auto;gap:14px;align-items:center;background:rgba(11,16,19,.95);border:1px solid var(--line);border-radius:13px;padding:11px}
+.cover{width:145px;aspect-ratio:16/9;object-fit:cover;background:#172126;border-radius:8px}
+.item h2{font-size:16px;line-height:1.25;margin:0 0 6px}.meta{display:flex;gap:7px;flex-wrap:wrap;color:var(--muted);font-size:11px}
+.tag{display:inline-flex;border:1px solid #334149;border-radius:999px;padding:3px 8px;font-size:10px;color:#b9c7cd}.tag.problem{border-color:#725247;color:#ffb4a7}.tag.ok{border-color:#375b45;color:#9be8b5}.tag.suggested{border-color:#50652e;color:#d9ff3f}
+.excerpt{color:#b3c0c6;font-size:12px;margin:7px 0 0;max-width:760px}.source{display:inline-block;margin-top:6px;color:var(--cyan);font-size:11px}
+.item-actions{display:grid;gap:7px;min-width:120px}.item-actions .btn{min-width:120px}
+.empty{border:1px dashed #425159;border-radius:13px;padding:28px;text-align:center;color:var(--muted)}
+.pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}.pagination small{color:var(--muted)}
+@media(max-width:760px){.filters{grid-template-columns:1fr 1fr}.filters #q{grid-column:1/-1}.item{grid-template-columns:92px minmax(0,1fr);align-items:start}.cover{width:92px}.item-actions{grid-column:2;display:flex;flex-wrap:wrap}.item-actions .btn{min-width:0;flex:1}.stats{grid-template-columns:1fr 1fr 1fr}}
+@media(max-width:460px){.shell{padding:16px 11px 46px}.stats{gap:5px}.stat{padding:10px}.stat b{font-size:20px}.filters{grid-template-columns:1fr}.filters #q{grid-column:auto}.item h2{font-size:14px}.item{gap:9px;padding:9px}}
+</style>
+</head>
+<body>
+<main class="shell">
+<header>
+ <div><div class="eyebrow">BTMEDYA / HABER & MEDYA / EDİTORYAL MASA</div><h1>Haber Taslakları.</h1><p class="sub">Taslak arşivini sayfalı arama, kategori ve kapak kontrolüyle yönetin. Her kayıt editörde açılır; yayın kararı mevcut kaynak, medya hakkı ve SEO güvenlik kapılarından geçer.</p></div>
+ <div class="actions"><a class="btn" href="/admin/">Panel</a><a class="btn primary" href="/admin/editor/">Yeni haber oluştur</a></div>
+</header>
+<section class="stats">
+ <div class="stat"><b id="draftCount">—</b><small>Taslak haber</small></div>
+ <div class="stat"><b id="publishedCount">—</b><small>Yayındaki haber</small></div>
+ <div class="stat"><b id="resultCount">—</b><small>Filtre sonucu</small></div>
+</section>
+<section class="filters" aria-label="Haber filtreleri">
+ <input id="q" class="field" type="search" placeholder="Başlık, slug veya kaynak URL ara…" autocomplete="off">
+ <select id="status" class="field"><option value="draft">Taslaklar</option><option value="published">Yayındaki</option><option value="all">Tümü</option></select>
+ <select id="category" class="field"><option value="">Tüm kategoriler</option></select>
+ <select id="cover" class="field"><option value="">Tüm kapaklar</option><option value="problem">Kapak kontrolü gerekenler</option><option value="ok">Kapak hazır görünenler</option></select>
+ <button id="refresh" class="btn primary" type="button">Ara / yenile</button>
+</section>
+<div id="statusLine" class="status" role="status">Haberler yükleniyor…</div>
+<section id="results" class="results" aria-live="polite"></section>
+<div class="pagination"><button id="prev" class="btn" type="button" disabled>← Önceki</button><small id="pageInfo">—</small><button id="next" class="btn" type="button" disabled>Sonraki →</button></div>
+</main>
+<script>
+(function(){
+ const $=s=>document.querySelector(s),size=30;let offset=0,total=0,loading=false;
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const date=v=>{if(!v)return 'Tarih yok';const d=new Date(v);return Number.isNaN(d.getTime())?String(v):d.toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})};
+ async function req(url){const r=await fetch(url,{credentials:'same-origin',cache:'no-store'});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||('HTTP '+r.status));return d}
+ async function load(){
+  if(loading)return;loading=true;$('#refresh').disabled=true;$('#statusLine').textContent='Haberler getiriliyor…';
+  const p=new URLSearchParams({limit:String(size),offset:String(offset)});
+  const st=$('#status').value,q=$('#q').value.trim(),cat=$('#category').value,cover=$('#cover').value;
+  if(st!=='all')p.set('status',st);else p.set('status','all');
+  if(q)p.set('q',q);if(cat)p.set('category',cat);if(cover)p.set('cover',cover);
+  try{
+   const d=await req('/api/admin/news?'+p.toString()),items=d.items||[];total=Number(d.total||0);
+   $('#draftCount').textContent=Number(d.summary?.draft||0).toLocaleString('tr-TR');
+   $('#publishedCount').textContent=Number(d.summary?.published||0).toLocaleString('tr-TR');
+   $('#resultCount').textContent=total.toLocaleString('tr-TR');
+   const categories=Array.isArray(d.categories)?d.categories:[];
+   const selected=cat;
+   $('#category').innerHTML='<option value="">Tüm kategoriler</option>'+categories.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
+   $('#category').value=selected;
+   $('#results').innerHTML=items.length?items.map(x=>{
+    const image=x.display_cover_url||x.cover_url||'/assets/paylasim/haberler.webp';
+    const coverTag=x.cover_needs_review?'<span class="tag problem">Kapak kontrolü</span>':'<span class="tag ok">Kapak kayıtlı</span>';
+    const suggestion=x.suggested_cover_url?'<span class="tag suggested">Haber özel kapağı hazır</span>':'';
+    const published=x.status==='published';
+    const source=x.source_url?'<a class="source" href="'+esc(x.source_url)+'" target="_blank" rel="noopener noreferrer">Kaynağı doğrula ↗</a>':'<span class="source">Kaynak URL kayıtlı değil</span>';
+    return '<article class="item"><img class="cover" src="'+esc(image)+'" alt="'+esc(x.title||'Haber kapağı')+'" loading="lazy" onerror="this.onerror=null;this.src=&quot;/assets/paylasim/haberler.webp&quot;"><div><h2>'+esc(x.title||'Başlıksız haber')+'</h2><div class="meta"><span class="tag">'+esc(x.category||'Kategori yok')+'</span><span class="tag">'+(published?'Yayında':'Taslak')+'</span>'+coverTag+suggestion+'<span>Güncelleme: '+esc(date(x.updated_at))+'</span></div><p class="excerpt">'+esc(x.excerpt||'Spot henüz girilmedi.')+'</p>'+source+'</div><div class="item-actions"><a class="btn primary" href="/admin/editor/?id='+encodeURIComponent(x.id)+'">Editörde aç</a>'+(published&&x.slug?'<a class="btn" href="/haberler/'+encodeURIComponent(x.slug)+'" target="_blank" rel="noopener">Canlı haberi aç ↗</a>':'')+'</div></article>';
+   }).join(''):'<div class="empty">Bu filtrede haber bulunamadı.</div>';
+   const from=total?offset+1:0,to=Math.min(total,offset+items.length);
+   $('#pageInfo').textContent=from+'–'+to+' / '+total+' haber';
+   $('#prev').disabled=offset<=0;$('#next').disabled=offset+items.length>=total;
+   $('#statusLine').textContent=items.length+' kayıt listelendi. Kayıtları açıp metin, kapak, kaynak ve medya hakkını düzenleyebilirsiniz.';
+  }catch(e){$('#results').innerHTML='<div class="empty">'+esc(e.message)+'</div>';$('#statusLine').textContent='Liste alınamadı.'}
+  finally{loading=false;$('#refresh').disabled=false}
+ }
+ $('#refresh').onclick=()=>{offset=0;load()};
+ $('#prev').onclick=()=>{offset=Math.max(0,offset-size);load()};
+ $('#next').onclick=()=>{offset+=size;load()};
+ $('#q').addEventListener('keydown',e=>{if(e.key==='Enter'){offset=0;load()}});
+ $('#status').onchange=()=>{offset=0;load()};
+ $('#category').onchange=()=>{offset=0;load()};
+ $('#cover').onchange=()=>{offset=0;load()};
+ load();
+})();
+</script>
+</body>
+</html>
