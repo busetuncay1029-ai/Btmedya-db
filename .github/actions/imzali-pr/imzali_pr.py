@@ -21,6 +21,7 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+import urllib.parse
 import time
 
 API = os.environ.get("GITHUB_API_URL", "https://api.github.com")
@@ -147,9 +148,21 @@ def commit_at(onceki: str, eklenen: list[str], silinen: list[str], baslik: str) 
 
 def pr_ac() -> None:
     sahip = REPO.split("/")[0]
-    kod, acik = istek("GET", f"{API}/repos/{REPO}/pulls?state=open&base=main&head={sahip}:{DAL}")
+    sorgu = urllib.parse.urlencode({
+        "state": "open",
+        "base": "main",
+        "head": f"{sahip}:{DAL}",
+    })
+    kod, acik = istek("GET", f"{API}/repos/{REPO}/pulls?{sorgu}")
     if kod == 200 and acik:
-        print(f"Açık PR #{acik[0]['number']} güncellendi.")
+        pr = acik[0]
+        kod_guncelleme, _ = istek("PATCH", f"{API}/repos/{REPO}/pulls/{pr['number']}",
+                                  {"title": PR_BASLIK, "body": PR_GOVDE})
+        if kod_guncelleme == 200:
+            print(f"Açık PR #{pr['number']} güncellendi.")
+        else:
+            print(f"::warning::Açık PR #{pr['number']} güncellenemedi (HTTP {kod_guncelleme}); "
+                  "Yeni imzalı commit dala yazıldı.")
         return
     kod, yanit = istek("POST", f"{API}/repos/{REPO}/pulls",
                        {"title": PR_BASLIK, "head": DAL, "base": "main", "body": PR_GOVDE})
@@ -165,7 +178,21 @@ def main() -> None:
     if not eklenen and not silinen:
         print("Yazılacak değişiklik yok; akış güncel.")
         return
-    taban = subprocess.run(["git", "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    try:
+        subprocess.run(["git", "fetch", "--quiet", "origin", "main"], check=True, capture_output=True)
+        taban = subprocess.run(
+            ["git", "rev-parse", "origin/main"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+    except subprocess.CalledProcessError:
+        taban = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
     dal_hazirla(taban)
     parcalar, parca, boyut = [], [], 0
     for yol in eklenen:
