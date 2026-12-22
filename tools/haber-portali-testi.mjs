@@ -24,9 +24,15 @@ const satirlar = [
 ];
 const env = {
   DB: { prepare: sql => ({ all: async () => ({ results: sql.includes('SELECT n.slug FROM news n JOIN') ? [] : satirlar }), bind() { return this; } }) },
-  ASSETS: { fetch: async (r) => new Response(JSON.stringify(new URL(r.url).pathname === '/data/haber-kapak-kaynagi.json'
-    ? { plakali: 'temsili', 'panel-secimi': 'temsili' }
-    : [{ slug: 'arsiv-haber', title: 'Arşiv', body: ['eski gövde'], published_at: '2024-05-02T10:00:00Z' }]), { headers: { 'content-type': 'application/json' } }) }
+  ASSETS: { fetch: async (r) => {
+    const path = new URL(r.url).pathname;
+    const data = path === '/data/haber-kapak-kaynagi.json'
+      ? { plakali: 'temsili', 'panel-secimi': 'temsili' }
+      : path === '/data/medya-listesi.json'
+        ? [{ path: 'haber-kapak/plakali.webp', id: 'static-plakali' }]
+        : [{ slug: 'arsiv-haber', title: 'Arşiv', body: ['eski gövde'], published_at: '2024-05-02T10:00:00Z' }];
+    return new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json' } });
+  } }
 };
 const al = async q => (await (await worker.fetch(new Request('https://btmedya.com.tr/api/news' + q), env, { waitUntil() {} })).json());
 const tam = await al('?limit=10');
@@ -107,6 +113,21 @@ assert.match(ilgili, /src="\/assets\/haber-kapak\/a-foto\.webp"[^>]*loading="laz
 assert.match(ilgili, /Arşiv fotoğrafı/);
 assert.match(ilgili, /src="\/assets\/kategori-kapak\/spor\.webp"[\s\S]*?BTMEDYA grafik/);
 assert.equal((ilgili.match(/<img/g) || []).length, 2, 'kapaksız ilgili habere görsel basılmamalı');
+ 
+// RICH_V1 body must render as safe HTML, not escaped markup.
+const richPage=renderNewsPage({
+  slug:'rich-govde',title:'Zengin gövde',
+  body:'<!--BTMEDYA_RICH_V1--><p>İlk paragraf</p><figure><img src="https://btmedya.com.tr/assets/haber-kapak/ornek.webp" alt="Örnek" onerror="alert(1)"><figcaption>Fotoğraf künyesi</figcaption></figure><script>alert(1)</script><p>Son paragraf</p>'
+},'https://btmedya.com.tr');
+const richBody=richPage.slice(richPage.indexOf('<div class="article-body">'),richPage.indexOf('</div>',richPage.indexOf('<div class="article-body">')));
+assert.ok(richBody.includes('<p>İlk paragraf</p>'),'rich paragraphs should render as HTML');
+assert.ok(richBody.includes('<figure><img src="https://btmedya.com.tr/assets/haber-kapak/ornek.webp" alt="Örnek" loading="lazy" decoding="async"><figcaption>Fotoğraf künyesi</figcaption></figure>'),'allowed figure and image markup should survive');
+assert.ok(richBody.includes('<p>Son paragraf</p>'),'content after removed scripts should survive');
+assert.ok(!richBody.includes('&lt;p&gt;'),'rich body must not be escaped');
+assert.ok(!richBody.includes('onerror')&&!richBody.includes('alert(1)'),'event handlers and script contents must be removed');
+const plainPage=renderNewsPage({slug:'plain',title:'Düz metin',body:'Birinci paragraf\n\nİkinci paragraf'},'https://btmedya.com.tr');
+assert.ok(plainPage.includes('<p>Birinci paragraf</p><p>İkinci paragraf</p>'),'plain text paragraph behavior should remain');
+
 // API hata/boş sonuç halinde manşet yer tutucuları kalıcı olmamalı; RSS ve arşiv erişilebilir kalmalı.
 assert.ok(betik.includes('function akisYuklenemedi()'), 'akış yedek fonksiyonu eksik');
 assert.ok(betik.includes('href="/rss.xml"'), 'RSS yedek bağlantısı eksik');

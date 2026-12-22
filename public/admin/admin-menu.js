@@ -62,7 +62,7 @@
         '</section>'
       ).join('')+
       '</nav>'+
-      '<div class="bam-sistem" aria-label="Sistem"><a href="/admin/agency-os/">Süpervizör (ana ekran)</a><a href="/admin/site-os/">Site sağlığı</a><a href="/admin/connect/">Bağlantılar</a><a href="/" target="_blank" rel="noopener">Canlı site ↗</a><button type="button" data-bam-cikis>Çıkış</button></div>'+
+      '<div class="bam-sistem" aria-label="Sistem"><a href="/admin/taslaklar/">Haber taslakları</a><a href="/admin/agency-os/">Süpervizör (ana ekran)</a><a href="/admin/site-os/">Site sağlığı</a><a href="/admin/connect/">Bağlantılar</a><a href="/" target="_blank" rel="noopener">Canlı site ↗</a><button type="button" data-bam-cikis>Çıkış</button></div>'+
       '<div class="bam-foot">Aynı kategori yapısı: ana kategori → alt kategori → işlem.</div>'+
     '</div>';
 

@@ -234,6 +234,35 @@ const $=s=>document.querySelector(s),catMenu=$('#catMenu'),catBtn=$('#catMenuBtn
 function setStatus(t,c=''){const x=$('#status');x.textContent=t;x.className='status '+c}
 function slugify(s){return String(s||'haber').toLocaleLowerCase('tr-TR').replace(/ı/g,'i').replace(/ğ/g,'g').replace(/ü/g,'u').replace(/ş/g,'s').replace(/ö/g,'o').replace(/ç/g,'c').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,120)}
 async function req(url,opt={}){const r=await fetch(url,{credentials:'same-origin',...opt});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j}
+
+let editingNewsId=null, editingStatus='draft', currentArchiveNote='', currentOriginalDate='', currentAuthor='';
+function setEditorValue(selector,value){const el=$(selector);if(el)el.value=value==null?'':String(value)}
+async function loadExistingNews(){
+ const params=new URLSearchParams(location.search),id=Number(params.get('id')||0);
+ if(!Number.isSafeInteger(id)||id<=0)return;
+ editingNewsId=id;
+ setStatus('Mevcut haber yükleniyor…');
+ try{
+  const d=await req('/api/admin/news/'+encodeURIComponent(id)),n=d.item||{};
+  editingStatus=n.status==='published'?'published':'draft';
+  currentArchiveNote=String(n.archive_note||'');
+  currentOriginalDate=String(n.original_date||'');
+  currentAuthor=String(n.author||'');
+  setEditorValue('#title',n.title);setEditorValue('#excerpt',n.excerpt);setEditorValue('#slug',n.slug);
+  setEditorValue('#body',n.body);setEditorValue('#source',n.source_url);setEditorValue('#video',n.video_url);
+  setEditorValue('#cover',n.suggested_cover_url||n.display_cover_url||n.cover_url||'');
+  const category=$('#category'),cat=String(n.category||'').trim();
+  if(category&&cat&&!Array.from(category.options).some(o=>o.value===cat)){const option=document.createElement('option');option.value=cat;option.textContent=cat;category.appendChild(option)}
+  if(category&&cat)category.value=cat;
+  const rightsMatch=currentArchiveNote.match(/MEDYA_HAKKI:([a-z0-9_]+)/i);
+  const rights=(rightsMatch&&rightsMatch[1])||n.suggested_media_rights||'';
+  if($('#mediaRights')&&rights)$('#mediaRights').value=rights;
+  if($('#catCurrent'))$('#catCurrent').textContent=cat||'Haber';
+  renderCategoryPolicy();syncLivePreview();scheduleLive();renderPreview();
+  setStatus(editingStatus==='published'?'Yayındaki haber düzenleme için açıldı.':'Taslak düzenleme için açıldı.','ok');
+ }catch(e){setStatus('Haber yüklenemedi: '+e.message,'err')}
+}
+
 const CATEGORY_RULES={
  'Balıkesir':{minWords:250,hook:70,seo:70,label:'Yerel haber · Balıkesir',rule:'İlçe/mahalle, yerel aktör ve somut ayrıntı öncelikli.'},
  'Marmara':{minWords:300,hook:70,seo:70,label:'Bölgesel haber · Marmara',rule:'Bölgesel etki ve Balıkesir bağlantısı mümkünse belirtilmeli.'},
@@ -276,7 +305,29 @@ function taxonomyMeta(label){
  const fall={Balıkesir:['haber','haber-bul','balikesir'],Türkiye:['haber','haber-bul','turkiye'],Dünya:['haber','haber-bul','dunya'],Gündem:['haber','topic','gundem'],Ekonomi:['haber','topic','ekonomi'],Eğitim:['haber','topic','egitim'],Sağlık:['haber','topic','saglik'],Spor:['haber','topic','spor'],'Kültür · Sanat':['haber','topic','kultur-sanat'],Yaşam:['haber','topic','yasam'],'Teknoloji · AI':['haber','topic','teknoloji-ai'],Röportaj:['haber','derinles','roportaj'],'Özel Dosya':['haber','derinles','ozel-dosya'],'AI LAB':['sosyal','digital-growth','ai-automation'],Prodüksiyon:['tanitim','production','foto-video'],Medya:['tanitim','production','foto-video']};
  const x=fall[label]||fall.Gündem;return {taxonomy_path:x[0],taxonomy_group:x[1],taxonomy_item:x[2]};
 }
-async function save(publish=false){const s=seo(),title=val('#title');if(!title)return setStatus('Başlık gerekli.','err');const tx=taxonomyMeta(val('#category'));const payload={title,slug:s.slug,excerpt:val('#excerpt'),body:val('#body'),category:val('#category'),...tx,author:'BTMEDYA Haber Merkezi',cover_url:val('#cover'),media_rights:val('#mediaRights'),video_url:val('#video'),source_url:val('#source'),status:publish?'published':'draft',original_date:new Date().toLocaleDateString('tr-TR'),archive_note:'BTMEDYA AI Editör Masası üzerinden oluşturuldu; kaynak bağlantısı korunur.'};try{const d=await req('/api/admin/news',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});$('#slug').value=d.slug||s.slug;syncLivePreview();setStatus(publish?'Haber yayınlandı ve IndexNow bildirimi başlatıldı.':'Taslak kaydedildi.','ok');renderPreview()}catch(e){setStatus('Kaydetme başarısız: '+e.message,'err')}}
+async function save(publish=false){
+ const s=seo(),title=val('#title');if(!title)return setStatus('Başlık gerekli.','err');
+ const tx=taxonomyMeta(val('#category'));
+ const effectivePublish=publish||editingStatus==='published';
+ const payload={title,slug:s.slug,excerpt:val('#excerpt'),body:val('#body'),category:val('#category'),...tx,
+  author:currentAuthor||'BTMEDYA Haber Merkezi',cover_url:val('#cover'),media_rights:val('#mediaRights'),video_url:val('#video'),
+  source_url:val('#source'),status:effectivePublish?'published':'draft',
+  original_date:currentOriginalDate||new Date().toLocaleDateString('tr-TR'),
+  archive_note:currentArchiveNote||'BTMEDYA AI Editör Masası üzerinden oluşturuldu; kaynak bağlantısı korunur.'};
+ const endpoint=editingNewsId?('/api/admin/news/'+encodeURIComponent(editingNewsId)):'/api/admin/news';
+ const method=editingNewsId?'PATCH':'POST';
+ try{
+  const d=await req(endpoint,{method,headers:{'content-type':'application/json'},body:JSON.stringify(payload)});
+  if(d.slug||s.slug)$('#slug').value=d.slug||s.slug;
+  currentArchiveNote=payload.archive_note;
+  editingStatus=effectivePublish?'published':'draft';
+  syncLivePreview();
+  setStatus(editingNewsId
+    ?(effectivePublish?'Yayındaki haber güncellendi.':'Taslak güncellendi.')
+    :(effectivePublish?'Haber yayınlandı ve IndexNow bildirimi başlatıldı.':'Taslak kaydedildi.'),'ok');
+  renderPreview();
+ }catch(e){setStatus('Kaydetme başarısız: '+e.message,'err')}
+}
 async function aiDraft(){const title=val('#title'),source=val('#source'),text=val('#sourceText')||val('#body');if(!title&&!text)return setStatus('AI taslak için başlık veya kaynak notu girin.','warn');setStatus('AI editoryal taslak hazırlıyor...');try{const d=await req('/api/admin/ai-draft',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({title,source,text,category:val('#category')})});const x=d.draft||{};if(x.title)$('#title').value=x.title;if(x.excerpt)$('#excerpt').value=x.excerpt;if(x.body)$('#body').value=x.body;scheduleLive();setStatus('AI taslak hazır. Kaynak bilgisi korunarak insan kontrolüne bırakıldı.','ok')}catch(e){setStatus('AI taslak kullanılamadı: '+e.message,'err')}}
 async function scan(){setStatus('Kaynak masası taranıyor...');try{const d=await req('/api/admin/news-finder',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({})});$('#sources').innerHTML=(d.items||[]).slice(0,8).map(x=>`<div class="item"><b>${esc(x.title)}</b><small>${esc(x.category||'')}</small><a href="${esc(x.source)}" target="_blank" rel="noopener">${esc(x.source)}</a></div>`).join('')||'<div class="item">Yeni aday bulunamadı.</div>';setStatus((d.count||0)+' yeni kaynak adayı bulundu.','ok')}catch(e){setStatus('Kaynak taraması başarısız: '+e.message,'err')}}
 async function trends(){try{const d=await req('/api/admin/news-intelligence');const items=d.items||d.queue||[];$('#trendList').innerHTML=items.slice(0,10).map(x=>`<div class="item"><strong>${esc(x.title||x.sorgu||x.topic||'Trend')}</strong><small>${esc(x.category||x.source||x.publisher||'')}</small></div>`).join('')||'<div class="item">Aktif trend kuyruğu boş.</div>'}catch(e){$('#trendList').innerHTML='<div class="item"><strong>Trend verisi oturum gerektiriyor.</strong><small>'+esc(e.message)+'</small></div>'}}
@@ -285,5 +336,5 @@ async function social(){const title=val('#title')||'BTMEDYA güncel';const text=
 $('#previewDraft').onclick=()=>{previewMode='draft';$('#previewState').textContent='TASLAK';renderPreview()};$('#previewLive').onclick=()=>{previewMode='live';renderPreview()};
 $('#scan').onclick=scan;$('#draft').onclick=aiDraft;$('#save').onclick=()=>save(false);$('#publish').onclick=()=>{const m=metrics(),s=seo();const target=m.categoryRule.seo;if(!m.categoryReady){setStatus(m.categoryRule.label+' için minimum editoryal eşik karşılanmadı: '+m.words+'/'+m.categoryRule.minWords+' kelime ve '+m.hookScore+'/'+m.categoryRule.hook+' hook gerekiyor.','warn');return}if(s.score<target){setStatus(m.categoryRule.label+' için SEO skoru '+s.score+'/100; hedef '+target+'. Eksikleri tamamlamadan yayın kapısı açılmıyor.','warn');return}const note='Sınıf: '+m.category+' · SEO '+s.score+'/100 · hedef '+target; if(window.confirm('Bu içerik canlıya yayınlanacak. '+note+'. Devam edilsin mi?'))save(true)};$('#trend').onclick=trends;$('#finder').onclick=scan;$('#social').onclick=social;$('#refreshPreview').onclick=renderPreview;
 ['#title','#excerpt','#slug','#body','#cover','#video','#source','#sourceText','#category'].forEach(id=>$(id).addEventListener('input',scheduleLive));
-$('#slug').addEventListener('input',()=>{syncLivePreview();if(previewMode==='live')renderPreview();else renderPreview()});const qp=new URLSearchParams(location.search);if(qp.get('kategori')&&document.querySelector('#category option[value="'+CSS.escape(qp.get('kategori'))+'"]')){$('#category').value=qp.get('kategori');$('#catCurrent').textContent=qp.get('kategori')}system();trends();syncLivePreview();scheduleLive();
+$('#slug').addEventListener('input',()=>{syncLivePreview();if(previewMode==='live')renderPreview();else renderPreview()});const qp=new URLSearchParams(location.search);if(qp.get('kategori')&&document.querySelector('#category option[value="'+CSS.escape(qp.get('kategori'))+'"]')){$('#category').value=qp.get('kategori');$('#catCurrent').textContent=qp.get('kategori')}system();trends();syncLivePreview();scheduleLive();loadExistingNews();
 </script></body></html><!-- SEO live preview is updated by scheduleLive() on every field change. -->

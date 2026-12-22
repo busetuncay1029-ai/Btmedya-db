@@ -14,7 +14,7 @@
 
 // Kapak karesinin kaynagi (data/haber-kapak-kaynagi.json); kategori
 // sayfasindaki etiketlerle ayni.
-const KAPAK_TURU = { gercek: 'Gerçek çekim', arsiv: 'Arşiv fotoğrafı', grafik: 'BTMEDYA grafik', harita: 'Harita', temsili: 'Temsili görsel' };
+const KAPAK_TURU = { gercek: 'Gerçek çekim', arsiv: 'Arşiv fotoğrafı', grafik: 'BTMEDYA grafik', ai: 'BTMEDYA AI görseli', harita: 'Harita', temsili: 'Temsili görsel' };
 const esc = s => String(s ?? '')
   .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
   .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -69,10 +69,77 @@ const ldYaz = o => JSON.stringify(o).replace(/</g,'\\u003c');
    icinde tasiyan kanal kartlari; 4:3'e kirpmak basligi iki yandan kesiyordu.
    Govde: bos satirla ayrilmis paragraflar. HTML girilmisse oldugu gibi
    birakilmaz; panelden gelen metin her zaman kacisli yazilir. */
+const RICH_ALLOWED_TAGS=new Set(['p','br','strong','b','em','i','u','blockquote','ul','ol','li','h2','h3','h4','figure','figcaption','a','img','table','thead','tbody','tr','th','td','hr','pre','code','sup','sub','small','cite','dl','dt','dd']);
+const RICH_DROP_TAGS=new Set(['script','style','iframe','object','embed','svg','math','form','input','button','textarea','select','option','video','audio','source','template','noscript','base','meta','link']);
+const RICH_VOID_TAGS=new Set(['br','img','hr']);
+function richEscape(value){
+  return String(value??'')
+    .replace(/&(?!(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]+);)/gi,'&amp;')
+    .replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function richUrl(value){
+  const u=String(value||'').trim();
+  if(!u || /^(?:javascript|vbscript|data):/i.test(u) || u.startsWith('//')) return '';
+  if(/^https?:\/\//i.test(u) || /^mailto:/i.test(u) || (u.startsWith('/') && !u.startsWith('//'))) return u;
+  return '';
+}
+function sanitizeRichHtml(html){
+  const source=String(html||'').replace(/<!--\s*BTMEDYA_RICH_V1\s*-->/gi,'');
+  const tokens=source.match(/<!--[\s\S]*?-->|<![^>]*>|<\/?[a-zA-Z][^>]*>|[^<]+|</g)||[];
+  const stack=[]; const blocked=[];
+  let out='';
+  for(const token of tokens){
+    if(token.startsWith('<!--')||/^<!/i.test(token)) continue;
+    const m=token.match(/^<\s*(\/?)\s*([a-z][a-z0-9-]*)([\s\S]*?)>$/i);
+    if(!m){ if(!blocked.length) out+=richEscape(token); continue; }
+    const closing=Boolean(m[1]),tag=m[2].toLowerCase(),attrs=m[3]||'';
+    if(blocked.length){
+      if(!closing && RICH_DROP_TAGS.has(tag)) blocked.push(tag);
+      else if(closing && blocked[blocked.length-1]===tag) blocked.pop();
+      continue;
+    }
+    if(RICH_DROP_TAGS.has(tag)){ if(!closing) blocked.push(tag); continue; }
+    if(!RICH_ALLOWED_TAGS.has(tag)) continue;
+    if(closing){
+      const index=stack.lastIndexOf(tag);
+      if(index>=0) while(stack.length>index) out+='</'+stack.pop()+'>';
+      continue;
+    }
+    let clean='';
+    const attrRe=/([a-zA-Z][a-zA-Z0-9:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+))/g;
+    let a;
+    while((a=attrRe.exec(attrs))){
+      const name=a[1].toLowerCase(),value=a[2]??a[3]??a[4]??'';
+      if(name==='href'&&tag==='a'){
+        const safe=richUrl(value);if(safe)clean+=' href="'+richEscape(safe)+'"';
+      }else if(name==='src'&&tag==='img'){
+        const safe=richUrl(value);if(safe)clean+=' src="'+richEscape(safe)+'"';
+      }else if((name==='alt'||name==='title')&&['a','img','th','td','figure','figcaption'].includes(tag)){
+        clean+=' '+name+'="'+richEscape(value.slice(0,500))+'"';
+      }else if((name==='width'||name==='height')&&tag==='img'){
+        const num=Number(value);if(Number.isInteger(num)&&num>0&&num<=4000)clean+=' '+name+'="'+num+'"';
+      }else if((name==='colspan'||name==='rowspan')&&(tag==='th'||tag==='td')){
+        const num=Number(value);if(Number.isInteger(num)&&num>0&&num<=20)clean+=' '+name+'="'+num+'"';
+      }
+    }
+    if(tag==='a'&&/\bhref=/i.test(clean)&&/^https?:\/\//i.test(clean.replace(/^.*?href="([^"]*)".*$/i,'$1')))clean+=' rel="noopener noreferrer"';
+    if(tag==='img'){
+      if(!/\bsrc="/i.test(clean))continue;
+      clean+=' loading="lazy" decoding="async"';
+    }
+    out+='<'+tag+clean+'>';
+    if(!RICH_VOID_TAGS.has(tag))stack.push(tag);
+  }
+  while(stack.length)out+='</'+stack.pop()+'>';
+  return out;
+}
 function govde(body){
   const t=String(body||'').trim();
-  if(!t) return '';
-  return t.split(/\n{2,}/).map(p=>`<p>${esc(p.trim()).replace(/\n/g,'<br>')}</p>`).join('');
+  if(!t)return '';
+  const rich=/<!--\s*BTMEDYA_RICH_V1\s*-->/i.test(t)||/<(?:p|figure|h[2-4]|ul|ol|blockquote|table|img|a)\b/i.test(t);
+  if(rich)return sanitizeRichHtml(t);
+  return t.split(/\n{2,}/).map(p=>'<p>'+esc(p.trim()).replace(/\n/g,'<br>')+'</p>').join('');
 }
 
 export function renderNewsPage(n, origin, vlib, related=[]){
@@ -215,6 +282,16 @@ ${ldYaz(videoLd)}
 <link rel="stylesheet" href="/kategori-menu.css?v=20261011-v4c">
 <link rel="stylesheet" href="/tipografi-v2.css?v=20261006-1">
 <script src="/kategori-menu.js?v=20261011-v4c" defer></script>
+<script>
+document.addEventListener('error',function(event){
+  var img=event.target;
+  if(!img||img.tagName!=='IMG'||!String(img.getAttribute('src')||'').includes('/gorsel/otomasyon/'))return;
+  if(img.dataset.neutralFallback==='1')return;
+  img.dataset.neutralFallback='1';img.src='/assets/paylasim/haberler.webp';img.alt='BTMEDYA genel haber görseli — temsili';
+  var figure=img.closest('figure');
+  if(figure){var caption=figure.querySelector('figcaption');if(caption)caption.textContent='BTMEDYA · Genel haber görseli (temsili)';var badge=figure.querySelector('span');if(badge)badge.textContent='Temsili görsel';}
+},true);
+</script>
 </head>
 <body>
 <a class="skip-link" href="#main">İçeriğe geç</a>
@@ -307,6 +384,9 @@ document.querySelectorAll('.yt-lite').forEach(function(el){
     el.replaceChildren(f);
   });
 });
+/* R2'de bulunamayan eski otomasyon görsellerinde gerçek fotoğraf yerine
+   açıkça temsili olduğu belirtilen nötr BTMEDYA haber görselini göster. */
+
 </script>
 <script src="/editorial-cover-system.js?v=20261004-1" defer></script>
 <script src="/olcum.js?v=20261003-2" defer></script><script src="/yonetim-cubugu.js?v=20261011-1" defer></script></body>
