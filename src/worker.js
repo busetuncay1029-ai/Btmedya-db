@@ -2227,6 +2227,36 @@ async function ensureD1ReadIndexes(env){
   }
 }
 
+const ARCHIVE_PAGE_CACHE_INVALIDATION_KEY='news:archive-page-cache-invalidation:v1';
+async function invalidateStaticArchivePageCaches(env){
+  if(!env.KV||!env.ASSETS) return {ok:false,reason:'KV/ASSETS binding missing'};
+  try{if(await env.KV.get(ARCHIVE_PAGE_CACHE_INVALIDATION_KEY)) return {ok:true,already:true};}catch{}
+  try{
+    const response=await env.ASSETS.fetch(new Request(new URL('/data/haberler.json','https://btmedya.com.tr')));
+    if(!response.ok) throw new Error('static news archive unavailable: HTTP '+response.status);
+    const archive=await response.json();
+    const slugs=(Array.isArray(archive)?archive:[]).map(x=>String(x?.slug||'')).filter(Boolean);
+    let deleted=0;
+    for(let i=0;i<slugs.length;i+=12){
+      const batch=slugs.slice(i,i+12);
+      const results=await Promise.all(batch.map(async slug=>{
+        await Promise.all([
+          env.KV.delete('public-news-page:v3:'+slug),
+          env.KV.delete('public-news-page-stale:v3:'+slug)
+        ]);
+        return 2;
+      }));
+      deleted+=results.reduce((sum,count)=>sum+count,0);
+    }
+    await env.KV.put(ARCHIVE_PAGE_CACHE_INVALIDATION_KEY,JSON.stringify({at:new Date().toISOString(),articles:slugs.length,keysDeleted:deleted}));
+    console.log('[archive-cache] refreshed stale HTML for static archive',JSON.stringify({articles:slugs.length,keysDeleted:deleted}));
+    return {ok:true,articles:slugs.length,keysDeleted:deleted};
+  }catch(error){
+    console.warn('[archive-cache] invalidation deferred:',String(error?.message||error).slice(0,220));
+    return {ok:false,error:String(error?.message||error).slice(0,220)};
+  }
+}
+
 const ARCHIVE_CORRECTION_SYNC_KEY='news:archive-corrections-sync:v1:complete';
 const ARCHIVE_CORRECTION_RETRY_KEY='news:archive-corrections-sync:v1:retry-after';
 const ARCHIVE_SOURCE_FIX_SLUGS=[
@@ -2350,6 +2380,10 @@ export default { async scheduled(controller, env, ctx){
   // Curated archive fixes are copied to matching published D1 rows once.
   // Failed attempts back off until the daily free quota opens again.
   await syncCuratedArchiveCorrections(env);
+  // Drop stale rendered HTML for the 34 static archive stories so source,
+  // excerpt and copy fixes can be served from the corrected repository asset
+  // even while D1's daily quota is unavailable.
+  await invalidateStaticArchivePageCaches(env);
   // Store a bounded, last-good copy of published articles in KV. This keeps
   // article pages and sitemap links resolvable if the daily D1 free quota is
   // exhausted later in the day.
