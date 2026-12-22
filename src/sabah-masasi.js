@@ -29,6 +29,7 @@ const RAPOR = 'sabah:son';
    ("4-1'lık"). Model değişikliği kalite denetimiyle birlikte kodda yapılır. */
 const MODEL = '@cf/openai/gpt-oss-120b';
 const FALLBACK_MODEL = '@cf/openai/gpt-oss-20b';
+const GEMINI_MODEL = 'gemini-3.8-flash';
 const VARSAYILAN = Object.freeze({
   etkin: true,
   otomatikYayin: true,
@@ -155,8 +156,10 @@ export async function sabahAyarlari(env) {
     // Güvenli, kaynak doğrulamalı içerikler otomatik yayınlanabilir; hassas,
     // tanıtım ve denetimden kalmış içerikler kategoriIsle içinde taslak kalır.
     otomatikYayin: env.BTMEDYA_AUTO_PUBLISH === 'true' || a.otomatikYayin === true,
-    model: env.AI_PRIMARY_MODEL || MODEL,
-    fallbackModel: env.AI_FALLBACK_MODEL || FALLBACK_MODEL,
+    // Gemini anahtarı mevcutsa birincil motor Gemini; Workers AI yedektir.
+    provider: env.GEMINI_API_KEY ? 'gemini' : 'cloudflare-workers-ai',
+    model: env.GEMINI_API_KEY ? (env.GEMINI_MODEL_ID || GEMINI_MODEL) : (env.AI_PRIMARY_MODEL || MODEL),
+    fallbackModel: env.GEMINI_API_KEY ? (env.AI_PRIMARY_MODEL || MODEL) : (env.AI_FALLBACK_MODEL || FALLBACK_MODEL),
     gunlukAzami: Math.max(1, Math.min(8, Number(a.gunlukAzami) || 8)),
     // Boş seçim "hiçbiri" değil "hepsi" sayılır: yanlışlıkla boşaltılan
     // liste sabah akışını sessizce durdurmasın.
@@ -619,7 +622,47 @@ export async function kapakMetinleriOku(env) {
   } catch { return {}; }  // tablo henüz yoksa
 }
 
-/* ---------- İddia doğrulaması (Workers AI) ---------- */
+/* Gemini Developer API adapter. API anahtarı yalnızca x-goog-api-key
+   başlığında taşınır; URL'ye veya loglara yazılmaz. Sistem talimatı ayrı
+   systemInstruction alanına aktarılır; önceki model turları kullanıcı bağlamında etiketlenir. */
+export async function geminiIstek(env, model, payload, fetcher = fetch) {
+  if (!env.GEMINI_API_KEY) throw new Error('Gemini API anahtarı yapılandırılmamış');
+  const messages = Array.isArray(payload?.messages) ? payload.messages : [];
+  const systemText = messages.filter(m => m?.role === 'system')
+    .map(m => String(m.content || '')).filter(Boolean).join('\n\n');
+  // Gemini 3.8 çok turlu geçmişte önceden doldurulmuş model turlarını
+  // istemediğinden önceki taslakları etiketli kullanıcı bağlamına dönüştür.
+  const conversationText = messages.filter(m => m?.role !== 'system')
+    .map(m => (m?.role === 'assistant' ? 'ÖNCEKİ MODEL TASLAĞI:' : 'İSTEK / KAYNAK:')
+      + '\n' + String(m?.content || '')).filter(Boolean).join('\n\n');
+  const contents = conversationText ? [{ role: 'user', parts: [{ text: conversationText }] }] : [];
+  if (!contents.length) throw new Error('Gemini isteği için mesaj içeriği yok');
+  const maxOutputTokens = Math.max(1, Math.min(8192, Math.trunc(Number(payload?.max_tokens) || 4000)));
+  const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(String(model || GEMINI_MODEL)) + ':generateContent';
+  const response = await fetcher(endpoint, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+    body: JSON.stringify({
+      ...(systemText ? { systemInstruction: { parts: [{ text: systemText }] } } : {}),
+      contents,
+      generationConfig: { maxOutputTokens, responseMimeType: 'application/json' }
+    }),
+    signal: AbortSignal.timeout(45000)
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error('Gemini API isteği başarısız (HTTP ' + response.status + ')');
+  const text = (data?.candidates?.[0]?.content?.parts || []).map(p => String(p?.text || '')).filter(Boolean).join('\n').trim();
+  if (!text) throw new Error('Gemini API metin içermeyen yanıt döndürdü');
+  return { response: text, modelVersion: String(data?.modelVersion || model || GEMINI_MODEL) };
+}
+
+async function modelIstek(env, model, payload) {
+  if (String(model || '').startsWith('gemini-')) return geminiIstek(env, model, payload);
+  if (!env.AI) throw new Error('Cloudflare Workers AI bağlaması (AI) yok');
+  return env.AI.run(model, payload);
+}
+
+/* ---------- İddia doğrulaması (Gemini / Workers AI) ---------- */
 /* 6 Ekim: Fenerbahçe haberinde "Ethan Mbappe Real Madrid altyapısında
    başladı" yazdık; kaynakta Real Madrid ağabeyin kulübü, oyuncunun
    altyapısı PSG'ydi. Ad denetimi geçti çünkü ad kaynakta vardı: yanlış olan
@@ -638,7 +681,7 @@ export const DOGRULAMA_YONERGESI = [
 export async function iddiaDenetimi(env, model, y, kaynakMetin) {
   const taslak = [y.baslik, y.spot, ...(y.paragraflar || [])].join('\n');
   try {
-    const r = await env.AI.run(model, {
+    const r = await modelIstek(env, model, {
       messages: [
         { role: 'system', content: DOGRULAMA_YONERGESI },
         { role: 'user', content: 'KAYNAK METİN:\n' + String(kaynakMetin).slice(0, 9000) + '\n\nTASLAK:\n' + taslak }
@@ -662,12 +705,12 @@ function workersAiKotaHatasi(error) {
 
 async function aiCalistir(env, model, fallbackModel, payload) {
   try {
-    return { yanit: await env.AI.run(model, payload), model };
+    return { yanit: await modelIstek(env, model, payload), model };
   } catch (error) {
-    // Fallback aynı Workers AI hesabının kotasını paylaşır. Kota dolduysa
-    // ikinci çağrı yapılmaz; içerik güvenli yeniden denemeye bırakılır.
+    // Gemini erişimi kesilirse Workers AI'ye döneriz. Workers AI günlük
+    // kotası doluysa ikinci model çağrısı yapılmaz; içerik taslakta kalır.
     if (!fallbackModel || fallbackModel === model || workersAiKotaHatasi(error)) throw error;
-    return { yanit: await env.AI.run(fallbackModel, payload), model: fallbackModel };
+    return { yanit: await modelIstek(env, fallbackModel, payload), model: fallbackModel };
   }
 }
 
@@ -983,7 +1026,7 @@ export async function kategoriIsle(env, { kat, adaylar = [], ayar, kuru = false,
 
 async function kategoriYaz(env, ayar, { kat, o, kaynak, kayit, son = [] }, deneme, rapor) {
   try {
-    if (!env.AI) throw new Error('Workers AI bağlaması (AI) yok');
+    if (!env.GEMINI_API_KEY && !env.AI) throw new Error('Gemini API anahtarı ve Workers AI yedeği yapılandırılmamış');
     const y = await yaz(env, ayar, kaynak, kat.kategori);
     const { rakam: rd, ad, kalite } = y.denetim;
     const iddia = y.denetim.iddia || { gecti: false, desteksiz: [], hata: 'iddia doğrulaması çalışmadı (önceki denetimler geçmedi)' };
