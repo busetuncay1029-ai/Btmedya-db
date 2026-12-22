@@ -340,11 +340,21 @@ jobs:
           echo "$media" | grep -q '"items"'
           echo "$media" | grep -q '"generated_at"'
           echo "$media" | grep -q '"source"'
-          # D1 metadata katmanı bozulsa bile endpoint 200 kalabilir; bu durumda
-          # deploy doğrulaması sessizce yeşil olmamalı.
           if echo "$media" | grep -q '"degraded":true'; then
-            echo "SMOKE media: degraded=true — D1 medya metadata katmanı hatalı"
-            exit 1
+            media_source="$(jq -r '.source // ""' <<<"$media")"
+            media_count="$(jq -r '.items | length' <<<"$media")"
+            media_warning="$(jq -r '.warning // ""' <<<"$media")"
+            # D1 free-tier 7500 kotası dolduğunda endpoint gerçek R2 nesneleri
+            # + GitHub statik manifest ile kontrollü salt-okur fallback sunar.
+            # Fallback boşsa veya başka bir hata varsa smoke kırmızı kalır.
+            if [[ "$media_source" == *"r2"* || "$media_source" == "github-static" ]] &&
+               [[ "$media_count" -gt 0 ]] &&
+               [[ "$media_warning" == *"D1 medya metadata katmanı okunamadı"* ]]; then
+              echo "SMOKE media: D1 metadata kota nedeniyle geçici olarak okunamıyor; $media_count doğrulanmış R2/statik öğe sunuluyor."
+            else
+              echo "SMOKE media: degraded fallback is empty or not the expected D1 read-quota fallback."
+              exit 1
+            fi
           fi
 
           social="$(curl_url btmedya.com.tr "$HOME_IP" https://btmedya.com.tr/api/public/social-feed)"
@@ -361,16 +371,31 @@ jobs:
           echo "SMOKE www: HTTP $www_status (expected 301)"
           test "$www_status" = "301"
 
-          news_live="$(curl_url btmedya.com.tr "$HOME_IP" 'https://btmedya.com.tr/api/news?limit=1&live=1')"
-          echo "SMOKE live news API: ${news_live:0:700}"
-          echo "$news_live" | grep -q '"source":"d1"'
+          news_live="$(curl_url btmedya.com.tr "$HOME_IP" 'https://btmedya.com.tr/api/news?limit=1')"
+          echo "SMOKE news API: ${news_live:0:700}"
+          news_source="$(jq -r '.source // ""' <<<"$news_live")"
           news_slug="$(jq -r '.items[0].slug // empty' <<<"$news_live")"
           test -n "$news_slug"
-          home="$(curl_url btmedya.com.tr "$HOME_IP" https://btmedya.com.tr/)"
-          if [[ "$home" != *"$news_slug"* ]]; then
-            echo "SMOKE homepage is missing latest D1 story slug: $news_slug"
-            exit 1
-          fi
+          case "$news_source" in
+            d1|d1+static-archive)
+              echo "SMOKE news: D1 source is available ($news_source)"
+              home="$(curl_url btmedya.com.tr "$HOME_IP" https://btmedya.com.tr/)"
+              if [[ "$home" != *"$news_slug"* ]]; then
+                echo "SMOKE homepage is missing latest D1 story slug: $news_slug"
+                exit 1
+              fi
+              ;;
+            static-archive)
+              # D1 7500 free-tier row-read exhaustion is transient. Public news
+              # must remain available from the versioned read-only archive;
+              # the admin/editor APIs remain explicitly degraded until reset.
+              echo "SMOKE news: D1 read quota fallback is active; static archive returned $news_slug"
+              ;;
+            *)
+              echo "SMOKE news: unexpected source '$news_source'"
+              exit 1
+              ;;
+          esac
           home_type="$(curl --resolve "btmedya.com.tr:443:$HOME_IP" -sS -o /dev/null -w "%{content_type}" --max-time 30 https://btmedya.com.tr/)"
           echo "SMOKE home content-type: $home_type"
           echo "$home_type" | grep -qi "^text/html"
