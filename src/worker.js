@@ -1909,9 +1909,6 @@ const SITE_SLOT_VARSAYILAN={
 /* Kasa kaydinin sitede nereden servis edildigi. static/ onekli kayitlar
    depodaki public/assets dosyalarina isaret eder; R2'de nesneleri yoktur. */
 const STATIK_ONEK='static/';
-const R2_HABER_KAPAK_ALLOWLIST=new Set([
-  'balikesir-itfaiyesine-8-yeni-arac-katildi'
-]);
 function medyaAdresi(key){
   const k=String(key||'');
   return k.startsWith(STATIK_ONEK) ? '/assets/'+k.slice(STATIK_ONEK.length) : '/pub/'+encodeURIComponent(k);
@@ -1980,8 +1977,6 @@ function kapakSec(n,kapaklar){
   const c=String(n.cover_url||'');
   const cPath=c.replace(/^https?:\/\/btmedya\.com\.tr/i,'').split(/[?#]/)[0];
   const slug=String(n.slug||'').toLowerCase();
-  const r2GeneratedCover=cPath.match(/^\/gorsel\/haber-kapak\/([a-z0-9-]+)\.webp$/i);
-  if(r2GeneratedCover&&R2_HABER_KAPAK_ALLOWLIST.has(r2GeneratedCover[1].toLowerCase())) return c;
   const kapakDosya=cPath.match(/^\/assets\/haber-kapak\/([a-z0-9-]+)\.(?:webp|svg|png|jpe?g|avif)$/i);
   const dosyaSlug=kapakDosya?.[1].toLowerCase()||'';
   const yil=String(n.published_at||n.original_date||'').slice(0,4);
@@ -2278,7 +2273,9 @@ const ARCHIVE_SOURCE_FIX_SLUGS=[
   'beydonoglu-yaprak-satarken-festival-yonetiyor'
 ];
 const ARCHIVE_COVER_FIXES=[
-  'balikesir-itfaiyesine-8-yeni-arac-katildi'
+  'balikesir-itfaiyesine-8-yeni-arac-katildi',
+  'edremit-altinkum-kanalizasyon-altyapi-yatirimi',
+  'balikesir-tarim-ve-hayvancilik-fuari-kapilarini-acti'
 ];
 const ARCHIVE_COPY_FIX_SLUGS=[
   'balikesir-de-kira-fiyatlarinda-30-artis-bekleniyor',
@@ -2584,16 +2581,14 @@ export default { async scheduled(controller, env, ctx){
   /* Sabah Masası'nın R2'ye kopyaladığı lisanslı temsili fotoğraflar.
      Yalnız otomasyon/ önekine izin verilir; kasadaki diğer dosyalar
      "Siteye ekle" onayı olmadan buradan açılamaz. */
-  if(url.pathname.startsWith('/gorsel/') && (request.method==='GET'||request.method==='HEAD')){
+  if(url.pathname.startsWith('/gorsel/otomasyon/') && (request.method==='GET'||request.method==='HEAD')){
     let key='';
     try{ key=decodeURIComponent(url.pathname.slice('/gorsel/'.length)); }catch{ return text('Bulunamadı',404); }
-    const automation=key.match(/^otomasyon\/(?:[a-z0-9-]+\/)?[a-z0-9-]+\.(jpg|jpeg|png|webp|svg)$/i);
-    const generatedCover=key.match(/^haber-kapak\/([a-z0-9-]+)\.webp$/i);
-    const allowedCover=Boolean(generatedCover&&R2_HABER_KAPAK_ALLOWLIST.has(generatedCover[1].toLowerCase()));
-    if((!automation&&!allowedCover)||!env.MEDIA) return text('Bulunamadı',404);
+    const match=key.match(/^otomasyon\/(?:[a-z0-9-]+\/)?[a-z0-9-]+\.(jpg|jpeg|png|webp|svg)$/i);
+    if(!match || !env.MEDIA) return text('Bulunamadı',404);
     const obj=await env.MEDIA.get(key);
     if(!obj) return new Response('Görsel bulunamadı',{status:404,headers:{'content-type':'text/plain; charset=utf-8','cache-control':'no-store','x-btmedya-cover':'missing'}});
-    const ext=(key.match(/\.([a-z0-9]+)$/i)||[])[1].toLowerCase();
+    const ext=match[1].toLowerCase();
     const mime={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',svg:'image/svg+xml'}[ext];
     return new Response(request.method==='HEAD'?null:obj.body,{headers:{
       'content-type':mime,'cache-control':'public, max-age=604800','access-control-allow-origin':'*',
