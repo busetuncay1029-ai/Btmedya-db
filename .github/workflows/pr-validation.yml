@@ -37,6 +37,22 @@ jobs:
 
           node --check src/worker.js
           node --check src/autopilot.js
+          node --check src/news-page.js
+          node --check public/admin/admin-menu.js
+          test -s public/admin/taslaklar/index.html
+          python3 - <<'PY'
+          import pathlib, re, subprocess, tempfile
+          for name in ["public/admin/editor/index.html", "public/admin/taslaklar/index.html"]:
+              html = pathlib.Path(name).read_text(encoding="utf-8")
+              for attrs, source in re.findall(r"<script([^>]*)>(.*?)</script>", html, flags=re.I | re.S):
+                  if not source.strip() or re.search(r"application/ld\\+json", attrs, flags=re.I):
+                      continue
+                  with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
+                      f.write(source)
+                      path = f.name
+                  subprocess.run(["node", "--check", path], check=True)
+          print("EDITOR_AND_DRAFTS_INLINE_JS_CHECKED")
+          PY
           node tools/autopilot-balikesir-category.test.mjs
           node --check src/news-intelligence.js
           node tools/news-source-extraction-cleanup.test.mjs
