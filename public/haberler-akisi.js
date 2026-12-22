@@ -377,8 +377,10 @@
 
   /* API hata verir veya kapakli guncel haber bulunamazsa yukleniyor yazisini sonsuza dek birakma.
      RSS ve arsiv, ziyaretcinin haberlere ulasmasi icin saglam bir cikis yolu sunar. */
-  function akisYuklenemedi() {
-    var mesaj = '<p class="hm-bos">Güncel haber akışı şu anda alınamıyor. <a href="/rss.xml">RSS akışını aç</a> veya <a href="/haberler/">haber arşivine göz at</a>.</p>';
+  function akisYuklenemedi(temizBos) {
+    var mesaj = temizBos
+      ? '<p class="hm-bos">Son 14 gün içinde doğrulanmış yeni yayın bulunamadı. Eski haberler güncelmiş gibi gösterilmiyor. <a href="/rss.xml">RSS akışını aç</a> veya <a href="/haberler/">haber arşivine göz at</a>.</p>'
+      : '<p class="hm-bos">Güncel haber akışı şu anda alınamıyor. <a href="/rss.xml">RSS akışını aç</a> veya <a href="/haberler/">haber arşivine göz at</a>.</p>';
     ['[data-hm-manset-balikesir]', '[data-hm-manset-turkiye]'].forEach(function (secici) {
       var yer = kok.querySelector(secici);
       if (yer && yer.querySelector('.hm-yedek')) yer.innerHTML = mesaj;
@@ -398,7 +400,7 @@
     // sayılar menüye bu olayla geçer ve bölüm adının yanında görünür.
     var sayilar = { tumu: yayinda.length, ilce: {} };
     ['balikesir', 'turkiye', 'dunya', 'gundem', 'ekonomi', 'kultur', 'egitim', 'saglik', 'spor', 'teknoloji', 'yasam'].forEach(function (k) { sayilar[k] = sayi(k); });
-    yayinda.forEach(function (n) { if (n._kat === 'balikesir') Object.keys(ILCELER).forEach(function (a) { if (ilcede(n, a)) sayilar.ilce[a] = (sayilar.ilce[a] || 0) + 1; }); });
+    guncel.forEach(function (n) { if (n._kat === 'balikesir') Object.keys(ILCELER).forEach(function (a) { if (ilcede(n, a)) sayilar.ilce[a] = (sayilar.ilce[a] || 0) + 1; }); });
     window.btHaberSayilari = sayilar;
     document.dispatchEvent(new CustomEvent('bt:haber-sayilari'));
   }
@@ -427,10 +429,14 @@
       var g = await zamanAsimliFetch('/data/haber-kapak-kaynagi.json', { headers: { Accept: 'application/json' } }, 5000);
       if (g.ok) gorselTuru = await g.json();
     } catch (e) { /* künye isteği başarısızsa etiket varsayılana düşer */ }
-    // Arşiv (2024) aşağıda statik bölümde; akış yalnız güncel yayınları alır.
+    // Güncel haber akışı: yayın tarihi zorunlu, gelecek tarihleri ve 14 günden eski kayıtları dışarıda tut.
     var yayinda = (Array.isArray(veri.items) ? veri.items : []).filter(function (n) { return n.status === 'published'; });
-    var guncel = yayinda.filter(function (n) { return n.cover_url && String(n.published_at || '') >= '2026'; });
-    if (!guncel.length) { akisYuklenemedi(); return; }
+    var simdi = Date.now(), azamiYas = 14 * 24 * 60 * 60 * 1000;
+    var guncel = yayinda.filter(function (n) {
+      var tarih = Date.parse(String(n.published_at || ''));
+      return Number.isFinite(tarih) && tarih <= simdi + 5 * 60 * 1000 && simdi - tarih <= azamiYas;
+    });
+    if (!guncel.length) { akisYuklenemedi(true); return; }
     // Kategori kimliği sunucudan gelir (src/kategori-sistemi.js). Yerel
     // sınıflandırıcı yalnız alan yoksa (eski önbellek, statik yedek) devreye girer.
     yayinda.forEach(function (n) {
@@ -453,7 +459,7 @@
     // Bloğu boş kalan kategoriye sürmanşet dışındaki en yeni haberleri ver; yine de tekrar etme.
     KATEGORILER.forEach(function (k) { if (!gruplar[k[0]].length) gruplar[k[0]] = kalan.filter(function (n) { return n._kat === k[0] && surler.indexOf(n) < 0; }); });
 
-    sayilariYayinla(yayinda);
+    sayilariYayinla(guncel);
     serit(guncel);
     akis(guncel.slice(0, 12));
     manset(guncel);
