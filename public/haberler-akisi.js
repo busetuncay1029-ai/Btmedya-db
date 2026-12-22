@@ -400,7 +400,7 @@
     // sayılar menüye bu olayla geçer ve bölüm adının yanında görünür.
     var sayilar = { tumu: yayinda.length, ilce: {} };
     ['balikesir', 'turkiye', 'dunya', 'gundem', 'ekonomi', 'kultur', 'egitim', 'saglik', 'spor', 'teknoloji', 'yasam'].forEach(function (k) { sayilar[k] = sayi(k); });
-    guncel.forEach(function (n) { if (n._kat === 'balikesir') Object.keys(ILCELER).forEach(function (a) { if (ilcede(n, a)) sayilar.ilce[a] = (sayilar.ilce[a] || 0) + 1; }); });
+    yayinda.forEach(function (n) { if (n._kat === 'balikesir') Object.keys(ILCELER).forEach(function (a) { if (ilcede(n, a)) sayilar.ilce[a] = (sayilar.ilce[a] || 0) + 1; }); });
     window.btHaberSayilari = sayilar;
     document.dispatchEvent(new CustomEvent('bt:haber-sayilari'));
   }
@@ -439,7 +439,7 @@
     if (!guncel.length) { akisYuklenemedi(true); return; }
     // Kategori kimliği sunucudan gelir (src/kategori-sistemi.js). Yerel
     // sınıflandırıcı yalnız alan yoksa (eski önbellek, statik yedek) devreye girer.
-    yayinda.forEach(function (n) {
+    guncel.forEach(function (n) {
       n._kat = AD[n.kategori_anahtari] ? n.kategori_anahtari : kategori(n);
       n._ikincil = Array.isArray(n.kategori_ikincil) ? n.kategori_ikincil.filter(function (x) { return AD[x]; }) : [];
       n._alt = n.kategori_alt || '';
