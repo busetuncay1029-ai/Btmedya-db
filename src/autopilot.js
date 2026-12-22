@@ -646,11 +646,15 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
     const sensitive=sensitiveText(candidate.title,String(candidate.excerpt||"")+" "+String(candidate.article_text||""));
     const category=categoryFor(candidate);
     const tier=String(candidate.source_tier||"discovery");
+    // Local Balıkesir reporting always remains an editor-review item, even
+    // if a stale KV policy accidentally removes Yerel from its approval list.
+    const localRequiresApproval=category==="Yerel";
     let auto=(policy.autoPublish || env.BTMEDYA_AUTO_PUBLISH==='true') &&
       candidate.score>=policy.autoPublishMinScore &&
       policy.autoPublishCategories.includes(category) &&
       policy.autoPublishSourceTiers.includes(tier) &&
       !policy.approvalRequiredCategories.includes(category) &&
+      !localRequiresApproval &&
       !sensitive;
     if(policy.neverAutoPublishSensitive && sensitive) auto=false;
 
