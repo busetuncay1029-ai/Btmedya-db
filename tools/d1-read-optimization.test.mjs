@@ -18,6 +18,9 @@ assert.match(worker,/ARCHIVE_COPY_FIX_SLUGS/,"verified copy rewrites must have a
 assert.match(worker,/UPDATE news SET source_url=\? WHERE slug=\? AND status='published'/,"source updates must only touch published news rows");
 assert.match(worker,/UPDATE news SET excerpt=\?,body=\?,updated_at=\? WHERE slug=\? AND status='published'/,"copy updates must only touch published news rows");
 assert.match(worker,/news:archive-corrections-sync:v1:complete/,"archive-to-D1 sync must be idempotent");
+assert.match(worker,/invalidateStaticArchivePageCaches\(env\)/,"scheduled job must remove stale article HTML cache for corrected static archive pages");
+assert.match(worker,/public-news-page-stale:v3:/,"stale article HTML cache key must be invalidated");
+assert.match(worker,/news:archive-page-cache-invalidation:v1/,"article cache invalidation must run once");
 assert.match(worker,/news:published-snapshot:v1:last-good/,"published article fallback snapshot must use a stable KV key");
 assert.match(worker,/newsLookupFailed/,"article pages must use KV snapshot only after failed D1 lookup");
 assert.match(worker,/readPublishedNewsSnapshot\(env\)/,"article and sitemap routes must read the last-good snapshot");
