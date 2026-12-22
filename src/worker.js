@@ -2495,6 +2495,7 @@ export default { async scheduled(controller, env, ctx){
   function htmlKac(s){
     return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   }
+  // Güncel kategori akışı 14 günlük yayın penceresi kullanır; tarih yoksa haber arşivde kalır, manşete çıkmaz.
   const HABER_AKISI_MAX_YAS_MS=14*24*60*60*1000;
   function haberAkisiGuncelMi(haber,now=Date.now()){
     const ts=Date.parse(String(haber?.published_at||''));
