@@ -418,6 +418,7 @@ export async function processDirectSocialQueue(env,limit=10){
   if(!env.DB||!secret(env))return {enabled:false,processed:0,published:0,failed:0};
   await ensureDirectTables(env);
   const now=new Date().toISOString();
+  await env.DB.prepare("UPDATE social_direct_jobs SET status='error',last_error='Yayın sonucu doğrulanamadı; hesabı kontrol edin',updated_at=? WHERE status='publishing' AND updated_at<?").bind(now,new Date(Date.now()-15*60000).toISOString()).run();
   const rows=(await env.DB.prepare(`SELECT j.*,c.provider,c.external_id,c.account_name,c.page_id,c.ig_user_id,c.access_token_cipher,c.token_expires_at,c.status AS connection_status
     FROM social_direct_jobs j JOIN social_direct_connections c ON c.id=j.connection_id
     WHERE j.status='queued' AND j.scheduled_at<=? AND c.status='active'
@@ -438,7 +439,7 @@ export async function processDirectSocialQueue(env,limit=10){
     }catch(e){
       const msg=clean(e?.message||e,1500);
       const terminal=attempts>=5;
-      await env.DB.prepare("UPDATE social_direct_jobs SET status=?,last_error=?,updated_at=? WHERE id=?").bind(terminal?"error":"queued",msg,new Date().toISOString(),job.id).run();
+      await env.DB.prepare("UPDATE social_direct_jobs SET status=?,last_error=?,scheduled_at=?,updated_at=? WHERE id=?").bind(terminal?"error":"queued",msg,terminal?job.scheduled_at:new Date(Date.now()+attempts*30*60000).toISOString(),new Date().toISOString(),job.id).run();
       // Eksik/uygunsuz medya tek bir işi bitirir; bağlantıyı kapatmaz.
       await env.DB.prepare("UPDATE social_direct_connections SET last_error=?,status=?,updated_at=? WHERE id=?").bind(msg,mediaFailure(msg)?"active":(terminal?"error":"active"),new Date().toISOString(),job.connection_id).run();
       result.failed++;result.items.push({id:job.id,status:terminal?"error":"retry",error:msg,attempts});
@@ -454,7 +455,7 @@ async function sonrakiDogruYuva(env, simdi=Date.now()){
   const saatler=["10:00","12:00","18:00"];
   const ofset=180*60000;
   const yerel=new Date(simdi+ofset);
-  for(let gun=0;gun<30;gun++){
+  for(let gun=0;gun<3;gun++){
     for(const saat of saatler){
       const [s,d]=saat.split(":").map(Number);
       const t=Date.UTC(yerel.getUTCFullYear(),yerel.getUTCMonth(),yerel.getUTCDate()+gun,s,d)-ofset;
@@ -499,12 +500,12 @@ export async function queueAutopilotSocial(env,{
   const hash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
   const fresh=[];
   for(const c of eligible){
-    const prior=await env.DB.prepare("SELECT id,status,scheduled_at FROM social_direct_jobs WHERE connection_id=? AND source_slug=? AND content_hash=? AND status IN ('queued','publishing','published') LIMIT 1").bind(c.id,source,hash).first().catch(()=>null);
+    const prior=await env.DB.prepare("SELECT id FROM social_direct_jobs WHERE connection_id=? AND ((?<>'' AND source_slug=?) OR content_hash=?) AND (status IN ('queued','publishing','published','cancelled','canceled') OR (status='error' AND updated_at>=?)) LIMIT 1").bind(c.id,source,source,hash,new Date(Date.now()-7*86400000).toISOString()).first();
     if(!prior) fresh.push(c);
   }
   if(!fresh.length) return {ok:true,connected:true,duplicate:true,queued:0,reason:"Bu içerik bağlı hesaplarda daha önce kuyruğa alınmış veya yayımlanmış"};
   const scheduledAt=await sonrakiDogruYuva(env);
-  if(!scheduledAt) return {ok:false,connected:true,queued:0,reason:"Önümüzdeki 30 gün için boş yayın saati bulunamadı"};
+  if(!scheduledAt) return {ok:false,connected:true,queued:0,reason:"Önümüzdeki 3 gün için boş yayın saati bulunamadı"};
   const now=new Date().toISOString();
   const items=[];
   for(const c of fresh){
