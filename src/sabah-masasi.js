@@ -629,15 +629,15 @@ export async function geminiIstek(env, model, payload, fetcher = fetch) {
   if (!env.GEMINI_API_KEY) throw new Error('Gemini API anahtarı yapılandırılmamış');
   const messages = Array.isArray(payload?.messages) ? payload.messages : [];
   const systemText = messages.filter(m => m?.role === 'system')
-    .map(m => String(m.content || '')).filter(Boolean).join('\\n\\n');
-  const contents = messages.filter(m => m?.role !== 'system').map(m => ({
-    role: m?.role === 'assistant' ? 'model' : 'user',
-    parts: [{ text: String(m?.content || '') }]
-  })).filter(m => m.parts[0].text);
+    .map(m => String(m.content || '')).filter(Boolean).join('\n\n');
+  // Gemini 3.8 çok turlu geçmişte önceden doldurulmuş model turlarını
+  // istemediğinden önceki taslakları etiketli kullanıcı bağlamına dönüştür.
+  const conversationText = messages.filter(m => m?.role !== 'system')
+    .map(m => (m?.role === 'assistant' ? 'ÖNCEKİ MODEL TASLAĞI:' : 'İSTEK / KAYNAK:')
+      + '\n' + String(m?.content || '')).filter(Boolean).join('\n\n');
+  const contents = conversationText ? [{ role: 'user', parts: [{ text: conversationText }] }] : [];
   if (!contents.length) throw new Error('Gemini isteği için mesaj içeriği yok');
   const maxOutputTokens = Math.max(1, Math.min(8192, Math.trunc(Number(payload?.max_tokens) || 4000)));
-  const temperatureRaw = Number(payload?.temperature);
-  const temperature = Number.isFinite(temperatureRaw) ? Math.max(0, Math.min(2, temperatureRaw)) : 0.2;
   const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(String(model || GEMINI_MODEL)) + ':generateContent';
   const response = await fetcher(endpoint, {
     method: 'POST',
@@ -645,7 +645,7 @@ export async function geminiIstek(env, model, payload, fetcher = fetch) {
     body: JSON.stringify({
       ...(systemText ? { systemInstruction: { parts: [{ text: systemText }] } } : {}),
       contents,
-      generationConfig: { maxOutputTokens, temperature, responseMimeType: 'application/json' }
+      generationConfig: { maxOutputTokens, responseMimeType: 'application/json' }
     }),
     signal: AbortSignal.timeout(45000)
   });
