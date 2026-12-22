@@ -31,4 +31,12 @@ const expectedSources={
 for(const [slug,url] of Object.entries(expectedSources)) assert.equal(news.find(x=>x.slug===slug)?.source_url,url,slug+" source link mismatch");
 assert.equal(news.find(x=>x.slug==="balikesir-de-kira-fiyatlarinda-30-artis-bekleniyor").source_url,"https://gazetemerhaba.com/etiket/kiralik-konutlar");
 assert.equal(news.find(x=>x.slug==="karesi-kocaavsar-orman-yangini-kontrol-altina-alindi").source_url,"https://www.aa.com.tr/tr/gundem/balikesirde-orman-yanginina-mudahale-ediliyor/4063262");
+const officialCoverUrls={
+ "balikesir-itfaiyesine-8-yeni-arac-katildi":"https://balikesir.bel.tr/Dosyalar/Haberler/AF_btr_Haberler_image_Fotograf_a783cb05-c295-48f7-889a-5d314602499c/Foto4.jpg?v=1",
+ "edremit-altinkum-kanalizasyon-altyapi-yatirimi":"https://balikesir.bel.tr/Dosyalar/Haberler/AF_btr_Haberler_image_Fotograf_98332480-89dc-479d-a7ae-42ffbeedf89b/Foto1.jpg?v=1",
+ "balikesir-tarim-ve-hayvancilik-fuari-kapilarini-acti":"https://balikesir.bel.tr/Dosyalar/Haberler/AF_btr_Haberler_image_Fotograf_14e18f5e-9958-4776-a134-5e6108f126cb/Foto8.jpg?v=1"
+};
+for(const [slug,url] of Object.entries(officialCoverUrls)){
+ assert.equal(news.find(x=>x.slug===slug)?.cover_url,url,slug+" must use the matching official source photo");
+}
 console.log("STATIC_NEWS_ARCHIVE_INTEGRITY_TESTS_OK",news.length);
