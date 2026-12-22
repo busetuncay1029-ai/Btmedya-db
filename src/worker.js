@@ -5,7 +5,7 @@ import { renderNewsPage } from "./news-page.js";
 import { renderLiveHomepage } from "./homepage-live-content.js";
 import { socialProviderStatus, metricoolConnectedNetworks } from "./social-platforms.js";
 import { ensureContentTaxonomy, normalizeContentTaxonomy, saveContentTaxonomy } from "./content-taxonomy.js";
-import { runNewsIntelligence, newsIntelligenceStatus } from "./news-intelligence.js";
+import { runNewsIntelligence, newsIntelligenceStatus, enrichNewsIntelligenceSources } from "./news-intelligence.js";
 import { merakRadariCalistir, merakRadariDurumu, ozelHaberPaketiUret } from "./merak-radari.js";
 import { recoveryPasswordValid } from "./auth-recovery.js";
 import { runAutopilot, autopilotPolicy, setAutopilotPolicy, autopilotStatus, connectionMatrix, referenceDraft, generateAutopilotImage } from "./autopilot.js";
@@ -2117,6 +2117,10 @@ export default { async scheduled(controller, env, ctx){
           const x=await yayinlananlariIsaretle(env);
           if(x) console.log("[btmedya] Metricool yayın durumu",x);
         }
+        // Kaynak araştırma kuyruğu autopilot'tan bağımsız bir bakım şeridinde
+        // de çalışır; böylece doğrulanmış yayıncı/kurum metinleri beklemez.
+        const research=await enrichNewsIntelligenceSources(env,{limit:3});
+        if(research.attempted) console.log("[btmedya] source research queue",JSON.stringify({attempted:research.attempted,enriched:research.enriched,insufficient:research.insufficient,errors:research.errors?.length||0}));
       }
     }catch(e){console.error("[btmedya] scheduled lane:",e?.message||e);}
     return;
