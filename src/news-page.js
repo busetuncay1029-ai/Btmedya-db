@@ -151,6 +151,14 @@ export function renderNewsPage(n, origin, vlib, related=[]){
   const vid=(vlib&&(vlib.own_youtube_id||vlib.youtube_id))||kaynakVid;
   const kanal=vlib?(vlib.own_youtube_id?'BTMEDYA':(vlib.source_channel||'')):'';
   const kapak=n.cover_url || `${origin}/assets/haber-kapak/${encodeURIComponent(n.slug)}.webp`;
+  const coverWidth=Number(n.cover_width||0),coverHeight=Number(n.cover_height||0);
+  const coverIsPublishedMedia=String(kapak).includes('/pub/');
+  const coverSizeAttributes=coverWidth>0&&coverHeight>0
+    ? ` width="${coverWidth}" height="${coverHeight}"`
+    : coverIsPublishedMedia ? '' : ' width="1200" height="675"';
+  const coverImageMeta=coverWidth>0&&coverHeight>0
+    ? `<meta property="og:image:width" content="${coverWidth}"/><meta property="og:image:height" content="${coverHeight}"/>`
+    : coverIsPublishedMedia ? '' : '<meta property="og:image:width" content="1200"/><meta property="og:image:height" content="675"/>';
   // Sabah Masası özgün tarihi ISO yazıyor; ham görünmesin.
   const tarihTr=(/^\d{4}-\d{2}-\d{2}T/.test(String(n.original_date||''))?trTarih(n.original_date):n.original_date)||trTarih(n.published_at);
   const tarihIso=isoTam(n.published_at);
@@ -223,7 +231,7 @@ ${kanal?`<p class="video-credit">Video ${esc(kanal)} kanalında yayında. <a hre
           : 'BTMEDYA · Haber: '+String(n.author||'BTMEDYA');
   const kapakBlok = kapak ? `
 <figure class="article-cover-wrap">
-  <img class="article-cover" src="${esc(kapak)}" alt="${esc(baslik)}" loading="eager" decoding="async" width="1200" height="675">
+  <img class="article-cover" src="${esc(kapak)}" alt="${esc(baslik)}" loading="eager" decoding="async" ${coverSizeAttributes}>
   <figcaption>${esc(kapakAciklama)}</figcaption>
 </figure>` : '';
 
@@ -261,8 +269,7 @@ ${n.category?`<meta property="article:section" content="${esc(n.category)}"/>`:'
 <meta property="og:description" content="${esc(ozet)}"/>
 <meta property="og:url" content="${esc(url)}"/>
 <meta property="og:image" content="${esc(ogImg)}"/>
-<meta property="og:image:width" content="1200"/>
-<meta property="og:image:height" content="675"/>
+${coverImageMeta}
 <meta property="og:image:alt" content="${esc(baslik)}"/>
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="twitter:title" content="${esc(baslik)}"/>
