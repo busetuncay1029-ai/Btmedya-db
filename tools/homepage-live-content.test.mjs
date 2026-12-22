@@ -9,6 +9,8 @@ assert.match(card,/BTMEDYA ÖZGÜN GRAFİK/);
 assert.match(renderHomepageStoryCards([news]),/TCDD 77 işçi alacak/);
 assert.match(renderHomepageRadarCards([{title:"Kepsut MYO buluşması",source_url:"https://balikesir.edu.tr/haberler/202612181757",source_name:"Balıkesir Üniversitesi",source_published_at:"2026-12-18T14:57:00.000Z"}]),/BALIKESİR ÜNİVERSİTESİ KAYNAĞI/);
 assert.equal(formatHomepageDate("not-a-date"),"");
+const wrongCoverCard=renderHomepageNewsCard({...news,cover_url:"/assets/haber-kapak/another-story.webp"});
+assert.match(wrongCoverCard,/KAPAK BEKLİYOR/,"homepage must not show a cover whose filename belongs to another story");
 
 // KV hot cache avoids repeated D1 reads; last-good data survives temporary D1 quota failures.
 const cache=new Map();
