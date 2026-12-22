@@ -58,6 +58,7 @@ jobs:
           node --check src/news-intelligence.js
           node --check src/homepage-live-content.js
           node tools/news-intelligence-enrichment.test.mjs
+          node tools/news-intelligence-freshness.test.mjs
           node tools/news-source-extraction-cleanup.test.mjs
           node tools/robots-accessibility.test.mjs
           node tools/autopilot-media-relevance.test.mjs
