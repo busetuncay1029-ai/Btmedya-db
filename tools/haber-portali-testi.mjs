@@ -41,7 +41,7 @@ const tam = await al('?limit=10');
 assert.equal(tam.items.length, 6);
 assert.ok(tam.items.every(n => 'body' in n), 'parametresiz yanıt gövdeyi taşımalı');
 const ozet = await al('?limit=10&ozet=1');
-assert.equal(ozet.items.length, 5);
+assert.equal(ozet.items.length, 6);
 const kapak = slug => ozet.items.find(n => n.slug === slug).cover_url;
 assert.equal(kapak('plakali'), '/assets/haber-kapak/plakali.webp', 'üretilmiş kapak plakanın önüne geçmeli');
 assert.equal(kapak('panel-secimi'), '/gorsel/otomasyon/kare.webp', 'panel seçimi değişmemeli');
