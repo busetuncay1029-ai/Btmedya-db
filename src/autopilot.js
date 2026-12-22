@@ -575,7 +575,7 @@ export function editorialCoverPrompt(candidate={}){
   ].join(" ");
 }
 
-async function generateAutopilotImage(env,{prompt,category="Yapay Zekâ",title="BTMEDYA AI LAB görseli"}={}){
+export async function generateAutopilotImage(env,{prompt,category="Yapay Zekâ",title="BTMEDYA AI LAB görseli"}={}){
   if(!env.AI) return {ok:false,error:"Workers AI bağlantısı yok"};
   const p=String(prompt||"").trim().slice(0,1800);
   if(!p) return {ok:false,error:"Görsel promptu gerekli"};
