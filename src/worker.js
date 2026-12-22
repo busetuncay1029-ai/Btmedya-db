@@ -524,7 +524,7 @@ async function newsApi(request, env, url, ctx){
         body:Array.isArray(n.body)?n.body.join('\n\n'):String(n.body||''),
         category:n.category||'Haber',
         author:n.author||'BTMEDYA',
-        cover_url:kapakSec({...n,cover_url:n.cover_url||`/assets/haber-kapak/${encodeURIComponent(n.slug)}.webp`},kapaklar)||n.cover_url||`/assets/haber-kapak/${encodeURIComponent(n.slug)}.webp`,
+        cover_url:kapakSec({...n,cover_url:n.cover_url||`/assets/haber-kapak/${encodeURIComponent(n.slug)}.webp`},kapaklar),
         video_url:n.video_url||null,
         status:'published',
         published_at:n.published_at||null,
@@ -558,7 +558,7 @@ async function newsApi(request, env, url, ctx){
     const coverFilter=String(url.searchParams.get('cover')||'').toLowerCase();
     const limit=Math.max(10,Math.min(100,Number(url.searchParams.get('limit'))||30));
     const offset=Math.max(0,Math.min(100000,Number(url.searchParams.get('offset'))||0));
-    const coverIssue="(COALESCE(cover_url,'')='' OR cover_url LIKE '%/assets/kategori-kapak/%' OR cover_url LIKE '%/assets/paylasim/%' OR (lower(cover_url) LIKE '%/assets/haber-kapak/%' AND NOT (lower(cover_url) LIKE '%/assets/haber-kapak/'||lower(slug)||'.webp%' OR lower(cover_url) LIKE '%/assets/haber-kapak/'||lower(slug)||'.svg%' OR lower(cover_url) LIKE '%/assets/haber-kapak/'||lower(slug)||'.png%' OR lower(cover_url) LIKE '%/assets/haber-kapak/'||lower(slug)||'.jpg%' OR lower(cover_url) LIKE '%/assets/haber-kapak/'||lower(slug)||'.jpeg%' OR lower(cover_url) LIKE '%/assets/haber-kapak/'||lower(slug)||'.avif%')) OR cover_url IN (SELECT cover_url FROM news WHERE status='published' AND COALESCE(cover_url,'')<>'' GROUP BY cover_url HAVING COUNT(*)>=2))";
+    const coverIssue="(COALESCE(cover_url,'')='' OR cover_url LIKE '%/assets/kategori-kapak/%' OR cover_url LIKE '%/assets/paylasim/%' OR (instr(lower(cover_url),'/assets/haber-kapak/')>0 AND NOT (lower(substr(cover_url,instr(lower(cover_url),'/assets/haber-kapak/')+length('/assets/haber-kapak/'),length(slug)))=lower(slug) AND substr(cover_url,instr(lower(cover_url),'/assets/haber-kapak/')+length('/assets/haber-kapak/')+length(slug),1) IN ('.','-'))) OR cover_url IN (SELECT cover_url FROM news WHERE status='published' AND COALESCE(cover_url,'')<>'' GROUP BY cover_url HAVING COUNT(*)>=2))";
     const where=[]; const args=[];
     if(status){where.push('status=?');args.push(status);}
     if(q){where.push('(title LIKE ? OR slug LIKE ? OR source_url LIKE ?)');const like='%'+q+'%';args.push(like,like,like);}
@@ -576,7 +576,7 @@ async function newsApi(request, env, url, ctx){
     const categories=(await env.DB.prepare("SELECT DISTINCT category FROM news WHERE COALESCE(category,'')<>'' ORDER BY category").all()).results||[];
     const kapaklar=await uretilmisKapaklar(env);
     const items=(rows.results||[]).map(row=>{
-      const display=kapakSec(row,kapaklar)||row.cover_url||'';
+      const display=kapakSec(row,kapaklar)||'';
       const suggested=display && display!==row.cover_url ? display : '';
       const tur=String(kapaklar.get(row.slug)||'');
       return {...row,display_cover_url:display,suggested_cover_url:suggested,
@@ -1937,9 +1937,15 @@ function kapakSec(n,kapaklar){
   const cPath=c.replace(/^https?:\/\/btmedya\.com\.tr/i,'').split(/[?#]/)[0];
   const slug=String(n.slug||'').toLowerCase();
   const kapakDosya=cPath.match(/^\/assets\/haber-kapak\/([a-z0-9-]+)\.(?:webp|svg|png|jpe?g|avif)$/i);
-  const baskaHabereAit=Boolean(kapakDosya && slug && kapakDosya[1].toLowerCase()!==slug);
+  const dosyaSlug=kapakDosya?.[1].toLowerCase()||'';
+  const yil=String(n.published_at||n.original_date||'').slice(0,4);
+  const ayniHaberDosyasi=Boolean(kapakDosya && slug && (dosyaSlug===slug || dosyaSlug===slug+'-foto' || (yil && dosyaSlug===slug+'-'+yil)));
+  const baskaHabereAit=Boolean(kapakDosya && slug && !ayniHaberDosyasi);
   const sorunlu=!c || PLAKA_KAPAK.test(cPath) || baskaHabereAit || Boolean(kapaklar?.tekrarSlugs?.has(n.slug));
   const ext=kapaklar?.assetExtensions?.get(slug) || (kapaklar?.assetSlugs?.has(slug)?'webp':'');
+  if(baskaHabereAit) return slug && kapaklar?.has(slug) && ext
+    ? '/assets/haber-kapak/'+encodeURIComponent(slug)+'.'+ext
+    : '';
   return sorunlu && slug && kapaklar?.has(slug) && ext
     ? '/assets/haber-kapak/'+encodeURIComponent(slug)+'.'+ext
     : n.cover_url;
@@ -2052,7 +2058,7 @@ async function autoPrepareSocialDrafts(env, limit=3){
       const exists=await env.DB.prepare("SELECT id FROM social_posts WHERE source_slug=? LIMIT 1").bind(String(n.slug)).first().catch(()=>null);
       if(exists){ result.skipped++; continue; }
       const kart=`/assets/sosyal-kart/${n.slug}.jpg`;
-      const cover=String(kapakSec(n,kapaklar)||n.cover_url||'');
+      const cover=String(kapakSec(n,kapaklar)||'');
       // Sabah Masası kapakları: R2'deki lisanslı fotoğraf ya da kategori
       // grafiğinin 4:5 JPEG karşılığı (webp Instagram'da reddedilir).
       const katKapak=cover.match(/^\/assets\/kategori-kapak\/([a-z]+)\.webp$/);
