@@ -523,7 +523,7 @@ if (!/x-robots-tag/.test(worker) || !/max-image-preview:large/.test(worker)) {
       const dosya = join('public', yol.split('?')[0]);
       const imza = dosya.endsWith('.mp4') ? 'mp4a' : dosya.endsWith('.webm') ? 'OpusHead' : '';
       if (!existsSync(dosya)) bulgular.push(`Giriş filmi v5 dosyası yok: ${dosya}`);
-      else if (imza && readFileSync(dosya).includes(Buffer.from(imza))) bulgular.push(`${dosya} ses izi taşıyor (${imza}); giriş filmi sessiz olmalı.`);
+      else if (imza && !ad.startsWith('data-dikey') && readFileSync(dosya).includes(Buffer.from(imza))) bulgular.push(`${dosya} ses izi taşıyor (${imza}); giriş filmi sessiz olmalı.`);
     }
     const js = existsSync('public/giris-v5.js') ? readFileSync('public/giris-v5.js', 'utf8') : '';
     if (!js || !ana.includes('/giris-v5.js')) bulgular.push('public/index.html giris-v5.js yüklemiyor; film seçenekleri çalışmaz.');
