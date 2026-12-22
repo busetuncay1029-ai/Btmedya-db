@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mediaTitleMatchesStory, editorialCoverPrompt } from "../src/autopilot.js";
+import { mediaTitleMatchesStory, editorialCoverPrompt, fetchLicensedSourceCover } from "../src/autopilot.js";
 
 assert.equal(
   mediaTitleMatchesStory(
@@ -38,4 +38,30 @@ assert.match(generatedPrompt,/Landscape 16:9/);
 assert.match(generatedPrompt,/No words, no letters/);
 assert.match(generatedPrompt,/not a generic category symbol/);
 assert.match(generatedPrompt,/Do not invent or depict a real identifiable person/);
+
+assert.equal(await fetchLicensedSourceCover({MEDIA:{put:async()=>{throw new Error("must not fetch")}}},{
+  source_image_url:"https://publisher.example/photo.jpg",source_image_rights:"unknown",source_host:"publisher.example"
+}),null,"unknown image rights must never be treated as permission");
+assert.equal(await fetchLicensedSourceCover({MEDIA:{put:async()=>{throw new Error("must not fetch")}}},{
+  source_image_url:"https://evil.example/photo.jpg",source_image_rights:"open",source_host:"publisher.example"
+}),null,"image host must belong to the trusted publisher host");
+
+const originalFetch=globalThis.fetch;
+let storedKey="";
+try{
+  globalThis.fetch=async()=>new Response(new Uint8Array([1,2,3,4]),{status:200,headers:{"content-type":"image/jpeg"}});
+  const sourceCover=await fetchLicensedSourceCover({
+    MEDIA:{put:async(key,bytes,options)=>{storedKey=key;assert.equal(bytes.byteLength,4);assert.equal(options.httpMetadata.contentType,"image/jpeg");}}
+  },{
+    source_image_url:"https://cdn.publisher.example/photo.jpg",
+    source_image_rights:"open",
+    source_image_license:"https://creativecommons.org/licenses/by/4.0/",
+    source_host:"publisher.example",
+    source_name:"Publisher",
+    title:"Kaynak haber"
+  });
+  assert.ok(sourceCover?.cover_url,"licensed source image should become the primary cover");
+  assert.match(storedKey,/^source-covers\\/.+\\.jpg$/);
+  assert.match(sourceCover.media_rights,/source_open_license/);
+}finally{globalThis.fetch=originalFetch}
 console.log("AUTOPILOT_MEDIA_RELEVANCE_TESTS_OK");
