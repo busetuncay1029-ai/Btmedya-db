@@ -152,6 +152,14 @@ function cleanArticleText(value){
   return text.slice(0,cut).replace(/\s+/g,' ').trim();
 }
 
+export async function sourceImageEvidenceKey(sourceUrl){
+  const value=String(sourceUrl||'').trim();
+  if(!value) return '';
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));
+  const hex=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+  return 'news-intelligence:image:'+hex;
+}
+
 export function extractPublisherArticle(html,sourceUrl=''){
   const source=String(html||'').slice(0,800000);
   const jsonLdBodies=[];
@@ -268,10 +276,10 @@ async function fetchTrustedArticle(row){
  * Hassas içerik, rakip ve Google News yönlendirmeleri bu kuyruğa alınmaz.
  */
 export async function enrichNewsIntelligenceSources(env,{limit=2}={}){
-  const result={attempted:0,enriched:0,insufficient:0,skipped:0,errors:[]};
+  const result={attempted:0,enriched:0,insufficient:0,skipped:0,evidenceSaved:0,errors:[]};
   if(!env.DB) return {...result,ok:false,error:'D1 not configured'};
   const safeLimit=Math.max(1,Math.min(3,Number(limit)||2));
-  const sql="SELECT ni.id,ni.source_url,ni.source_host,ni.source_tier,ni.source_published_at,ni.research_status,ni.research_attempted_at "+
+  const sql="SELECT ni.id,ni.source_url,ni.source_host,ni.source_name,ni.source_tier,ni.source_published_at,ni.research_status,ni.research_attempted_at "+
     "FROM news_intelligence ni LEFT JOIN news n ON n.source_url=ni.source_url "+
     "WHERE n.id IS NULL AND ni.status='new' AND ni.risk=0 "+
     "AND ni.source_tier IN ('official','publisher') "+
@@ -293,14 +301,35 @@ export async function enrichNewsIntelligenceSources(env,{limit=2}={}){
     try{
       const article=await fetchTrustedArticle(row);
       const publishedAt=article.publishedAt||normalizeSourceDate(row.source_published_at);
+      const sourceHost=String(row.source_host||'').trim()||(()=>{try{return new URL(row.source_url).hostname}catch{return ''}})();
+      // Keep the original image evidence in persistent KV so a D1 column
+      // migration is not a prerequisite for source-first cover selection.
+      if(env.KV && article.sourceImageUrl){
+        const key=await sourceImageEvidenceKey(row.source_url);
+        if(key){
+          const evidence={
+            source_url:String(row.source_url||'').slice(0,2000),
+            source_host:sourceHost,
+            source_name:String(row.source_name||sourceHost).slice(0,160),
+            source_image_url:String(article.sourceImageUrl||'').slice(0,2000),
+            source_image_alt:String(article.sourceImageAlt||'').slice(0,300),
+            source_image_license:String(article.sourceImageLicense||'').slice(0,500),
+            source_image_rights:String(article.sourceImageRights||'unknown')
+          };
+          await env.KV.put(key,JSON.stringify(evidence));
+          result.evidenceSaved++;
+        }
+      }
       if(article.articleText.length<600){
         await env.DB.prepare("UPDATE news_intelligence SET research_status='insufficient',research_attempted_at=?,article_canonical_url=CASE WHEN ?<>'' THEN ? ELSE article_canonical_url END,source_published_at=COALESCE(source_published_at,?) WHERE id=?")
           .bind(attemptedAt,article.canonicalUrl,article.canonicalUrl,publishedAt,row.id).run();
         result.insufficient++;
         continue;
       }
-      await env.DB.prepare("UPDATE news_intelligence SET article_text=?,article_canonical_url=?,source_image_url=?,source_image_alt=?,source_image_license=?,source_image_rights=?,source_published_at=COALESCE(source_published_at,?),research_status='complete',research_attempted_at=? WHERE id=? AND status='new'")
-        .bind(article.articleText,article.canonicalUrl||article.finalUrl,article.sourceImageUrl||'',article.sourceImageAlt||'',article.sourceImageLicense||'',article.sourceImageRights||'unknown',publishedAt,attemptedAt,row.id).run();
+      // Use only columns present in the already-deployed schema. Image evidence
+      // is stored in KV; no new D1 columns or migration are required.
+      await env.DB.prepare("UPDATE news_intelligence SET article_text=?,article_canonical_url=?,source_published_at=COALESCE(source_published_at,?),research_status='complete',research_attempted_at=? WHERE id=? AND status='new'")
+        .bind(article.articleText,article.canonicalUrl||article.finalUrl,publishedAt,attemptedAt,row.id).run();
       result.enriched++;
     }catch(error){
       const message=String(error?.message||error).slice(0,140);
