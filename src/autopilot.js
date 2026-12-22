@@ -54,7 +54,7 @@ const DEFAULT_POLICY = {
   ]
 };
 
-const SENSITIVE = /\b(siyaset|seçim|secim|milletvekili|parti|cumhurbaşkanı|cumhurbaskani|tutuklan\w*|gözaltı|gozalti|soruşturma|sorusturma|iddianame|sanık|sanik|cinayet|öldür\w*|oldur\w*|silahlı|silahli|taciz|istismar|intihar|terör|teror|casus|ölü|olu|ölüm|olum|yaralı|yarali|yaralan\w*)\b/i;
+// Unicode-aware boundaries are essential for Turkish: JavaScript \\b treats ş/ğ/ı/ö/ü/ç as non-word characters, so the old \\bolu\\b pattern matched the start of ordinary words such as "oluşması" and blocked harmless economy stories.\nconst SENSITIVE = /(?:^|[^\\p{L}\\p{N}_])(?:siyaset|seçim|secim|milletvekili|parti|cumhurbaşkanı|cumhurbaskani|tutuklan\\p{L}*|gözaltı\\p{L}*|gozalti\\p{L}*|soruşturma\\p{L}*|sorusturma\\p{L}*|iddianame\\p{L}*|sanık\\p{L}*|sanik\\p{L}*|cinayet\\p{L}*|öldür\\p{L}*|oldur\\p{L}*|silahlı|silahli|taciz\\p{L}*|istismar\\p{L}*|intihar\\p{L}*|terör\\p{L}*|teror\\p{L}*|casus\\p{L}*|ölü|olu|ölüm\\p{L}*|olum\\p{L}*|yaralı|yarali|yaralan\\p{L}*)(?=$|[^\\p{L}\\p{N}_])/iu;
 
 function nowIso(){ return new Date().toISOString(); }
 function normalizeArray(v,fallback=[]){ return Array.isArray(v)?v:fallback; }
@@ -162,7 +162,7 @@ function safeSlug(s){
     .replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,110);
 }
 
-function sensitiveText(title,excerpt){ return SENSITIVE.test(String(title||"")+" "+String(excerpt||"")); }
+function sensitiveText(title,excerpt){\n  // The headline and concise feed summary define story sensitivity. Full article extraction may contain unrelated sidebar/recommendation headlines.\n  return SENSITIVE.test(String(title||"")+" "+String(excerpt||""));\n}
 function categoryCoverKey(category){
   const c=String(category||"").toLocaleLowerCase("tr-TR").normalize("NFKD").replace(/[\u0300-\u036f]/g,"");
   const slug=/spor/.test(c)?"spor"
@@ -605,25 +605,7 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
       ).bind(minimumScore,limit).all().catch(()=>({results:[]}));
       return query.results||[];
     };
-    candidates=await selectCandidates(policy.minScore);
-    // Keep the configured high-score path first. If it produces nothing, create
-    // one fresh review draft from the lower-score queue instead of letting the
-    // newsroom autopilot run idle. The fallback never lowers the auto-publish
-    // threshold and only considers sources first seen within the last 48 hours.
-    if(!candidates.length && policy.minScore>45){
-      candidates=await selectCandidates(45);
-      if(candidates.length){
-        result.discoveryFallback={
-          used:true,
-          configuredMinScore:policy.minScore,
-          draftFloor:45,
-          sourceWindowHours:48,
-          candidates:candidates.length
-        };
-      }
-    }
-  }
-  result.candidates=candidates.length;
+    // Balıkesir-first editorial lane: trusted official/publisher local stories\n    // with source evidence are considered at 45+, even when national stories\n    // score higher. This creates a review draft; it does NOT lower the auto-\n    // publish score or bypass the Yerel editor-approval policy.\n    const localCandidates=(await env.DB.prepare(\n      \"SELECT ni.* FROM news_intelligence ni LEFT JOIN news n ON n.source_url=ni.source_url WHERE n.id IS NULL AND ni.status='new' AND ni.risk=0 AND ni.source_tier IN ('official','publisher') AND (ni.category='Yerel' OR ni.title LIKE '%Balıkesir%' OR ni.source_host IN ('cumha.com.tr','balikesirtv.com','gazetemerhaba.com','balikesirim.net','politikam.com','habercigazetesi.net','korfezdehaber.com')) AND ni.score>=45 AND julianday(ni.first_seen_at)>=julianday('now','-48 hours') AND (length(trim(COALESCE(ni.article_text,'')))>=600 OR length(trim(COALESCE(ni.excerpt,'')))>=600) ORDER BY ni.score DESC,ni.updated_at DESC LIMIT 1\"\n    ).all().catch(()=>({results:[]}))).results||[];\n    const nationalCandidates=await selectCandidates(policy.minScore,policy.maxItemsPerRun);\n    const selectedUrls=new Set(localCandidates.map(x=>String(x.source_url||'')));\n    candidates=[...localCandidates,...nationalCandidates.filter(x=>!selectedUrls.has(String(x.source_url||'')))];\n    if(localCandidates.length){\n      result.localPriority={used:true,candidates:localCandidates.length,minimumScore:45,requiresEditorApproval:true};\n    }\n    // If neither lane finds an eligible story, retain the existing bounded\n    // discovery fallback for a fresh, lower-scoring review draft.\n    if(!candidates.length && policy.minScore>45){\n      candidates=await selectCandidates(45);\n      if(candidates.length){\n        result.discoveryFallback={used:true,configuredMinScore:policy.minScore,draftFloor:45,sourceWindowHours:48,candidates:candidates.length};\n      }\n    }\n  }\n  result.candidates=candidates.length;
 
   let i=0;
   // Bound per-run D1 writes and AI work so a single scheduled invocation
