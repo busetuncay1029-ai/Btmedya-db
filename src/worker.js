@@ -465,12 +465,19 @@ async function newsApi(request, env, url, ctx){
     const listeJson=(veri,...a)=>json({...veri,items:veri.items.map(n=>{const k=kategoriAlanlari(n);if(!ozet)return {...n,...k};const {body,...kisa}=n;return {...kisa,...k};})},...a);
     let d1Items=[];
     if(env.DB){
-      const rows=await env.DB.prepare("SELECT id,slug,title,excerpt,body,category,author,cover_url,video_url,status,published_at,source_url,original_date,archive_note,updated_at FROM news WHERE status='published' ORDER BY COALESCE(published_at,updated_at) DESC LIMIT 500").all();
-      const kapaklar=await uretilmisKapaklar(env);
-      // Sabah Masası'nın yazdığı kapak metni (ust/kanca/ana/vurgu) kapak
-      // otomasyonuna (tools/kapak-otomasyonu.py) bu uçtan gider.
-      const kapakMetinleri=await kapakMetinleriOku(env);
-      d1Items=(rows.results||[]).map(n=>({...n,cover_url:kapakSec(n,kapaklar),kapak_turu:kapaklar.get(n.slug)||'',...(kapakMetinleri[n.slug]?{kapak_metni:kapakMetinleri[n.slug]}:{})}));
+      try{
+        const rows=await env.DB.prepare("SELECT id,slug,title,excerpt,body,category,author,cover_url,video_url,status,published_at,source_url,original_date,archive_note,updated_at FROM news WHERE status='published' ORDER BY COALESCE(published_at,updated_at) DESC LIMIT 500").all();
+        const kapaklar=await uretilmisKapaklar(env);
+        // Sabah Masası'nın yazdığı kapak metni (ust/kanca/ana/vurgu) kapak
+        // otomasyonuna (tools/kapak-otomasyonu.py) bu uçtan gider.
+        const kapakMetinleri=await kapakMetinleriOku(env);
+        d1Items=(rows.results||[]).map(n=>({...n,cover_url:kapakSec(n,kapaklar),kapak_turu:kapaklar.get(n.slug)||'',...(kapakMetinleri[n.slug]?{kapak_metni:kapakMetinleri[n.slug]}:{})}));
+      }catch(e){
+        // D1 geçici olarak erişilemezse public haber API'si 500 vermesin.
+        // Repository arşivi aşağıda salt-okur fallback olarak sunulur.
+        console.error('[news] D1 read failed; using static archive fallback:',e?.message||e);
+        d1Items=[];
+      }
     }
     try{
       const req=new Request(new URL('/data/haberler.json',url.origin));
