@@ -548,6 +548,7 @@ async function newsApi(request, env, url, ctx){
     const summaryRows=(await env.DB.prepare('SELECT status,COUNT(*) AS total FROM news GROUP BY status').all()).results||[];
     const summary={draft:0,published:0};
     for(const item of summaryRows) if(item.status in summary) summary[item.status]=Number(item.total||0);
+    const categories=(await env.DB.prepare("SELECT DISTINCT category FROM news WHERE COALESCE(category,'')<>'' ORDER BY category").all()).results||[];
     const kapaklar=await uretilmisKapaklar(env);
     const items=(rows.results||[]).map(row=>{
       const display=kapakSec(row,kapaklar)||row.cover_url||'';
@@ -558,7 +559,7 @@ async function newsApi(request, env, url, ctx){
         cover_needs_review:Boolean(row.cover_needs_review)};
     });
     const total=Number(totalRow?.total||0);
-    return json({ok:true,items,total,limit,offset,has_more:offset+items.length<total,summary});
+    return json({ok:true,items,total,limit,offset,has_more:offset+items.length<total,summary,categories:categories.map(x=>x.category)});
   }
 
   /* Admin: haber ekle / güncelle (slug ile upsert) */
