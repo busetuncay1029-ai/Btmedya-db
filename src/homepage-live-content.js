@@ -12,7 +12,10 @@ function homeImage(item,kapaklar){
   const slug=String(item?.slug||"").toLowerCase();
   const path=url.replace(/^https?:\/\/btmedya\.com\.tr/i,"").split(/[?#]/)[0];
   const file=path.match(/^\/assets\/haber-kapak\/([a-z0-9-]+)\.(webp|svg|png|jpe?g|avif)$/i);
-  const wrongStory=Boolean(file&&slug&&file[1].toLowerCase()!==slug);
+  const fileSlug=file?.[1].toLowerCase()||"";
+  const year=String(item?.published_at||item?.original_date||"").slice(0,4);
+  const sameStoryFile=Boolean(file&&slug&&(fileSlug===slug||fileSlug===slug+"-foto"||(year&&fileSlug===slug+"-"+year)));
+  const wrongStory=Boolean(file&&slug&&!sameStoryFile);
   const placeholder=/^\/assets\/(?:kategori-kapak|paylasim)\//i.test(path);
   const repeated=Boolean(kapaklar?.tekrarSlugs?.has(item?.slug));
   const ownExt=kapaklar?.assetExtensions?.get(slug)||(kapaklar?.assetSlugs?.has(slug)?"webp":"");
