@@ -289,18 +289,22 @@ export async function enrichNewsIntelligenceSources(env,{limit=2}={}){
   const result={attempted:0,enriched:0,insufficient:0,skipped:0,evidenceSaved:0,errors:[]};
   if(!env.DB) return {...result,ok:false,error:'D1 not configured'};
   const safeLimit=Math.max(1,Math.min(3,Number(limit)||2));
+  const sixHoursAgo=new Date(Date.now()-6*60*60*1000).toISOString();
+  const twentyFourHoursAgo=new Date(Date.now()-24*60*60*1000).toISOString();
+  const fifteenMinutesAgo=new Date(Date.now()-15*60*1000).toISOString();
+  const fortyEightHoursAgo=new Date(Date.now()-48*60*60*1000).toISOString();
   const sql="SELECT ni.id,ni.source_url,ni.source_host,ni.source_name,ni.source_tier,ni.source_published_at,ni.research_status,ni.research_attempted_at "+
     "FROM news_intelligence ni LEFT JOIN news n ON n.source_url=ni.source_url "+
     "WHERE n.id IS NULL AND ni.status='new' AND ni.risk=0 "+
     "AND ni.source_tier IN ('official','publisher') "+
     "AND length(trim(COALESCE(ni.article_text,'')))<600 "+
-    "AND julianday(ni.first_seen_at)>=julianday('now','-48 hours') "+
+    "AND ni.first_seen_at>=? "+
     "AND (COALESCE(ni.research_status,'pending') IN ('pending','') "+
-    "OR (ni.research_status='failed' AND julianday(ni.research_attempted_at)<=julianday('now','-6 hours')) "+
-    "OR (ni.research_status='insufficient' AND julianday(ni.research_attempted_at)<=julianday('now','-24 hours')) "+
-    "OR (ni.research_status='fetching' AND julianday(ni.research_attempted_at)<=julianday('now','-15 minutes'))) "+
+    "OR (ni.research_status='failed' AND ni.research_attempted_at<=?) "+
+    "OR (ni.research_status='insufficient' AND ni.research_attempted_at<=?) "+
+    "OR (ni.research_status='fetching' AND ni.research_attempted_at<=?)) "+
     "ORDER BY ni.score DESC,ni.updated_at DESC LIMIT ?";
-  const rows=(await env.DB.prepare(sql).bind(safeLimit).all().catch(()=>({results:[]}))).results||[];
+  const rows=(await env.DB.prepare(sql).bind(fortyEightHoursAgo,sixHoursAgo,twentyFourHoursAgo,fifteenMinutesAgo,safeLimit).all().catch(()=>({results:[]}))).results||[];
   result.queued=rows.length;
   for(const row of rows){
     if(!allowedResearchUrl(row.source_url,row.source_tier)){result.skipped++;continue;}
