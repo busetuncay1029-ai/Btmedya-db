@@ -63,7 +63,7 @@
       ]
     }
   };
-  const ozelFilm=/btmedya-giris-v(?:6|7)/.test(String(film.dataset.genis||''));
+  const ozelFilm=/btmedya-giris-v(?:6|7|8)/.test(String(film.dataset.genis||''));
   // Kullanıcı videosunda v5 kurgusunun saniye tabanlı dokunma alanları
   // kullanılmaz; böylece eski CTA kutuları yeni görüntünün üzerine kaymaz.
   if(ozelFilm){
@@ -281,6 +281,14 @@
     return true;
   };
 
+  // v8 dikey film kendi müziğini taşır: sessiz başlar, SESİ AÇ ile açılır.
+  if(/giris-v8-dikey/.test(String(film.dataset.dikey||''))){
+    mobilYuvaAktif=true;
+    sesKontroluKur();
+    const muzik=kok.querySelector('[data-giris-v5-music]');
+    if(muzik&&dikeyMi()) muzik.hidden=true;
+    sesKontroluGuncelle();
+  }
   kur();
   yukle();
   if(window.btYuvalar&&window.btYuvalar.then)window.btYuvalar.then(panelFilmi).catch(()=>{});
