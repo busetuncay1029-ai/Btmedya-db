@@ -235,7 +235,9 @@ jobs:
       - name: Wait for Cloudflare Workers Builds deployment
         run: |
           set -euo pipefail
-          commit_epoch="$(git show -s --format=%ct "$GITHUB_SHA")"
+          # Compare against the latest deployable source change, not a later test/docs-only commit.
+          commit_epoch="$(git log -1 --format=%ct "$GITHUB_SHA" -- src public wrangler.toml wrangler.jsonc package.json package-lock.json)"
+          if [[ -z "$commit_epoch" ]]; then commit_epoch="$(git show -s --format=%ct "$GITHUB_SHA")"; fi
           deployed=0
           for attempt in $(seq 1 18); do
             asset="$(curl -fsS --max-time 20 "https://btmedya.com.tr/admin/admin-menu.js?verify=taslaklar" || true)"
