@@ -41,6 +41,8 @@ jobs:
           test -s public/sitemap.xml
           test -s package.json
           node --check src/worker.js
+          node --check src/homepage-live-content.js
+          node tools/homepage-live-content.test.mjs
           node --check src/content-taxonomy.js
           node --check src/sales-router.js
           grep -q 'WHERE client_id=? AND id IN' src/sales-router.js
