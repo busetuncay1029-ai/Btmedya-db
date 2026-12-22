@@ -216,7 +216,10 @@ export function extractPublisherArticle(html,sourceUrl=''){
   const paragraphBody=contentBlocks.map(paragraphBodyOf).sort((a,b)=>b.length-a.length)[0]||paragraphBodyOf(source);
   const jsonBody=jsonLdBodies.sort((a,b)=>b.length-a.length)[0]||'';
   const articleText=(jsonBody.length>=paragraphBody.length?jsonBody:paragraphBody).slice(0,12000);
-  const rawImage=[...jsonLdImages,...metaImages].find(x=>x.url)||null;
+  const imageCandidates=[...jsonLdImages,...metaImages].filter(x=>x.url);
+  const reusableLicense=value=>/creativecommons\.org\/licenses\/(by|by-sa|by-nd)\/(2\.[05]|3\.0|4\.0)|creativecommons\.org\/publicdomain\/(zero|mark)\/|\bcc0\b|public\s+domain/i.test(String(value||''));
+  // Prefer an explicitly licensed image over an unlicensed OG image or thumbnail.
+  const rawImage=imageCandidates.find(x=>reusableLicense(x.license))||imageCandidates[0]||null;
   let sourceImageUrl='',sourceImageLicense='',sourceImageRights='unknown';
   if(rawImage){
     try{
@@ -224,8 +227,7 @@ export function extractPublisherArticle(html,sourceUrl=''){
       if(imageUrl.protocol==='https:'&&!imageUrl.username&&!imageUrl.password){
         sourceImageUrl=imageUrl.toString();
         sourceImageLicense=String(rawImage.license||'').slice(0,500);
-        const license=sourceImageLicense.toLowerCase();
-        if(/creativecommons\.org\/licenses\/(by|by-sa|by-nd)\/(3\.0|4\.0)|creativecommons\.org\/publicdomain\/(zero|mark)\/|\bcc0\b|public domain/i.test(license)) sourceImageRights='open';
+        if(reusableLicense(sourceImageLicense)) sourceImageRights='open';
       }
     }catch{}
   }
