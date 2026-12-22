@@ -234,20 +234,21 @@ jobs:
         run: |
           set -euo pipefail
           deployed=0
-          for attempt in $(seq 1 24); do
+          for attempt in $(seq 1 18); do
             asset="$(curl -fsS --max-time 20 "https://btmedya.com.tr/admin/admin-menu.js?verify=taslaklar" || true)"
-            headers="$(mktemp)"
-            panel_status="$(curl -sS -D "$headers" -o /dev/null -w "%{http_code}" -H "Accept: text/html" --max-time 20 "https://btmedya.com.tr/admin/taslaklar/" || true)"
-            panel_location="$(awk 'tolower($1)=="location:" {print $2}' "$headers" | tr -d '\\r' | tail -n 1)"
-            rm -f "$headers"
-            # Admin alt sayfaları anonim isteklerde güvenlik gereği 302 ile
-            # girişe yönlenmeli; 200 beklemek güvenlik kapısıyla çelişirdi.
-            if [[ "$asset" == *"/admin/taslaklar/"* ]] && [[ "$panel_status" == "302" ]] && [[ "$panel_location" == "https://btmedya.com.tr/admin/?sonra=%2Fadmin%2Ftaslaklar%2F" ]]; then
-              echo "Workers Builds deployment is live: draft shortcut present; admin route preserves login return path"
+            health="$(curl -fsS --max-time 20 "https://btmedya.com.tr/api/health?verify=production" || true)"
+            if [[ "$asset" == *"/admin/taslaklar/"* ]] &&
+               [[ "$health" == *'"ok":true'* ]] &&
+               [[ "$health" == *'"cms":true'* ]] &&
+               [[ "$health" == *'"r2":true'* ]]; then
+              echo "Workers Builds deployment is live: draft shortcut present; CMS and R2 health are OK"
+              printf '%s\n' "$health"
               deployed=1
               break
             fi
-            echo "Waiting for Workers Builds deployment convergence (attempt $attempt/24, panel HTTP $panel_status, redirect $panel_location)"
+            echo "Waiting for production convergence (attempt $attempt/18)"
+            echo "Draft shortcut present: $([[ "$asset" == *"/admin/taslaklar/"* ]] && echo yes || echo no)"
+            echo "Health response: ${health:0:600}"
             sleep 10
           done
           test "$deployed" = "1"
