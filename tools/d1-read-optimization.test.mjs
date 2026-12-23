@@ -33,7 +33,10 @@ assert.match(worker,/newsLookupFailed/,"article pages must use KV snapshot only 
 assert.match(worker,/readPublishedNewsSnapshot\(env\)/,"article and sitemap routes must read the last-good snapshot");
 assert.match(worker,/Sitemap requests use the same bounded KV snapshot/,"sitemap must not scan D1 on every crawler request");
 assert.match(worker,/news:cover-duplicates:v1/,"duplicate cover scan must use shared KV cache");
-assert.match(worker,/news:cover-duplicates:v1[\s\S]*?expirationTtl:900/,"duplicate cover cache must expire");
+assert.match(worker,/news:cover-duplicates:v1[\s\S]*?expirationTtl:3600/,"duplicate cover cache must expire after one hour");
+assert.match(worker,/WITH recent AS \\(SELECT slug,cover_url FROM news[\s\S]*?LIMIT 500\\), duplicates AS/,"duplicate cover detection must scan only the latest 500 published records");
+assert.match(worker,/if\\(!c \\|\\| baskaHabereAit \\|\\| repeated \\|\\| placeholder\\) return ownCover \\|\\| ''/,"mismatched or repeated covers must be hidden when no story-specific replacement exists");
+assert.match(worker,/expirationTtl:300/,"public news hot cache must reduce repeated D1 reads");
 assert.match(worker,/category=\? AND slug<>\? ORDER BY published_at DESC LIMIT 3/,"related news must use category index");
 assert.doesNotMatch(worker,/ORDER BY CASE WHEN category=\? THEN 0 ELSE 1 END/,"related news must not sort the entire published table");
 assert.match(worker,/duplicatePlaceholders/,"admin cover filters must use cached duplicate slugs");
