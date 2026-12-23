@@ -404,19 +404,19 @@ async function newsApi(request, env, url, ctx){
     const sourceProfiles=Array.isArray(snapshot.profiles)&&snapshot.profiles.length?snapshot.profiles:fallbackProfiles;
     const profiles=sourceProfiles.map(p=>{
       const state=live[p.key];
-      if(!state) return p;
+      // Keep connector-verified snapshot status when the site's separate Worker token is absent.
+      if(!state||!state.configured) return p;
       return {
         ...p,
-        status: state.configured ? 'connected' : (state.connected ? 'connection_pending_token' : (state.missing?.includes('Metricool bağlantısı') ? 'verification_pending' : 'not_configured')),
-        note: state.configured
-          ? 'Metricool bağlantısı Worker tarafından canlı yapılandırmadan doğrulanıyor.'
-          : (state.note || p.note || '')
+        status: state.connected ? 'publishing_verified' : 'connected_identity',
+        note: state.note || p.note || ''
       };
     });
     return json({
       ...snapshot,
-      generated_at:new Date().toISOString(),
-      source:'Metricool+live-connection',
+      generated_at:snapshot.generated_at||null,
+      served_at:new Date().toISOString(),
+      source:snapshot.source||'snapshot-fallback',
       live_connections:live,
       profiles,
       items:Array.isArray(snapshot.items)?snapshot.items:[]
