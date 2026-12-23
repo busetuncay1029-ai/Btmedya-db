@@ -30,6 +30,8 @@ jobs:
           node-version: 22
       - name: Check Worker syntax
         run: node --check src/worker.js
+      - name: Check Merak Radar syntax
+        run: node --check src/merak-radari.js
       - name: Test D1 read and cover guardrails
         run: node tools/d1-read-optimization.test.mjs
       - name: Test homepage cache and cover matching
