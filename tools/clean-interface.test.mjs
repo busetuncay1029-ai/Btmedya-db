@@ -5,6 +5,7 @@ const css=fs.readFileSync("public/btmedya-clean-interface-v1.css","utf8");
 const home=fs.readFileSync("public/index.html","utf8");
 const portal=fs.readFileSync("public/haberler/index.html","utf8");
 const pkg=JSON.parse(fs.readFileSync("package.json","utf8"));
+const navigation=fs.readFileSync("public/navigation-simplification.css","utf8");
 
 assert.match(home,/btmedya-clean-interface-v1\.css\?v=20261224-1/,"homepage must load the clean interface stylesheet");
 assert.match(portal,/btmedya-clean-interface-v1\.css\?v=20261224-1/,"newsroom and category pages must load the same interface stylesheet");
