@@ -9,6 +9,22 @@ assert.match(card,/BTMEDYA ÖZGÜN GRAFİK/);
 assert.match(renderHomepageStoryCards([news]),/TCDD 77 işçi alacak/);
 assert.match(renderHomepageRadarCards([{title:"Kepsut MYO buluşması",source_url:"https://balikesir.edu.tr/haberler/202612181757",source_name:"Balıkesir Üniversitesi",source_published_at:"2026-12-18T14:57:00.000Z"}]),/BALIKESİR ÜNİVERSİTESİ KAYNAĞI/);
 assert.equal(formatHomepageDate("not-a-date"),"");
+
+const staleStory={...news,slug:"stale-story",original_date:"2026-12-18T09:00:00.000Z"};
+const unknownStory={...news,slug:"unknown-story",original_date:"",published_at:null};
+const freshOnlyEnv={
+  DB:{prepare(sql){const statement={bind(){return statement;},async all(){
+    return sql.includes("news_intelligence")?{results:[]}: {results:[news,staleStory,unknownStory]};
+  }};return statement;}}
+};
+const currentOnly=await buildHomepageContent(freshOnlyEnv);
+assert.deepEqual(currentOnly.news.map(x=>x.slug),[news.slug],"homepage current-news rail must omit stale and undated articles");
+assert.deepEqual(currentOnly.stories.map(x=>x.slug),[news.slug],"homepage story cards must not promote stale or undated articles");
+const staleCache=new Map();
+staleCache.set("homepage:live:v1:hot",JSON.stringify({news:[news,staleStory,unknownStory],stories:[news,staleStory],radar:[]}));
+const filteredHot=await buildHomepageContent({KV:{async get(key,mode){const raw=staleCache.get(key);return raw?(mode==="json"?JSON.parse(raw):raw):null;}}});
+assert.deepEqual(filteredHot.news.map(x=>x.slug),[news.slug],"old KV hot cache must be filtered too");
+
 const duplicateCoverInventory=new Map();
 duplicateCoverInventory.tekrarSlugs=new Set([news.slug]);
 duplicateCoverInventory.assetExtensions=new Map();

@@ -5,7 +5,7 @@
   "scripts": {
     "db:migrations:apply": "wrangler d1 migrations apply DB --remote --config wrangler.toml",
     "deploy": "node tools/deploy-production.mjs",
-    "ci:verify": "node --check src/worker.js && node --check src/news-page.js && node --check src/merak-radari.js && node tools/d1-read-optimization.test.mjs && node tools/homepage-live-content.test.mjs && node tools/haber-portali-testi.mjs"
+    "ci:verify": "node --check src/news-quality.js && node --check src/autopilot.js && node --check src/direct-social.js && node --check src/metricool-scheduler.js && node --check src/sabah-masasi.js && node --check src/worker.js && node --check src/news-page.js && node --check src/merak-radari.js && node tools/news-quality.test.mjs && node tools/d1-read-optimization.test.mjs && node tools/homepage-live-content.test.mjs && node tools/haber-portali-testi.mjs"
   },
   "devDependencies": {
     "wrangler": "4.142.0"

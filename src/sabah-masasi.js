@@ -21,6 +21,7 @@
 
 import { ayarlariOku as sosyalAyarlari } from './sosyal-otomasyon.js';
 import { normalizeContentTaxonomy, saveContentTaxonomy } from './content-taxonomy.js';
+import { newsFreshness, storyImageMatchesText } from './news-quality.js';
 
 const AYAR = 'sabah:ayarlar';
 const RAPOR = 'sabah:son';
@@ -808,11 +809,18 @@ const LISANS_AD = { by: 'CC BY', 'by-sa': 'CC BY-SA', cc0: 'CC0', pdm: 'kamu mal
 /* Openverse'ten ticari kullanıma ve değişikliğe açık, yeterli çözünürlükte
    bir kare seçer, R2'ye kopyalar. Kaynak sunucular botları sınırlayabilir;
    görsel bulunamazsa haber görselsiz (bilgi grafiği yedeğiyle) çıkar. */
-export async function gorselBul(env, anahtar, slug) {
-  if (!anahtar || !env.MEDIA) return null;
+export async function gorselBul(env, anahtar, slug, storyTitle="") {
+  if (!anahtar || !storyTitle || !env.MEDIA) return null;
   const u = 'https://api.openverse.org/v1/images/?' + new URLSearchParams({ q: anahtar, page_size: '15', license_type: 'commercial,modification', mature: 'false' });
   const d = await (await fetch(u, { headers: UA, signal: AbortSignal.timeout(15000) })).json().catch(() => ({}));
-  const adaylar = (d.results || []).filter(x => (x.width || 0) >= 900 && (x.height || 0) >= 500 && ['by', 'by-sa', 'cc0', 'pdm'].includes(x.license) && /\.(jpe?g)(\?|$)/i.test(x.url));
+  const adaylar = (d.results || []).filter(x => {
+    const tags=Array.isArray(x.tags)?x.tags.map(tag=>typeof tag==="string"?tag:tag?.name||"").join(" "):"";
+    const description=[x.title||"",tags].join(" ");
+    return (x.width||0)>=900 && (x.height||0)>=500 &&
+      ['by','by-sa','cc0','pdm'].includes(x.license) &&
+      /\.(jpe?g)(\?|$)/i.test(x.url) &&
+      storyImageMatchesText(description,storyTitle);
+  });
   for (const x of adaylar.slice(0, 4)) {
     let url = x.url;
     const commons = url.match(/upload\.wikimedia\.org\/wikipedia\/commons\/(.+)$/);
@@ -929,7 +937,7 @@ export async function sabahMasasi(env, secenek = {}) {
     const sirali = kat.kaynaklar.flatMap(id => havuz[id] || [])
       // Akış tarihi bilinen ve 72 saatten eski haber puanlanmadan elenir:
       // trend eşleşmesi eski bir haberi öne çekmesin.
-      .filter(o => { const t = Date.parse(o.tarih); return Number.isNaN(t) || Date.now() - t < 72 * 3600000; })
+      .filter(o => newsFreshness({source_published_at:o.tarih},{now:Date.now(),maxAgeHours:48}).ok)
       // Başka kategorinin haberi (ör. gündem akışındaki maç haberi) buraya girmez.
       .filter(o => kat.anahtar === 'spor' || !SPOR_KELIME.test(duz(o.baslik)))
       // Video/canlı yayın sayfalarında haber metni yok.
@@ -1075,7 +1083,7 @@ async function kategoriYaz(env, ayar, { kat, o, kaynak, kayit, son = [] }, denem
        grafiğidir, habere özel manşet kapağını günlük editör/süpervizör turu
        tools/haber-kapagi.py ile üretir. Fotoğraf araması yalnız
        SABAH_FOTOGRAF=acik ile, bilerek açılır. */
-    const gorsel = env.SABAH_FOTOGRAF === 'acik' ? await gorselBul(env, y.gorselAnahtar, slug).catch(() => null) : null;
+    const gorsel = env.SABAH_FOTOGRAF === 'acik' ? await gorselBul(env, y.gorselAnahtar, slug, y.baslik).catch(() => null) : null;
     const not = [
       `Bu haber, ${o.kaynakAd} kaynağındaki bilgilerden BTMEDYA Sabah Masası tarafından yapay zekâ desteğiyle derlenmiştir${yayinla ? ' ve otomatik denetimlerden (rakam, özel ad, kaynakla iddia doğrulaması ve dil kalitesi) geçerek yayımlanmıştır; editör denetiminden geçmemiştir' : ''}.`,
       gorsel ? `Kapaktaki görsel ${gorsel.kunye} lisanslıdır ve olayın kendisini göstermez.` : 'Kapak, BTMEDYA kategori grafiğidir; fotoğraf değildir.',

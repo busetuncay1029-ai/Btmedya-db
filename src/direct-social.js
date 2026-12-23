@@ -1,4 +1,5 @@
 import { saveContentTaxonomy } from "./content-taxonomy.js";
+import { newsFreshness } from "./news-quality.js";
 /* BTMEDYA Direct Social OS
  * Official-provider publishing without a mandatory Metricool subscription.
  * v1: Meta Facebook Pages + Instagram Professional accounts.
@@ -297,7 +298,11 @@ function isVideoKey(key){return /\.(mp4|mov|m4v|webm)$/i.test(String(key||""));}
 async function mediaExists(env,key){
   const k=String(key||"").trim();
   if(!k)return false;
-  if(k.startsWith("static/"))return true;
+  if(k.startsWith("static/")){
+    if(!env.ASSETS)return false;
+    const path="/assets/"+k.slice(7);
+    return Boolean(await env.ASSETS.fetch(new Request(new URL(path,"https://btmedya.internal"),{method:"HEAD"})).then(r=>r.ok).catch(()=>false));
+  }
   if(!env.MEDIA)return false;
   return Boolean(await env.MEDIA.head(k).catch(()=>null));
 }
@@ -306,11 +311,17 @@ function mediaFailure(msg){
   return /media|image|photo|video|görsel|dosya|file|404|invalid/i.test(String(msg||""));
 }
 
-/* Meta SVG kabul etmez. SVG kapaklı işlerde haberin kategorisine ait JPG kapak kullanılır;
-   kuyrukta bekleyen eski işler de böylece yayın anında düzelir. */
+/* Meta still-image publishing must use a story-specific JPEG.
+   Autopilot is never silently converted to a generic category graphic. */
 const META_KAPAKLARI=["balikesir","dunya","egitim","ekonomi","gundem","kultur","saglik","spor","teknoloji","turkiye","yasam"];
 export async function metaUyumluIs(env,job){
   if(!/\.svg$/i.test(String(job.media_key||""))) return job;
+  if(String(job.kind||"")==="autopilot"){
+    const storyKey="static/sosyal-kart/"+String(job.source_slug||"")+".jpg";
+    if(await mediaExists(env,storyKey)) return {...job,media_key:storyKey};
+    throw new Error("Haber-özel JPEG sosyal kapağı bulunamadı; otomatik paylaşım durduruldu.");
+  }
+  // Manual jobs may keep the editor's explicitly selected category fallback.
   const n=await env.DB?.prepare("SELECT category FROM news WHERE slug=?").bind(String(job.source_slug||"")).first().catch(()=>null);
   const ad=String(n?.category||"").toLocaleLowerCase("tr-TR").replace(/ç/g,"c").replace(/ğ/g,"g").replace(/ı/g,"i").replace(/ö/g,"o").replace(/ş/g,"s").replace(/ü/g,"u");
   return {...job,media_key:"static/kategori-kapak/"+(META_KAPAKLARI.includes(ad)?ad:"gundem")+"-sosyal.jpg"};
@@ -339,6 +350,8 @@ async function publishInstagram(env,conn,job,token){
   if(!mediaUrl)return Promise.reject(new Error("Instagram için görsel/video gerekli."));
   const caption=String(job.body||job.title||"").slice(0,2200);
   const video=isVideoKey(job.media_key);
+  if(!video && !/\.jpe?g$/i.test(String(job.media_key||"")))
+    throw new Error("Instagram gönderisi için JPEG biçiminde habere özel kapak gerekli.");
   const body={
     caption,access_token:token,
     ...(video?{media_type:"REELS",video_url:mediaUrl}:{image_url:mediaUrl})
@@ -423,9 +436,34 @@ export async function processDirectSocialQueue(env,limit=10){
     FROM social_direct_jobs j JOIN social_direct_connections c ON c.id=j.connection_id
     WHERE j.status='queued' AND j.scheduled_at<=? AND c.status='active'
     ORDER BY j.scheduled_at ASC LIMIT ?`).bind(now,Math.max(1,Number(limit)||10)).all()).results||[];
-  const result={enabled:true,processed:0,published:0,failed:0,items:[]};
+  const result={enabled:true,processed:0,published:0,failed:0,blocked:0,items:[]};
   for(const job of rows){
     result.processed++;
+    if(String(job.kind||"")==="autopilot"){
+      const news=job.source_slug
+        ? await env.DB.prepare("SELECT status,original_date,published_at FROM news WHERE slug=? LIMIT 1").bind(job.source_slug).first().catch(()=>null)
+        : null;
+      const fresh=newsFreshness(news||{},{now:Date.now(),maxAgeHours:48});
+      let reason="";
+      if(!news) reason="Kaynak haber bulunamadı; otomatik paylaşım iptal edildi.";
+      else if(news.status!=="published") reason="Kaynak haber yayında değil; otomatik paylaşım iptal edildi.";
+      else if(!fresh.ok) reason=fresh.reason;
+      else if(!String(job.media_key||"").trim() || /^(?:static\/kategori-kapak\/|static\/paylasim\/)/i.test(String(job.media_key||"")))
+        reason="Habere özel kapak bulunamadı; otomatik paylaşım iptal edildi.";
+      else if(!(await mediaExists(env,job.media_key)))
+        reason="Haber kapağı artık erişilebilir değil; otomatik paylaşım iptal edildi.";
+      else if(["facebook","instagram"].includes(job.provider) && !isVideoKey(job.media_key) && !/\.jpe?g$/i.test(String(job.media_key||"")))
+        reason="Facebook/Instagram otomatik gönderisi için JPEG haber kapağı gerekli.";
+      else if(["tiktok","youtube"].includes(job.provider) && !isVideoKey(job.media_key))
+        reason="Video platformu için video bulunamadı; otomatik paylaşım iptal edildi.";
+      if(reason){
+        await env.DB.prepare("UPDATE social_direct_jobs SET status='cancelled',last_error=?,updated_at=? WHERE id=?")
+          .bind(reason,new Date().toISOString(),job.id).run();
+        result.blocked++;
+        result.items.push({id:job.id,status:"cancelled",reason});
+        continue;
+      }
+    }
     const attempts=Number(job.attempts||0)+1;
     await env.DB.prepare("UPDATE social_direct_jobs SET status='publishing',attempts=?,updated_at=? WHERE id=?").bind(attempts,new Date().toISOString(),job.id).run();
     try{
@@ -488,7 +526,8 @@ export async function queueAutopilotSocial(env,{
   if(key && !(await mediaExists(env,key)))
     return {ok:false,connected:true,queued:0,reason:"Sosyal medya dosyası medya kasasında bulunamadı; iş kuyruğa alınmadı."};
   const eligible=connections.filter(c=>{
-    if((c.provider==="instagram")&&!key) return false;
+    if((c.provider==="instagram"||c.provider==="facebook")&&!key) return false;
+    if((c.provider==="instagram"||c.provider==="facebook") && !isVideoKey(key) && !/\.jpe?g$/i.test(key)) return false;
     if((c.provider==="tiktok"||c.provider==="youtube")&&!isVideoKey(key)) return false;
     return true;
   });
@@ -496,15 +535,15 @@ export async function queueAutopilotSocial(env,{
   const cleanTitle=clean(title,240);
   const cleanBody=clean(body,63206);
   const source=clean(sourceSlug,240);
-  // Yalnız otomatik kuyruk: 48 saatten eski veya yayın tarihi doğrulanamayan haberleri reddet.
-  // Kaydı bulunamayan slug da güvenli tarafta kalmak için otomatik paylaşılmaz.
-  if(source){
-    const haber=await env.DB.prepare("SELECT published_at,updated_at FROM news WHERE slug=? LIMIT 1").bind(source).first().catch(()=>null);
-    const tarih=Date.parse(haber?.published_at||haber?.updated_at||"");
-    const yasSaat=(Date.now()-tarih)/3600000;
-    if(!Number.isFinite(tarih) || yasSaat<0 || yasSaat>48)
-      return {ok:true,connected:true,duplicate:true,stale:true,queued:0,reason:"Haberin yayın tarihi doğrulanamadı veya haber 48 saatten eski; otomatik paylaşıma alınmadı"};
+  // Source date is authoritative; updated_at must never revive an archive story.
+  if(!source) return {ok:true,connected:true,duplicate:true,stale:true,queued:0,reason:"Otomatik paylaşım için haber kaynağı/slug gerekli"};
+  const news=await env.DB.prepare("SELECT status,original_date,published_at FROM news WHERE slug=? LIMIT 1").bind(source).first().catch(()=>null);
+  if(!news || news.status!=="published"){
+    return {ok:true,connected:true,duplicate:true,stale:true,queued:0,reason:"Kaynak haber bulunamadı veya sitede yayında değil; otomatik paylaşım yapılmadı"};
   }
+  const freshness=newsFreshness(news,{now:Date.now(),maxAgeHours:48});
+  if(!freshness.ok)
+    return {ok:true,connected:true,duplicate:true,stale:true,queued:0,reason:freshness.reason};
 
   const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode([source,cleanTitle,cleanBody,key].join("\n")));
   const hash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");

@@ -19,14 +19,14 @@ const satirlar = [
   { id: 2, slug: 'plakali', title: 'Plakalı', excerpt: '', body: 'x', category: 'Spor', status: 'published', published_at: '2026-10-04T04:00:00Z', cover_url: '/assets/kategori-kapak/spor.webp' },
   // Panelden seçilmiş otomasyon karesi: kapak olsa bile dokunulmaz.
   { id: 3, slug: 'panel-secimi', title: 'Panel', excerpt: '', body: 'x', category: 'Spor', status: 'published', published_at: '2026-10-04T03:00:00Z', cover_url: '/gorsel/otomasyon/kare.webp' },
-  // Plaka ama üretilmiş kapak yok: plaka kalır.
+  // Genel paylaşım plakası: haber fotoğrafı gibi kullanılmaz, boş bırakılır.
   { id: 4, slug: 'kapaksiz', title: 'Kapaksız', excerpt: '', body: 'x', category: 'Spor', status: 'published', published_at: '2026-10-04T02:00:00Z', cover_url: '/assets/paylasim/haberler.webp' },
   // Başka haberin statik kapak dosyası bu habere bağlanmış: kendi kapağı varsa değiştirilir.
   { id: 5, slug: 'yanlis-kapakli', title: 'Yanlış kapaklı', excerpt: '', body: 'x', category: 'Spor', status: 'published', published_at: '2026-10-04T01:00:00Z', cover_url: '/assets/haber-kapak/baska-haber.webp' },
   { id: 6, slug: 'yanlis-kapak-yok', title: 'Doğru kapak bulunamadı', excerpt: '', body: 'x', category: 'Spor', status: 'published', published_at: '2026-10-04T00:00:00Z', cover_url: '/assets/haber-kapak/baska-bir-haber.webp' }
 ];
 const env = {
-  DB: { prepare: sql => ({ all: async () => ({ results: sql.includes('WITH recent AS (SELECT slug,cover_url') ? [] : satirlar }), bind() { return this; } }) },
+  DB: { prepare: sql => ({ all: async () => ({ results: sql.includes('WITH real_covers AS') ? [] : satirlar }), bind() { return this; } }) },
   ASSETS: { fetch: async (r) => {
     const path = new URL(r.url).pathname;
     const data = path === '/data/haber-kapak-kaynagi.json'
@@ -58,7 +58,7 @@ const archiveEnv={
   },
   DB:{prepare(sql){return {bind(){return this;},async all(){
     archiveDbReads++;
-    return {results:sql.includes('SELECT n.slug FROM news n JOIN')?[]:satirlar};
+    return {results:sql.includes('WITH real_covers AS')?[]:satirlar};
   }};}}
 };
 const archiveRequest=()=>worker.fetch(new Request('https://btmedya.com.tr/api/news?limit=10&ozet=1'),archiveEnv,{waitUntil(){}});
@@ -72,7 +72,7 @@ assert.equal(secondArchive.items.length,firstArchive.items.length);
 const kapak = slug => ozet.items.find(n => n.slug === slug).cover_url;
 assert.equal(kapak('plakali'), '/assets/haber-kapak/plakali.webp', 'üretilmiş kapak plakanın önüne geçmeli');
 assert.equal(kapak('panel-secimi'), '/gorsel/otomasyon/kare.webp', 'panel seçimi değişmemeli');
-assert.equal(kapak('kapaksiz'), '/assets/paylasim/haberler.webp', 'kapağı olmayan plaka kalmalı');
+assert.equal(kapak('kapaksiz'), '', 'genel paylaşım plakası gerçek haber fotoğrafı gibi gösterilmemeli');
 assert.equal(kapak('yanlis-kapakli'), '/assets/haber-kapak/yanlis-kapakli.webp', 'başka haberin kapağı yerine haberin kendi kapağı seçilmeli');
 assert.equal(kapak('yanlis-kapak-yok'), '', 'doğru kapak bulunamazsa başka haberin fotoğrafı boş bırakılmalı');
 assert.ok(ozet.items.every(n => !('body' in n)), 'ozet=1 gövdeyi düşürmeli');
@@ -160,9 +160,15 @@ assert.ok(!richBody.includes('&lt;p&gt;'),'rich body must not be escaped');
 assert.ok(!richBody.includes('onerror')&&!richBody.includes('alert(1)'),'event handlers and script contents must be removed');
 const plainPage=renderNewsPage({slug:'plain',title:'Düz metin',body:'Birinci paragraf\n\nİkinci paragraf'},'https://btmedya.com.tr');
 assert.ok(plainPage.includes('<p>Birinci paragraf</p><p>İkinci paragraf</p>'),'plain text paragraph behavior should remain');
-const graphicPage=renderNewsPage({slug:'graphic',title:'Grafik kapaklı haber',body:'Gövde',original_date:'2026-12-09T09:00:00Z',cover_url:'/assets/haber-kapak/graphic.webp',cover_credit:'BTMEDYA özgün editoryal grafik · gerçek fotoğraf değildir',kapak_turu:'grafik',archive_note:'Kaynak haberden derlenmiştir. Kapak: ARŞİV FOTOĞRAFI · eski fotoğraf kredisi. SEO değerlendirmesi: 90/100. | Kapak fotoğrafı: Wikimedia Commons.'},'https://btmedya.com.tr');
+const graphicPage=renderNewsPage({slug:'graphic',title:'Grafik kapaklı haber',body:'Gövde',original_date:'2026-12-23T07:00:00Z',published_at:'2026-12-23T07:00:00Z',updated_at:'2026-12-23T07:10:00Z',cover_url:'/assets/haber-kapak/graphic.webp',cover_credit:'BTMEDYA özgün editoryal grafik · gerçek fotoğraf değildir',kapak_turu:'grafik',archive_note:'Kaynak haberden derlenmiştir. Kapak: ARŞİV FOTOĞRAFI · eski fotoğraf kredisi. SEO değerlendirmesi: 90/100. | Kapak fotoğrafı: Wikimedia Commons.'},'https://btmedya.com.tr');
 assert.match(graphicPage,/BTMEDYA özgün editoryal grafik · gerçek fotoğraf değildir/,'original BTMEDYA graphics must show their correct credit');
 assert.doesNotMatch(graphicPage,/<span class="archive-badge">ARŞİV/,'an archive-photo credit must not label a current article as an archive article');
+const staleNewsPage=renderNewsPage({slug:'stale-article',title:'18 Aralık tarihli haber',body:'Gövde',original_date:'2026-12-18T09:00:00Z',published_at:'2026-12-18T09:00:00Z',updated_at:'2026-12-23T08:00:00Z'},'https://btmedya.com.tr');
+assert.match(staleNewsPage,/<span class="archive-badge">ARŞİV · GEÇMİŞ İÇERİK<\/span>/,'updating an old story must not hide its archive state');
+assert.match(staleNewsPage,/<meta property="article:published_time" content="2026-12-18T09:00:00.000Z"\/>/,'structured publication time must stay on source/original date');
+assert.match(staleNewsPage,/<meta property="article:modified_time" content="2026-12-23T08:00:00Z"\/>/,'modification time may change independently');
+const undatedNewsPage=renderNewsPage({slug:'undated',title:'Tarihi belirsiz haber',body:'Gövde'},'https://btmedya.com.tr');
+assert.match(undatedNewsPage,/<span class="archive-badge">TARİHİ DOĞRULANAMADI<\/span>/,'undated news must not look current');
 const noCoverPage=renderNewsPage({slug:'no-cover',title:'Kapak bekleyen haber',body:'Gövde'},'https://btmedya.com.tr');
 assert.match(noCoverPage,/article-cover-missing/,'unverified covers should be replaced by an editorial placeholder');
 assert.doesNotMatch(noCoverPage,/<img class="article-cover" src="https:\/\/btmedya\.com\.tr\/assets\/haber-kapak\/no-cover\.webp"/,'missing cover must not become a guessed URL');

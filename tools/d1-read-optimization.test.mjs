@@ -48,9 +48,11 @@ assert.match(worker,/news:published-snapshot:v1:last-good/,"published article fa
 assert.match(worker,/newsLookupFailed/,"article pages must use KV snapshot only after failed D1 lookup");
 assert.match(worker,/readPublishedNewsSnapshot\(env\)/,"article and sitemap routes must read the last-good snapshot");
 assert.match(worker,/Sitemap requests use the same bounded KV snapshot/,"sitemap must not scan D1 on every crawler request");
-assert.match(worker,/news:cover-duplicates:v1/,"duplicate cover scan must use shared KV cache");
-assert.match(worker,/news:cover-duplicates:v1[\s\S]*?expirationTtl:3600/,"duplicate cover cache must expire after one hour");
-assert.ok(worker.includes("WITH recent AS (SELECT slug,cover_url") && worker.includes("LIMIT 500), duplicates AS"),"duplicate cover detection must scan only the latest 500 published records");
+assert.match(worker,/news:cover-duplicates:v2/,"duplicate cover scan cache version must invalidate the old bounded result");
+assert.match(worker,/news:cover-duplicates:v2[\s\S]*?expirationTtl:3600/,"duplicate cover cache must expire after one hour");
+assert.ok(worker.includes("WITH real_covers AS") && worker.includes("GROUP BY cover_url HAVING COUNT(*)>=2"),"duplicate cover detection must scan all published story covers");
+assert.match(worker,/cover_url NOT LIKE '\/assets\/kategori-kapak\/%'/,"category plates must not count as repeated story photos");
+assert.match(worker,/cover_url NOT LIKE '\/assets\/paylasim\/%'/,"generic share templates must not count as repeated story photos");
 assert.ok(worker.includes("if(!c || baskaHabereAit || repeated || placeholder) return ownCover || ''"),"mismatched or repeated covers must be hidden when no story-specific replacement exists");
 assert.match(worker,/expirationTtl:300/,"public news hot cache must reduce repeated D1 reads");
 assert.match(worker,/if\(items\.length\) writes\.push\(env\.KV\.put\('news:live-feed:v1:last-good'/,"empty news responses must not overwrite live last-good data");
