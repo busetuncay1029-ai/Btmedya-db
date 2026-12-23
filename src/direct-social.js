@@ -444,18 +444,19 @@ export async function processDirectSocialQueue(env,limit=10){
         ? await env.DB.prepare("SELECT status,original_date,published_at FROM news WHERE slug=? LIMIT 1").bind(job.source_slug).first().catch(()=>null)
         : null;
       const fresh=newsFreshness(news||{},{now:Date.now(),maxAgeHours:48});
-      if(!news || news.status!=="published" || !fresh.ok){
-        const reason=!news ? "Kaynak haber bulunamadı; otomatik paylaşım iptal edildi."
-          : news.status!=="published" ? "Kaynak haber yayında değil; otomatik paylaşım iptal edildi."
-          : fresh.reason;
-        await env.DB.prepare("UPDATE social_direct_jobs SET status='cancelled',last_error=?,updated_at=? WHERE id=?")
-          .bind(reason,new Date().toISOString(),job.id).run();
-        result.blocked++;
-        result.items.push({id:job.id,status:"cancelled",reason});
-        continue;
-      }
-      if(!String(job.media_key||"").trim() || /^(?:static\/kategori-kapak\/|static\/paylasim\/)/i.test(String(job.media_key||""))){
-        const reason="Habere özel kapak bulunamadı; otomatik paylaşım iptal edildi.";
+      let reason="";
+      if(!news) reason="Kaynak haber bulunamadı; otomatik paylaşım iptal edildi.";
+      else if(news.status!=="published") reason="Kaynak haber yayında değil; otomatik paylaşım iptal edildi.";
+      else if(!fresh.ok) reason=fresh.reason;
+      else if(!String(job.media_key||"").trim() || /^(?:static\/kategori-kapak\/|static\/paylasim\/)/i.test(String(job.media_key||"")))
+        reason="Habere özel kapak bulunamadı; otomatik paylaşım iptal edildi.";
+      else if(!(await mediaExists(env,job.media_key)))
+        reason="Haber kapağı artık erişilebilir değil; otomatik paylaşım iptal edildi.";
+      else if(["facebook","instagram"].includes(job.provider) && !isVideoKey(job.media_key) && !/\.jpe?g$/i.test(String(job.media_key||"")))
+        reason="Facebook/Instagram otomatik gönderisi için JPEG haber kapağı gerekli.";
+      else if(["tiktok","youtube"].includes(job.provider) && !isVideoKey(job.media_key))
+        reason="Video platformu için video bulunamadı; otomatik paylaşım iptal edildi.";
+      if(reason){
         await env.DB.prepare("UPDATE social_direct_jobs SET status='cancelled',last_error=?,updated_at=? WHERE id=?")
           .bind(reason,new Date().toISOString(),job.id).run();
         result.blocked++;
@@ -525,8 +526,8 @@ export async function queueAutopilotSocial(env,{
   if(key && !(await mediaExists(env,key)))
     return {ok:false,connected:true,queued:0,reason:"Sosyal medya dosyası medya kasasında bulunamadı; iş kuyruğa alınmadı."};
   const eligible=connections.filter(c=>{
-    if((c.provider==="instagram")&&!key) return false;
-    if(c.provider==="instagram" && !isVideoKey(key) && !/\.jpe?g$/i.test(key)) return false;
+    if((c.provider==="instagram"||c.provider==="facebook")&&!key) return false;
+    if((c.provider==="instagram"||c.provider==="facebook") && !isVideoKey(key) && !/\.jpe?g$/i.test(key)) return false;
     if((c.provider==="tiktok"||c.provider==="youtube")&&!isVideoKey(key)) return false;
     return true;
   });
