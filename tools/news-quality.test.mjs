@@ -11,6 +11,8 @@ const now = Date.UTC(2026, 11, 23, 12, 0, 0);
 assert.equal(parseNewsDate("2026-12-22T12:00:00.000Z"), Date.UTC(2026,11,22,12));
 assert.equal(parseNewsDate("22.12.2026"), Date.UTC(2026,11,22,12));
 assert.equal(parseNewsDate("22 Aralık 2026"), Date.UTC(2026,11,22,12));
+assert.equal(parseNewsDate("03/04/2026"), Date.UTC(2026,3,3,12), "Turkish slash dates are day-first");
+assert.ok(Number.isNaN(parseNewsDate("31.02.2026")), "invalid calendar days are rejected");
 assert.ok(Number.isNaN(parseNewsDate("tarih bilinmiyor")));
 
 const archived = {
