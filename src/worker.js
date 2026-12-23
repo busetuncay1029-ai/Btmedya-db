@@ -1941,8 +1941,8 @@ const SITE_SLOTS=[
 const SITE_SLOT_VARSAYILAN={
   'hero-video':     'https://cdn.jsdelivr.net/gh/BTmedyajans/Btmedya-db@f46098aa43e8fdc27970d1e4a9220312d0ae0814/tools/giris-kaynak/saha-gece.mp4',
   'hero-poster':    'media/portfoy/buse-tuncay-saha-roportaj.webp',
-  'hero-video-mobile': 'media/web/btmedya-giris-v7-ses-dikey.mp4',
-  'hero-poster-mobile':'media/web/btmedya-giris-v7-ses-dikey-poster.jpg',
+  'hero-video-mobile': 'media/web/btmedya-giris-v8-dikey.mp4',
+  'hero-poster-mobile':'media/web/btmedya-giris-v8-dikey-poster.jpg',
   'portre-buse':    'media/portfoy/buse-tuncay-portre-01.webp',
   'og-image':       'paylasim/btmedya-og-v2.jpg',
 };
