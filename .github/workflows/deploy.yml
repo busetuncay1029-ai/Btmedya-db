@@ -1,8 +1,8 @@
 name: BTMEDYA Production Verify
 
 on:
-  # Cloudflare's Wrangler-based deployment is the production publisher. This workflow
-  # verifies the live Worker after each main push and can also be run manually.
+  # worker-production-deploy.yml publishes the Worker. This workflow verifies
+  # the live version after each main push and can also be run manually.
   push:
     branches:
       - main
@@ -11,7 +11,7 @@ on:
 permissions:
   contents: read
 
-# Production deployment is owned by Cloudflare Workers Builds; this workflow is verification-only.
+# Worker production deployment is owned by .github/workflows/worker-production-deploy.yml; this workflow is verification-only.
 
 concurrency:
   group: btmedya-production-verify
