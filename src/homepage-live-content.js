@@ -103,10 +103,10 @@ export async function buildHomepageContent(env,kapaklar){
     const data={news,stories,radar};
     if(env.KV){
       const value=JSON.stringify(data);
-      await Promise.all([
-        env.KV.put(HOMEPAGE_HOT_KEY,value,{expirationTtl:300}).catch(()=>{}),
-        env.KV.put(HOMEPAGE_STALE_KEY,value,{expirationTtl:21600}).catch(()=>{})
-      ]);
+      const writes=[env.KV.put(HOMEPAGE_HOT_KEY,value,{expirationTtl:300}).catch(()=>{})];
+      // Keep the previous last-good snapshot when D1 returns no published news.
+      if(news.length) writes.push(env.KV.put(HOMEPAGE_STALE_KEY,value,{expirationTtl:21600}).catch(()=>{}));
+      await Promise.all(writes);
     }
     return data;
   }catch(error){
