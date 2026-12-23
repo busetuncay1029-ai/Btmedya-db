@@ -5,11 +5,17 @@ const worker=readFileSync(new URL("../src/worker.js",import.meta.url),"utf8");
 const auto=readFileSync(new URL("../src/autopilot.js",import.meta.url),"utf8");
 const covers=readFileSync(new URL("../src/sabah-masasi.js",import.meta.url),"utf8");
 const guard=readFileSync(new URL("../src/editorial-guardrails.js",import.meta.url),"utf8");
+const merak=readFileSync(new URL("../src/merak-radari.js",import.meta.url),"utf8");
 
 assert.match(worker,/idx_news_pub_category_date/,"category/date index bootstrap is required");
 assert.match(worker,/idx_news_source_url/,"source join index is required");
 assert.match(worker,/idx_news_pub_cover/,"duplicate cover index is required");
 assert.match(worker,/idx_media_pub_slot_created/,"media slot index is required");
+assert.match(worker,/idx_merak_updated_category/,"Merak Radarı updated_at summary index is required");
+assert.match(worker,/btmedya:d1-read-indexes:v2/,"new read indexes must use a bumped one-time installation marker");
+assert.match(merak,/merak-radari:durum:v1/,"Merak Radarı status must use a shared KV cache");
+assert.match(merak,/expirationTtl:300/,"Merak Radarı status cache must expire after five minutes");
+assert.match(merak,/env\.KV\.delete\("merak-radari:durum:v1"\)/,"new radar results must invalidate the cached status");
 assert.match(worker,/ensureD1ReadIndexes\(env\)/,"scheduled job must install indexes");
 assert.match(worker,/refreshPublishedNewsSnapshot\(env\)/,"scheduled job must refresh a last-good published-news snapshot");
 assert.match(worker,/syncCuratedArchiveCorrections\(env\)/,"scheduled job must sync curated archive corrections into existing live D1 records");
