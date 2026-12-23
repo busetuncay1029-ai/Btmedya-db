@@ -513,7 +513,7 @@ async function newsApi(request, env, url, ctx){
       if(env.KV){
         const value=JSON.stringify({items,cached_at:new Date().toISOString()});
         await Promise.all([
-          env.KV.put(liveHotKey,value,{expirationTtl:60}).catch(()=>{}),
+          env.KV.put(liveHotKey,value,{expirationTtl:300}).catch(()=>{}),
           env.KV.put('news:live-feed:v1:last-good',value,{expirationTtl:21600}).catch(()=>{})
         ]);
       }
@@ -555,7 +555,7 @@ async function newsApi(request, env, url, ctx){
       if(env.KV){
         const value=JSON.stringify(payload);
         await Promise.all([
-          env.KV.put(archiveHotKey,value,{expirationTtl:60}).catch(()=>{}),
+          env.KV.put(archiveHotKey,value,{expirationTtl:300}).catch(()=>{}),
           env.KV.put('news:archive-feed:v1:last-good:'+(compact?'compact':'full'),value,{expirationTtl:21600}).catch(()=>{})
         ]);
       }
@@ -1962,11 +1962,11 @@ async function uretilmisKapaklar(env){
   }else if(env.DB){
     try{
       const tekrar=await env.DB.prepare(
-        "SELECT n.slug FROM news n JOIN (SELECT cover_url FROM news WHERE status='published' AND cover_url<>'' GROUP BY cover_url HAVING COUNT(*)>=2) r ON r.cover_url=n.cover_url WHERE n.status='published'"
+        "WITH recent AS (SELECT slug,cover_url FROM news WHERE status='published' AND cover_url<>'' ORDER BY COALESCE(published_at,updated_at) DESC LIMIT 500), duplicates AS (SELECT cover_url FROM recent GROUP BY cover_url HAVING COUNT(*)>=2) SELECT recent.slug FROM recent JOIN duplicates USING(cover_url)"
       ).all();
       const slugs=(tekrar.results||[]).map(x=>x.slug).filter(Boolean);
       v.tekrarSlugs=new Set(slugs);
-      if(env.KV) await env.KV.put(duplicateKey,JSON.stringify(slugs),{expirationTtl:900}).catch(()=>{});
+      if(env.KV) await env.KV.put(duplicateKey,JSON.stringify(slugs),{expirationTtl:3600}).catch(()=>{});
     }catch(e){console.warn('[covers] duplicate scan unavailable:',e?.message||e);}
   }
   kapakOnbellek={t:Date.now(),v};
@@ -1983,14 +1983,16 @@ function kapakSec(n,kapaklar){
   const yil=String(n.published_at||n.original_date||'').slice(0,4);
   const ayniHaberDosyasi=Boolean(kapakDosya && slug && (dosyaSlug===slug || dosyaSlug===slug+'-foto' || (yil && dosyaSlug===slug+'-'+yil)));
   const baskaHabereAit=Boolean(kapakDosya && slug && !ayniHaberDosyasi);
-  const sorunlu=!c || PLAKA_KAPAK.test(cPath) || baskaHabereAit || Boolean(kapaklar?.tekrarSlugs?.has(n.slug));
+  const repeated=Boolean(kapaklar?.tekrarSlugs?.has(n.slug));
+  const placeholder=PLAKA_KAPAK.test(cPath);
   const ext=kapaklar?.assetExtensions?.get(slug) || (kapaklar?.assetSlugs?.has(slug)?'webp':'');
-  if(baskaHabereAit) return slug && kapaklar?.has(slug) && ext
+  const ownCover=slug && kapaklar?.has(slug) && ext
     ? '/assets/haber-kapak/'+encodeURIComponent(slug)+'.'+ext
     : '';
-  return sorunlu && slug && kapaklar?.has(slug) && ext
-    ? '/assets/haber-kapak/'+encodeURIComponent(slug)+'.'+ext
-    : n.cover_url;
+  // Never reuse another story's, duplicated, or generic category/share cover.
+  // If no story-specific asset exists, render the neutral "cover pending" state.
+  if(!c || baskaHabereAit || repeated || placeholder) return ownCover || '';
+  return n.cover_url;
 }
 
 /* Panelden atanmis yuvalar. Anasayfa her acilista soruyor; D1'e her
