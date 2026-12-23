@@ -26,7 +26,7 @@ const satirlar = [
   { id: 6, slug: 'yanlis-kapak-yok', title: 'Doğru kapak bulunamadı', excerpt: '', body: 'x', category: 'Spor', status: 'published', published_at: '2026-10-04T00:00:00Z', cover_url: '/assets/haber-kapak/baska-bir-haber.webp' }
 ];
 const env = {
-  DB: { prepare: sql => ({ all: async () => ({ results: sql.includes('SELECT n.slug FROM news n JOIN') ? [] : satirlar }), bind() { return this; } }) },
+  DB: { prepare: sql => ({ all: async () => ({ results: sql.includes('WITH recent AS (SELECT slug,cover_url') ? [] : satirlar }), bind() { return this; } }) },
   ASSETS: { fetch: async (r) => {
     const path = new URL(r.url).pathname;
     const data = path === '/data/haber-kapak-kaynagi.json'
