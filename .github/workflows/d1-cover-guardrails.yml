@@ -1,0 +1,36 @@
+name: BTMEDYA D1 and Cover Guardrails
+
+on:
+  pull_request:
+    paths:
+      - "src/worker.js"
+      - "src/homepage-live-content.js"
+      - "tools/d1-read-optimization.test.mjs"
+      - "tools/homepage-live-content.test.mjs"
+      - ".github/workflows/d1-cover-guardrails.yml"
+  push:
+    branches: [main]
+    paths:
+      - "src/worker.js"
+      - "src/homepage-live-content.js"
+      - "tools/d1-read-optimization.test.mjs"
+      - "tools/homepage-live-content.test.mjs"
+      - ".github/workflows/d1-cover-guardrails.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Check Worker syntax
+        run: node --check src/worker.js
+      - name: Test D1 read and cover guardrails
+        run: node tools/d1-read-optimization.test.mjs
+      - name: Test homepage cache and cover matching
+        run: node tools/homepage-live-content.test.mjs
