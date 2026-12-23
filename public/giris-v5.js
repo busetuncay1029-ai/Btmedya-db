@@ -289,7 +289,16 @@
     if(muzik&&dikeyMi()) muzik.hidden=true;
     sesKontroluGuncelle();
   }
-  kur();
+  // Mobil v8 kendi AAC ses kanalını taşır; eski sentetik müzik kontrolü kullanılmaz.
+  if (/btmedya-giris-v8-dikey/.test(String(film.dataset.dikey||''))) {
+    mobilYuvaAktif=true;
+    sesKontroluKur();
+    const eskiMuzik=kok.querySelector('[data-giris-v5-music]');
+    if(eskiMuzik) { eskiMuzik.hidden=true; eskiMuzik.tabIndex=-1; }
+    sesKontroluGuncelle();
+  }
+
+kur();
   yukle();
   if(window.btYuvalar&&window.btYuvalar.then)window.btYuvalar.then(panelFilmi).catch(()=>{});
   addEventListener('resize',()=>{
