@@ -222,6 +222,9 @@
     html.classList.remove('bt-clean-intro-active');
     govde.classList.remove('bt-clean-intro-active');
     govde.classList.add('film-bitti');
+    // Giriş videosu tamamlandı: ana sayfanın gerçek içerik katmanlarını aç.
+    // ana-sade yalnızca ilk karşılama sahnesi boyunca etkin kalmalı.
+    govde.classList.remove('ana-sade');
     panelAc();
     sesKontroluGuncelle();
     zaman();
