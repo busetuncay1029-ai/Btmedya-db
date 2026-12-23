@@ -390,7 +390,26 @@ jobs:
           echo "SMOKE news API: ${news_live:0:700}"
           news_source="$(jq -r '.source // ""' <<<"$news_live")"
           news_slug="$(jq -r '.items[0].slug // empty' <<<"$news_live")"
+          news_cover="$(jq -r '.items[0].cover_url // ""' <<<"$news_live")"
+          news_cover_credit="$(jq -r '.items[0].cover_credit // ""' <<<"$news_live")"
+          echo "SMOKE news cover: $news_cover | $news_cover_credit"
           test -n "$news_slug"
+          news_covers="$(curl_url btmedya.com.tr "$HOME_IP" 'https://btmedya.com.tr/api/news?limit=20')"
+          for cover_slug in \
+            "ulastirma-aginda-kis-mesaisi-4-bin-124-personel-demir-yollarinda" \
+            "turkiye-nin-dis-hat-ucus-noktasi-sayisi-356-ya-ulasti" \
+            "turkiye-deki-havalimanlarinda-11-ayda-234-milyon-674-bin-455-yolcu-agirlandi" \
+            "istanbul-havalimani-7-52-milyon-yolcuyla-avrupa-nin-en-yogun-havalimani-oldu" \
+            "halkali-ispartakule-demir-yolu-hattinda-ilk-ray-kaynagi-yapildi"; do
+            cover_row="$(jq -c --arg slug "$cover_slug" '.items[] | select(.slug==$slug)' <<<"$news_covers")"
+            test -n "$cover_row"
+            actual_cover="$(jq -r '.cover_url // ""' <<<"$cover_row")"
+            actual_credit="$(jq -r '.cover_credit // ""' <<<"$cover_row")"
+            expected_cover="/assets/haber-kapak/$cover_slug.webp"
+            echo "SMOKE cover $cover_slug: $actual_cover | $actual_credit"
+            test "$actual_cover" = "$expected_cover"
+            [[ "$actual_credit" == *"BTMEDYA özgün editoryal grafik"* ]]
+          done
           case "$news_source" in
             d1|d1+static-archive|kv)
               echo "SMOKE news: live D1-backed source is available ($news_source)"
