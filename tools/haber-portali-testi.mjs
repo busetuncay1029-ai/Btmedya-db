@@ -19,14 +19,14 @@ const satirlar = [
   { id: 2, slug: 'plakali', title: 'Plakalı', excerpt: '', body: 'x', category: 'Spor', status: 'published', published_at: '2026-10-04T04:00:00Z', cover_url: '/assets/kategori-kapak/spor.webp' },
   // Panelden seçilmiş otomasyon karesi: kapak olsa bile dokunulmaz.
   { id: 3, slug: 'panel-secimi', title: 'Panel', excerpt: '', body: 'x', category: 'Spor', status: 'published', published_at: '2026-10-04T03:00:00Z', cover_url: '/gorsel/otomasyon/kare.webp' },
-  // Plaka ama üretilmiş kapak yok: plaka kalır.
+  // Genel paylaşım plakası: haber fotoğrafı gibi kullanılmaz, boş bırakılır.
   { id: 4, slug: 'kapaksiz', title: 'Kapaksız', excerpt: '', body: 'x', category: 'Spor', status: 'published', published_at: '2026-10-04T02:00:00Z', cover_url: '/assets/paylasim/haberler.webp' },
   // Başka haberin statik kapak dosyası bu habere bağlanmış: kendi kapağı varsa değiştirilir.
   { id: 5, slug: 'yanlis-kapakli', title: 'Yanlış kapaklı', excerpt: '', body: 'x', category: 'Spor', status: 'published', published_at: '2026-10-04T01:00:00Z', cover_url: '/assets/haber-kapak/baska-haber.webp' },
   { id: 6, slug: 'yanlis-kapak-yok', title: 'Doğru kapak bulunamadı', excerpt: '', body: 'x', category: 'Spor', status: 'published', published_at: '2026-10-04T00:00:00Z', cover_url: '/assets/haber-kapak/baska-bir-haber.webp' }
 ];
 const env = {
-  DB: { prepare: sql => ({ all: async () => ({ results: sql.includes('WITH recent AS (SELECT slug,cover_url') ? [] : satirlar }), bind() { return this; } }) },
+  DB: { prepare: sql => ({ all: async () => ({ results: sql.includes('WITH real_covers AS') ? [] : satirlar }), bind() { return this; } }) },
   ASSETS: { fetch: async (r) => {
     const path = new URL(r.url).pathname;
     const data = path === '/data/haber-kapak-kaynagi.json'
@@ -58,7 +58,7 @@ const archiveEnv={
   },
   DB:{prepare(sql){return {bind(){return this;},async all(){
     archiveDbReads++;
-    return {results:sql.includes('SELECT n.slug FROM news n JOIN')?[]:satirlar};
+    return {results:sql.includes('WITH real_covers AS')?[]:satirlar};
   }};}}
 };
 const archiveRequest=()=>worker.fetch(new Request('https://btmedya.com.tr/api/news?limit=10&ozet=1'),archiveEnv,{waitUntil(){}});
@@ -72,7 +72,7 @@ assert.equal(secondArchive.items.length,firstArchive.items.length);
 const kapak = slug => ozet.items.find(n => n.slug === slug).cover_url;
 assert.equal(kapak('plakali'), '/assets/haber-kapak/plakali.webp', 'üretilmiş kapak plakanın önüne geçmeli');
 assert.equal(kapak('panel-secimi'), '/gorsel/otomasyon/kare.webp', 'panel seçimi değişmemeli');
-assert.equal(kapak('kapaksiz'), '/assets/paylasim/haberler.webp', 'kapağı olmayan plaka kalmalı');
+assert.equal(kapak('kapaksiz'), '', 'genel paylaşım plakası gerçek haber fotoğrafı gibi gösterilmemeli');
 assert.equal(kapak('yanlis-kapakli'), '/assets/haber-kapak/yanlis-kapakli.webp', 'başka haberin kapağı yerine haberin kendi kapağı seçilmeli');
 assert.equal(kapak('yanlis-kapak-yok'), '', 'doğru kapak bulunamazsa başka haberin fotoğrafı boş bırakılmalı');
 assert.ok(ozet.items.every(n => !('body' in n)), 'ozet=1 gövdeyi düşürmeli');
