@@ -269,7 +269,7 @@ async function aiDraft(env,candidate){
           {role:"system",content:"Kaynak dışı bilgi ekleme. JSON dışında açıklama yazma. En az 120 kelime ve 3 paragraf koşulunu sağla."},
           {role:"user",content:prompt}
         ],max_tokens:2200,temperature:0.1});
-        const raw=String(r?.response||r?.output_text||"").trim();
+        const raw=String(r?.response||r?.output_text||r?.choices?.[0]?.message?.content||"").trim();
         const m=raw.match(/\{[\s\S]*\}/);
         if(!m) throw new Error("JSON taslak yanıtı bulunamadı");
         const j=JSON.parse(m[0]);
@@ -574,7 +574,7 @@ export async function referenceDraft(env,{url,instructions=""}={}){
         {role:"system",content:"Kaynağa sadık araştırma asistanısın. Uydurma bilgi verme; JSON dışında açıklama yazma."},
         {role:"user",content:prompt}
       ],max_tokens:1200,temperature:0.1});
-      const raw=String(ai?.response||ai?.output_text||"").trim();
+      const raw=String(ai?.response||ai?.output_text||ai?.choices?.[0]?.message?.content||"").trim();
       const m=raw.match(/\{[\s\S]*\}/);
       if(m){
         const j=JSON.parse(m[0]);
