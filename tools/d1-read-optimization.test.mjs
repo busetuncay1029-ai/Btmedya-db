@@ -6,6 +6,7 @@ const auto=readFileSync(new URL("../src/autopilot.js",import.meta.url),"utf8");
 const covers=readFileSync(new URL("../src/sabah-masasi.js",import.meta.url),"utf8");
 const guard=readFileSync(new URL("../src/editorial-guardrails.js",import.meta.url),"utf8");
 const merak=readFileSync(new URL("../src/merak-radari.js",import.meta.url),"utf8");
+const homepage=readFileSync(new URL("../src/homepage-live-content.js",import.meta.url),"utf8");
 
 assert.match(worker,/idx_news_pub_category_date/,"category/date index bootstrap is required");
 assert.match(worker,/idx_news_source_url/,"source join index is required");
@@ -16,6 +17,8 @@ assert.match(worker,/btmedya:d1-read-indexes:v2/,"new read indexes must use a bu
 assert.match(merak,/merak-radari:durum:v1/,"Merak Radarı status must use a shared KV cache");
 assert.match(merak,/expirationTtl:300/,"Merak Radarı status cache must expire after five minutes");
 assert.match(merak,/env\.KV\.delete\("merak-radari:durum:v1"\)/,"new radar results must invalidate the cached status");
+assert.doesNotMatch(homepage,/julianday\(source_published_at\)/,"homepage radar must not wrap indexed source dates in julianday");
+assert.match(homepage,/source_published_at>=\? AND source_published_at<=\? ORDER BY source_published_at DESC/,"homepage radar must use the indexed ISO date range");
 assert.match(worker,/ensureD1ReadIndexes\(env\)/,"scheduled job must install indexes");
 assert.match(worker,/refreshPublishedNewsSnapshot\(env\)/,"scheduled job must refresh a last-good published-news snapshot");
 assert.match(worker,/syncCuratedArchiveCorrections\(env\)/,"scheduled job must sync curated archive corrections into existing live D1 records");
