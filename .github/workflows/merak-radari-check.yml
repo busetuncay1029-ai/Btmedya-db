@@ -3,6 +3,8 @@ name: BTMEDYA Merak Radarı Check
 on:
   pull_request:
     paths:
+      - "src/direct-social.js"
+      - "src/metricool-scheduler.js"
       - "src/merak-radari.js"
       - "src/worker.js"
       - "public/admin/merak-radari/**"
