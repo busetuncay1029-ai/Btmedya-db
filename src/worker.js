@@ -466,9 +466,9 @@ async function newsApi(request, env, url, ctx){
     // ana sayfa ve uygulamalar sınıflandırmayı kendileri tahmin etmez.
     const listeJson=(veri,...a)=>json({...veri,items:veri.items.map(n=>{const k=kategoriAlanlari(n);if(!compact)return {...n,...k};const {body,...kisa}=n;return {...kisa,...k};})},...a);
     const liveLimit=Math.max(1,Math.min(limit,100));
-    const liveHotKey='news:live-feed:v1:'+liveLimit;
-    // Preserve the original D1/static provenance when a cached archive response is served.
-    const archiveHotKey='news:archive-feed:v1:'+limit+':'+(compact?'compact':'full');
+    // One shared cache per feed shape prevents crawler/client limit variants from multiplying D1 reads.
+    const liveHotKey='news:live-feed:v2';
+    const archiveHotKey='news:archive-feed:v2:'+(compact?'compact':'full');
     let lastGood=null,archiveLastGood=null;
     if(env.KV){
       try{
@@ -482,6 +482,27 @@ async function newsApi(request, env, url, ctx){
           archiveLastGood=await env.KV.get('news:archive-feed:v1:last-good:'+(compact?'compact':'full'),'json');
         }
       }catch(e){console.warn('[news] feed KV read failed:',e?.message||e);}
+    }
+    // Public news is served from the scheduled last-good KV snapshot first.
+    // This keeps the site readable after D1's free daily row-read budget is exhausted.
+    const publishedSnapshot=await readPublishedNewsSnapshot(env);
+    if(publishedSnapshot&&Array.isArray(publishedSnapshot.items)&&publishedSnapshot.items.length){
+      let snapshotCovers=new Map();
+      try{snapshotCovers=await uretilmisKapaklar(env)||new Map();}catch(e){console.warn('[news] snapshot cover inventory unavailable:',e?.message||e);}
+      let snapshotCoverText={};
+      try{snapshotCoverText=await kapakMetinleriOku(env)||{};}catch(e){console.warn('[news] snapshot cover text unavailable:',e?.message||e);}
+      const snapshotItems=publishedSnapshot.items.map(n=>{
+        const coverUrl=kapakSec(n,snapshotCovers),coverKind=snapshotCovers.get(n.slug)||'';
+        const coverCredit=coverKind==='grafik'&&coverUrl?'BTMEDYA özgün editoryal grafik · gerçek fotoğraf değildir':n.cover_credit||n.archive_note||'';
+        return {...n,cover_url:coverUrl||n.cover_url||'',kapak_turu:coverKind,cover_credit:coverCredit,...(snapshotCoverText[n.slug]?{kapak_metni:snapshotCoverText[n.slug]}:{})};
+      });
+      const responseItems=snapshotItems.slice(0,liveOnly?liveLimit:limit);
+      const cacheValue=JSON.stringify({source:'kv-snapshot',items:snapshotItems,cached_at:new Date().toISOString()});
+      if(env.KV){
+        const cacheKey=liveOnly?liveHotKey:archiveHotKey;
+        await env.KV.put(cacheKey,cacheValue,{expirationTtl:900}).catch(()=>{});
+      }
+      return listeJson({ok:true,source:'kv-snapshot',cache:'kv',snapshot_at:publishedSnapshot.at,items:responseItems});
     }
     let kapaklar=new Map();
     try{kapaklar=await uretilmisKapaklar(env)||new Map();}catch(e){console.error('[news] cover inventory unavailable:',e?.message||e);}
@@ -2214,8 +2235,8 @@ async function hydrateR2FromManifest(env, limit=3){
   return result;
 }
 
-const D1_READ_INDEX_KEY='btmedya:d1-read-indexes:v2';
-const D1_READ_INDEX_RETRY_KEY='btmedya:d1-read-indexes:retry-after';
+const D1_READ_INDEX_KEY='btmedya:d1-read-indexes:v3';
+const D1_READ_INDEX_RETRY_KEY='btmedya:d1-read-indexes:retry-after:v3';
 async function ensureD1ReadIndexes(env){
   if(!env.DB||!env.KV) return {ok:false,reason:'DB/KV binding missing'};
   try{
@@ -2233,6 +2254,8 @@ async function ensureD1ReadIndexes(env){
     "CREATE INDEX IF NOT EXISTS idx_news_intel_candidates ON news_intelligence(status,risk,source_tier,source_published_at,score DESC,updated_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_news_intel_status_score ON news_intelligence(status,score DESC,updated_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_news_intel_research ON news_intelligence(status,risk,source_tier,research_status,first_seen_at,score DESC,updated_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_news_intel_updated_category ON news_intelligence(updated_at DESC,category,score,risk)",
+    "CREATE INDEX IF NOT EXISTS idx_news_intel_updated_source ON news_intelligence(updated_at DESC,source_name,source_tier)",
     "CREATE INDEX IF NOT EXISTS idx_merak_updated_category ON merak_sinyalleri(updated_at,kategori,puan DESC)"
   ];
   try{
