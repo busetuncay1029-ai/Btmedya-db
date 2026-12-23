@@ -496,6 +496,13 @@ export async function queueAutopilotSocial(env,{
   const cleanTitle=clean(title,240);
   const cleanBody=clean(body,63206);
   const source=clean(sourceSlug,240);
+  // Tazelik filtresi: 48 saatten eski haber otomatik paylaşılmaz (elle paylaşım etkilenmez).
+  if(source){
+    const haber=await env.DB.prepare("SELECT published_at FROM news WHERE slug=? LIMIT 1").bind(source).first().catch(()=>null);
+    if(Date.now()-Date.parse(haber?.published_at||"")>48*3600000)
+      return {ok:true,connected:true,duplicate:true,stale:true,queued:0,reason:"Haber 48 saatten eski; otomatik paylaşıma alınmadı"};
+  }
+
   const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode([source,cleanTitle,cleanBody,key].join("\n")));
   const hash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
   const fresh=[];
