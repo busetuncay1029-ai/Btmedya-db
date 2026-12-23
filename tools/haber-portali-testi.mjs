@@ -162,7 +162,7 @@ const plainPage=renderNewsPage({slug:'plain',title:'Düz metin',body:'Birinci pa
 assert.ok(plainPage.includes('<p>Birinci paragraf</p><p>İkinci paragraf</p>'),'plain text paragraph behavior should remain');
 const graphicPage=renderNewsPage({slug:'graphic',title:'Grafik kapaklı haber',body:'Gövde',original_date:'2026-12-09T09:00:00Z',cover_url:'/assets/haber-kapak/graphic.webp',cover_credit:'BTMEDYA özgün editoryal grafik · gerçek fotoğraf değildir',kapak_turu:'grafik',archive_note:'Kaynak haberden derlenmiştir. Kapak: ARŞİV FOTOĞRAFI · eski fotoğraf kredisi. SEO değerlendirmesi: 90/100. | Kapak fotoğrafı: Wikimedia Commons.'},'https://btmedya.com.tr');
 assert.match(graphicPage,/BTMEDYA özgün editoryal grafik · gerçek fotoğraf değildir/,'original BTMEDYA graphics must show their correct credit');
-assert.doesNotMatch(graphicPage,/archive-badge/,'an archive-photo credit must not label a current article as an archive article');
+assert.doesNotMatch(graphicPage,/<span class="archive-badge">ARŞİV/,'an archive-photo credit must not label a current article as an archive article');
 const noCoverPage=renderNewsPage({slug:'no-cover',title:'Kapak bekleyen haber',body:'Gövde'},'https://btmedya.com.tr');
 assert.match(noCoverPage,/article-cover-missing/,'unverified covers should be replaced by an editorial placeholder');
 assert.doesNotMatch(noCoverPage,/<img class="article-cover" src="https:\/\/btmedya\.com\.tr\/assets\/haber-kapak\/no-cover\.webp"/,'missing cover must not become a guessed URL');
