@@ -85,9 +85,11 @@ export async function buildHomepageContent(env,kapaklar){
   }
   if(!env?.DB) return stale||{news:[],stories:[],radar:[]};
   try{
+    const radarSince=new Date(Date.now()-7*86400000).toISOString().slice(0,10);
+    const radarUntil=new Date().toISOString();
     const [newsResult,radarResult]=await Promise.all([
       env.DB.prepare("SELECT slug,title,excerpt,category,author,cover_url,published_at,original_date,updated_at,archive_note,video_url FROM news WHERE status='published' AND slug<>'' ORDER BY COALESCE(published_at,updated_at) DESC LIMIT 9").all(),
-      env.DB.prepare("SELECT title,excerpt,category,source_name,source_host,source_url,source_published_at FROM news_intelligence WHERE status='new' AND risk=0 AND source_tier='official' AND source_url LIKE 'https://%' AND source_published_at IS NOT NULL AND julianday(source_published_at)>=julianday('now','-7 days') ORDER BY julianday(source_published_at) DESC,score DESC LIMIT 6").all()
+      env.DB.prepare("SELECT title,excerpt,category,source_name,source_host,source_url,source_published_at FROM news_intelligence WHERE status='new' AND risk=0 AND source_tier='official' AND source_url LIKE 'https://%' AND source_published_at IS NOT NULL AND source_published_at>=? AND source_published_at<=? ORDER BY source_published_at DESC,score DESC LIMIT 6").bind(radarSince,radarUntil).all()
     ]);
     const news=(newsResult?.results||[]).filter(x=>x.slug&&x.title);
     const radar=(radarResult?.results||[]).filter(x=>x.title&&x.source_url&&x.source_published_at);
@@ -101,10 +103,10 @@ export async function buildHomepageContent(env,kapaklar){
     const data={news,stories,radar};
     if(env.KV){
       const value=JSON.stringify(data);
-      await Promise.all([
-        env.KV.put(HOMEPAGE_HOT_KEY,value,{expirationTtl:60}).catch(()=>{}),
-        env.KV.put(HOMEPAGE_STALE_KEY,value,{expirationTtl:21600}).catch(()=>{})
-      ]);
+      const writes=[env.KV.put(HOMEPAGE_HOT_KEY,value,{expirationTtl:300}).catch(()=>{})];
+      // Keep the previous last-good snapshot when D1 returns no published news.
+      if(news.length) writes.push(env.KV.put(HOMEPAGE_STALE_KEY,value,{expirationTtl:21600}).catch(()=>{}));
+      await Promise.all(writes);
     }
     return data;
   }catch(error){

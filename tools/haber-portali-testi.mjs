@@ -26,11 +26,11 @@ const satirlar = [
   { id: 6, slug: 'yanlis-kapak-yok', title: 'Doğru kapak bulunamadı', excerpt: '', body: 'x', category: 'Spor', status: 'published', published_at: '2026-10-04T00:00:00Z', cover_url: '/assets/haber-kapak/baska-bir-haber.webp' }
 ];
 const env = {
-  DB: { prepare: sql => ({ all: async () => ({ results: sql.includes('SELECT n.slug FROM news n JOIN') ? [] : satirlar }), bind() { return this; } }) },
+  DB: { prepare: sql => ({ all: async () => ({ results: sql.includes('WITH recent AS (SELECT slug,cover_url') ? [] : satirlar }), bind() { return this; } }) },
   ASSETS: { fetch: async (r) => {
     const path = new URL(r.url).pathname;
     const data = path === '/data/haber-kapak-kaynagi.json'
-      ? { plakali: 'temsili', 'panel-secimi': 'temsili' }
+      ? { plakali: 'temsili', 'panel-secimi': 'temsili', 'yanlis-kapakli': 'temsili' }
       : path === '/data/medya-listesi.json'
         ? [{ path: 'haber-kapak/plakali.webp', id: 'static-plakali' }, { path: 'haber-kapak/yanlis-kapakli.webp', id: 'static-correct-cover' }]
         : [{ slug: 'arsiv-haber', title: 'Arşiv', body: ['eski gövde'], published_at: '2024-05-02T10:00:00Z' }];
@@ -160,19 +160,22 @@ assert.ok(!richBody.includes('&lt;p&gt;'),'rich body must not be escaped');
 assert.ok(!richBody.includes('onerror')&&!richBody.includes('alert(1)'),'event handlers and script contents must be removed');
 const plainPage=renderNewsPage({slug:'plain',title:'Düz metin',body:'Birinci paragraf\n\nİkinci paragraf'},'https://btmedya.com.tr');
 assert.ok(plainPage.includes('<p>Birinci paragraf</p><p>İkinci paragraf</p>'),'plain text paragraph behavior should remain');
+const graphicPage=renderNewsPage({slug:'graphic',title:'Grafik kapaklı haber',body:'Gövde',original_date:'2026-12-09T09:00:00Z',cover_url:'/assets/haber-kapak/graphic.webp',cover_credit:'BTMEDYA özgün editoryal grafik · gerçek fotoğraf değildir',kapak_turu:'grafik',archive_note:'Kaynak haberden derlenmiştir. Kapak: ARŞİV FOTOĞRAFI · eski fotoğraf kredisi. SEO değerlendirmesi: 90/100. | Kapak fotoğrafı: Wikimedia Commons.'},'https://btmedya.com.tr');
+assert.match(graphicPage,/BTMEDYA özgün editoryal grafik · gerçek fotoğraf değildir/,'original BTMEDYA graphics must show their correct credit');
+assert.doesNotMatch(graphicPage,/<span class="archive-badge">ARŞİV/,'an archive-photo credit must not label a current article as an archive article');
 const noCoverPage=renderNewsPage({slug:'no-cover',title:'Kapak bekleyen haber',body:'Gövde'},'https://btmedya.com.tr');
 assert.match(noCoverPage,/article-cover-missing/,'unverified covers should be replaced by an editorial placeholder');
 assert.doesNotMatch(noCoverPage,/<img class="article-cover" src="https:\/\/btmedya\.com\.tr\/assets\/haber-kapak\/no-cover\.webp"/,'missing cover must not become a guessed URL');
 assert.match(plainPage, /@media\(max-width:680px\)\{\.article-page\{padding:30px 15px 64px\}/, 'mobil haber sayfası başlık, gövde ve dokunma alanları için ayrı düzen taşımalı');
 const workerSource=readFileSync('src/worker.js','utf8');
 assert.match(workerSource, /baskaHabereAit/, 'başka haberin kapak dosyası eşleşme hatası algılanmalı');
-assert.match(workerSource, /lower\(cover_url\) LIKE '%\/assets\/haber-kapak\/%'/, 'yönetim paneli yanlış haber kapağını sorun filtresinde göstermeli');
+assert.ok(workerSource.includes("instr(lower(cover_url),'/assets/haber-kapak/')>0"), 'yönetim paneli yanlış haber kapağını sorun filtresinde göstermeli');
 assert.match(workerSource,/HABER_AKISI_MAX_YAS_MS=14\*24\*60\*60\*1000/,'server category pages must hide stale publications');
 assert.match(workerSource,/news:category-index:v1:last-good/,'category page D1 quota fallback must use a cached last-good index');
 assert.match(workerSource,/Kapak bekliyor · genel yer tutucu/,'category pages must label unverified generic covers');
 
 // API hata/boş sonuç halinde manşet yer tutucuları kalıcı olmamalı; RSS ve arşiv erişilebilir kalmalı.
-assert.ok(betik.includes('function akisYuklenemedi()'), 'akış yedek fonksiyonu eksik');
+assert.match(betik, /function akisYuklenemedi\(/, 'akış yedek fonksiyonu eksik');
 assert.ok(betik.includes('href="/rss.xml"'), 'RSS yedek bağlantısı eksik');
 assert.ok(betik.includes('if (!cevap.ok) { akisYuklenemedi(); return; }'), 'API hatası yedek duruma geçmiyor');
 assert.ok(betik.includes('if (!guncel.length) { akisYuklenemedi(true); return; }'), 'güncel haber yoksa açıklayıcı boş durum gösterilmeli');

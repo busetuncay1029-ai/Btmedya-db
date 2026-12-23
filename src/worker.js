@@ -496,7 +496,11 @@ async function newsApi(request, env, url, ctx){
           : "SELECT id,slug,title,excerpt,body,category,author,cover_url,video_url,status,published_at,source_url,original_date,archive_note,updated_at";
         const queryLimit=liveOnly?liveLimit:500;
         const rows=await env.DB.prepare(fields+" FROM news WHERE status='published' ORDER BY COALESCE(published_at,updated_at) DESC LIMIT ?").bind(queryLimit).all();
-        d1Items=(rows.results||[]).map(n=>({...n,cover_url:kapakSec(n,kapaklar),kapak_turu:kapaklar.get(n.slug)||'',...(kapakMetinleri[n.slug]?{kapak_metni:kapakMetinleri[n.slug]}:{})}));
+        d1Items=(rows.results||[]).map(n=>{
+          const coverUrl=kapakSec(n,kapaklar), coverKind=kapaklar.get(n.slug)||'';
+          const coverCredit=coverKind==='grafik'&&coverUrl?'BTMEDYA özgün editoryal grafik · gerçek fotoğraf değildir':n.cover_credit||n.archive_note||'';
+          return {...n,cover_url:coverUrl,kapak_turu:coverKind,cover_credit:coverCredit,...(kapakMetinleri[n.slug]?{kapak_metni:kapakMetinleri[n.slug]}:{})};
+        });
       }catch(e){
         d1ReadOk=false;
         // Arşiv modu salt-okur fallback'i korur; canlı mod eski kayıt döndürmez.
@@ -512,10 +516,10 @@ async function newsApi(request, env, url, ctx){
       const items=d1Items.slice(0,liveLimit);
       if(env.KV){
         const value=JSON.stringify({items,cached_at:new Date().toISOString()});
-        await Promise.all([
-          env.KV.put(liveHotKey,value,{expirationTtl:60}).catch(()=>{}),
-          env.KV.put('news:live-feed:v1:last-good',value,{expirationTtl:21600}).catch(()=>{})
-        ]);
+        const writes=[env.KV.put(liveHotKey,value,{expirationTtl:300}).catch(()=>{})];
+        // An empty D1 response is not a new "last good" snapshot.
+        if(items.length) writes.push(env.KV.put('news:live-feed:v1:last-good',value,{expirationTtl:21600}).catch(()=>{}));
+        await Promise.all(writes);
       }
       return listeJson({ok:true,source:'d1',items});
     }
@@ -555,7 +559,7 @@ async function newsApi(request, env, url, ctx){
       if(env.KV){
         const value=JSON.stringify(payload);
         await Promise.all([
-          env.KV.put(archiveHotKey,value,{expirationTtl:60}).catch(()=>{}),
+          env.KV.put(archiveHotKey,value,{expirationTtl:300}).catch(()=>{}),
           env.KV.put('news:archive-feed:v1:last-good:'+(compact?'compact':'full'),value,{expirationTtl:21600}).catch(()=>{})
         ]);
       }
@@ -867,7 +871,9 @@ async function adminPageInspectApi(request, env, url){
         if(env.DB && yid)vlib=await env.DB.prepare('SELECT * FROM video_library WHERE youtube_id=?').bind(yid).first();
         if(env.DB && !vlib)vlib=await env.DB.prepare('SELECT * FROM video_library WHERE news_slug=?').bind(slug).first();
         const kapaklar=await uretilmisKapaklar(env);
-        n={...n,cover_url:kapakSec(n,kapaklar),kapak_turu:kapaklar.get(n.slug)||'',cover_credit:n.cover_credit||n.archive_note||''};
+        const coverKind=kapaklar.get(n.slug)||'', coverUrl=kapakSec(n,kapaklar);
+        const coverCredit=coverKind==='grafik'&&coverUrl?'BTMEDYA özgün editoryal grafik · gerçek fotoğraf değildir':n.cover_credit||n.archive_note||'';
+        n={...n,cover_url:coverUrl,kapak_turu:coverKind,cover_credit:coverCredit};
         const related=await ilgiliHaberler(env,n); html=renderNewsPage(n,target.origin,vlib,related);
         mode='dynamic-news';
         return json({ok:true,path,status,contentType:'text/html; charset=utf-8',html:true,mode,seo:inspectHtml(html)});
@@ -1692,7 +1698,7 @@ async function mediaApi(request, env){
     if(!tanim) return json({ok:false,error:'Böyle bir yuva yok'},404);
     const bosalt=env.DB.prepare("UPDATE media SET slot='' WHERE slot=?").bind(slug);
     if(request.method==='DELETE'){
-      await bosalt.run(); yuvaOnbellek.t=0;
+      await bosalt.run(); await invalidatePanelYuvaCache(env);
       return json({ok:true});
     }
     const body=await request.json().catch(()=>({}));
@@ -1712,7 +1718,7 @@ async function mediaApi(request, env){
           .bind(crypto.randomUUID(),STATIK_ONEK+x.path,x.path.split('/').pop(),uzantiMime(x.path),
                 x.category||'arsiv',x.baslik||'',slug,x.gercek?0:1,now,now),
       ]);
-      yuvaOnbellek.t=0;
+      await invalidatePanelYuvaCache(env);
       return json({ok:true,kaynak:'statik'});
     }
     if(body.id){
@@ -1720,7 +1726,7 @@ async function mediaApi(request, env){
       if(!row) return json({ok:false,error:'Dosya kasada bulunamadı.'},404);
       const hata=turUyar(String(row.mime||'').startsWith('video/')); if(hata) return hata;
       await env.DB.batch([bosalt, env.DB.prepare('UPDATE media SET slot=?,published=1,updated_at=? WHERE id=?').bind(slug,now,row.id)]);
-      yuvaOnbellek.t=0;
+      await invalidatePanelYuvaCache(env);
       return json({ok:true,kaynak:'kasa'});
     }
     return json({ok:false,error:'Bir dosya seçin.'},400);
@@ -1831,7 +1837,7 @@ async function mediaApi(request, env){
     const id=del[1]; const row=await env.DB.prepare('SELECT key FROM media WHERE id=?').bind(id).first(); if(!row)return json({error:'Bulunamadı'},404);
     // static/ kaydi yalnizca bir isaret; dosya depoda durur, R2'de silinecek bir sey yok.
     if(!String(row.key).startsWith(STATIK_ONEK)) await env.MEDIA.delete(row.key);
-    await env.DB.prepare('DELETE FROM media WHERE id=?').bind(id).run(); yuvaOnbellek.t=0; return json({ok:true});
+    await env.DB.prepare('DELETE FROM media WHERE id=?').bind(id).run(); await invalidatePanelYuvaCache(env); return json({ok:true});
   }
   const upd=path.match(/^\/api\/media\/([^/]+)$/);
   if(upd && request.method==='PATCH'){
@@ -1850,7 +1856,7 @@ async function mediaApi(request, env){
             String(pick('youtube_id',cur.youtube_id)||''),pick('ai_generated',cur.ai_generated)?1:0,
             now,id).run();
     // Yuva, yayin durumu ya da AI isareti degismis olabilir; anasayfa yeni hali gorsun.
-    yuvaOnbellek.t=0;
+    await invalidatePanelYuvaCache(env);
     return json({ok:true});
   }
   if(path==='/api/export' && request.method==='GET'){
@@ -1951,7 +1957,8 @@ async function uretilmisKapaklar(env){
   }catch{}
   v.tekrarSlugs=new Set();
   // Tekrarlanan kapaklar isolate belleğine ek olarak ortak KV'de tutulur.
-  // 15 dakikada bir tarama yeterlidir; sayfa isteği başına GROUP BY yapılmaz.
+  // Yalnızca en yeni 500 yayın taranır; sonuç bir saat saklanır ve
+  // sayfa isteği başına GROUP BY yapılmaz.
   const duplicateKey='news:cover-duplicates:v1';
   let duplicateCache=null;
   if(env.KV){
@@ -1962,11 +1969,11 @@ async function uretilmisKapaklar(env){
   }else if(env.DB){
     try{
       const tekrar=await env.DB.prepare(
-        "SELECT n.slug FROM news n JOIN (SELECT cover_url FROM news WHERE status='published' AND cover_url<>'' GROUP BY cover_url HAVING COUNT(*)>=2) r ON r.cover_url=n.cover_url WHERE n.status='published'"
+        "WITH recent AS (SELECT slug,cover_url FROM news WHERE status='published' AND cover_url<>'' ORDER BY COALESCE(published_at,updated_at) DESC LIMIT 500), duplicates AS (SELECT cover_url FROM recent GROUP BY cover_url HAVING COUNT(*)>=2) SELECT recent.slug FROM recent JOIN duplicates USING(cover_url)"
       ).all();
       const slugs=(tekrar.results||[]).map(x=>x.slug).filter(Boolean);
       v.tekrarSlugs=new Set(slugs);
-      if(env.KV) await env.KV.put(duplicateKey,JSON.stringify(slugs),{expirationTtl:900}).catch(()=>{});
+      if(env.KV) await env.KV.put(duplicateKey,JSON.stringify(slugs),{expirationTtl:3600}).catch(()=>{});
     }catch(e){console.warn('[covers] duplicate scan unavailable:',e?.message||e);}
   }
   kapakOnbellek={t:Date.now(),v};
@@ -1983,22 +1990,39 @@ function kapakSec(n,kapaklar){
   const yil=String(n.published_at||n.original_date||'').slice(0,4);
   const ayniHaberDosyasi=Boolean(kapakDosya && slug && (dosyaSlug===slug || dosyaSlug===slug+'-foto' || (yil && dosyaSlug===slug+'-'+yil)));
   const baskaHabereAit=Boolean(kapakDosya && slug && !ayniHaberDosyasi);
-  const sorunlu=!c || PLAKA_KAPAK.test(cPath) || baskaHabereAit || Boolean(kapaklar?.tekrarSlugs?.has(n.slug));
+  const repeated=Boolean(kapaklar?.tekrarSlugs?.has(n.slug));
+  const placeholder=PLAKA_KAPAK.test(cPath);
   const ext=kapaklar?.assetExtensions?.get(slug) || (kapaklar?.assetSlugs?.has(slug)?'webp':'');
-  if(baskaHabereAit) return slug && kapaklar?.has(slug) && ext
+  const ownCover=slug && kapaklar?.has(slug) && ext
     ? '/assets/haber-kapak/'+encodeURIComponent(slug)+'.'+ext
     : '';
-  return sorunlu && slug && kapaklar?.has(slug) && ext
-    ? '/assets/haber-kapak/'+encodeURIComponent(slug)+'.'+ext
-    : n.cover_url;
+  // Never reuse another story's, duplicated, or generic category/share cover.
+  // If no story-specific asset exists, render the neutral "cover pending" state.
+  if(!c || baskaHabereAit || repeated || placeholder) return ownCover || '';
+  return n.cover_url;
 }
 
-/* Panelden atanmis yuvalar. Anasayfa her acilista soruyor; D1'e her
-   ziyaretci icin gitmemek icin isolate icinde 60 sn tutulur. Atama
-   yapilinca ayni isolate'te hemen sifirlanir. */
+/* Panelden atanmis yuvalar ortak KV'de 10 dakika saklanir.
+   Yuva atama, medya silme ve medya guncelleme islemleri ortak cache'i
+   de siler; boylece her ziyaretci D1'e yeniden sorgu gondermez. */
 let yuvaOnbellek={t:0,v:null};
+const PANEL_YUVA_CACHE_KEY='media:slot-assignments:v1';
+async function invalidatePanelYuvaCache(env){
+  yuvaOnbellek.t=0;
+  if(env.KV) await env.KV.delete(PANEL_YUVA_CACHE_KEY).catch(()=>{});
+}
 async function panelYuvaAtamalari(env){
-  if(yuvaOnbellek.v && Date.now()-yuvaOnbellek.t<60000) return yuvaOnbellek.v;
+  if(yuvaOnbellek.v && Date.now()-yuvaOnbellek.t<600000) return yuvaOnbellek.v;
+  if(env.KV){
+    try{
+      const cached=await env.KV.get(PANEL_YUVA_CACHE_KEY,'json');
+      const age=Date.now()-Number(cached?.at||0);
+      if(cached?.data&&age>=0&&age<600000){
+        yuvaOnbellek={t:Date.now(),v:cached.data};
+        return cached.data;
+      }
+    }catch{}
+  }
   const gecerli=new Set(SITE_SLOTS.map(s=>s[0]));
   const v={};
   if(env.DB){
@@ -2008,6 +2032,7 @@ async function panelYuvaAtamalari(env){
     }
   }
   yuvaOnbellek={t:Date.now(),v};
+  if(env.KV) await env.KV.put(PANEL_YUVA_CACHE_KEY,JSON.stringify({at:Date.now(),data:v}),{expirationTtl:600}).catch(()=>{});
   return v;
 }
 
@@ -2189,7 +2214,7 @@ async function hydrateR2FromManifest(env, limit=3){
   return result;
 }
 
-const D1_READ_INDEX_KEY='btmedya:d1-read-indexes:v1';
+const D1_READ_INDEX_KEY='btmedya:d1-read-indexes:v2';
 const D1_READ_INDEX_RETRY_KEY='btmedya:d1-read-indexes:retry-after';
 async function ensureD1ReadIndexes(env){
   if(!env.DB||!env.KV) return {ok:false,reason:'DB/KV binding missing'};
@@ -2207,7 +2232,8 @@ async function ensureD1ReadIndexes(env){
     "CREATE INDEX IF NOT EXISTS idx_media_pub_slot_created ON media(slot,created_at DESC) WHERE published=1 AND slot<>''",
     "CREATE INDEX IF NOT EXISTS idx_news_intel_candidates ON news_intelligence(status,risk,source_tier,source_published_at,score DESC,updated_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_news_intel_status_score ON news_intelligence(status,score DESC,updated_at DESC)",
-    "CREATE INDEX IF NOT EXISTS idx_news_intel_research ON news_intelligence(status,risk,source_tier,research_status,first_seen_at,score DESC,updated_at DESC)"
+    "CREATE INDEX IF NOT EXISTS idx_news_intel_research ON news_intelligence(status,risk,source_tier,research_status,first_seen_at,score DESC,updated_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_merak_updated_category ON merak_sinyalleri(updated_at,kategori,puan DESC)"
   ];
   try{
     for(const sql of indexes) await env.DB.prepare(sql).run();

@@ -180,7 +180,10 @@ export function renderNewsPage(n, origin, vlib, related=[]){
   const tarihTr=(/^\d{4}-\d{2}-\d{2}T/.test(String(n.original_date||''))?trTarih(n.original_date):n.original_date)||trTarih(n.published_at);
   const tarihIso=isoTam(n.published_at);
   const guncelIso=isoTam(n.updated_at)||tarihIso;
-  const durumNotu=String(n.archive_note||'');
+  // "Arşiv fotoğrafı" kapak kredisi, haberin kendisini arşiv içerik yapmaz.
+  const durumNotu=String(n.archive_note||'')
+    .replace(/Kapak:\s*ARŞİV FOTOĞRAFI[\s\S]*?(?=SEO değerlendirmesi:|$)/i,'')
+    .replace(/\|\s*Kapak fotoğrafı:[\s\S]*$/i,'');
   const arsiv = /2024|2023|2022/.test(String(n.original_date || '')) ||
     (/arşiv|arsiv|geçmiş|gecmis/i.test(durumNotu) && !/güncel|guncel/i.test(durumNotu));
   const okunma = Math.max(1, Math.ceil(String(n.body || '').trim().split(/\s+/).filter(Boolean).length / 220));

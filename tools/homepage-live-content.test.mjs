@@ -9,6 +9,11 @@ assert.match(card,/BTMEDYA ÖZGÜN GRAFİK/);
 assert.match(renderHomepageStoryCards([news]),/TCDD 77 işçi alacak/);
 assert.match(renderHomepageRadarCards([{title:"Kepsut MYO buluşması",source_url:"https://balikesir.edu.tr/haberler/202612181757",source_name:"Balıkesir Üniversitesi",source_published_at:"2026-12-18T14:57:00.000Z"}]),/BALIKESİR ÜNİVERSİTESİ KAYNAĞI/);
 assert.equal(formatHomepageDate("not-a-date"),"");
+const duplicateCoverInventory=new Map();
+duplicateCoverInventory.tekrarSlugs=new Set([news.slug]);
+duplicateCoverInventory.assetExtensions=new Map();
+const repeatedCoverCard=renderHomepageNewsCard(news,0,duplicateCoverInventory);
+assert.match(repeatedCoverCard,/KAPAK BEKLİYOR/,"homepage must hide repeated covers without a story-specific replacement");
 const wrongCoverCard=renderHomepageNewsCard({...news,cover_url:"/assets/haber-kapak/another-story.webp"});
 assert.match(wrongCoverCard,/KAPAK BEKLİYOR/,"homepage must not show a cover whose filename belongs to another story");
 const dateSuffixedCover=renderHomepageNewsCard(news,0);
@@ -20,21 +25,21 @@ let homepageDbReads=0;
 const cachedEnv={
   KV:{
     async get(key,mode){const value=cache.get(key);return value?(mode==="json"?JSON.parse(value):value):null;},
-    async put(key,value){cache.set(key,value);}
+    async put(key,value,options){cache.set(key,value);if(key==="homepage:live:v1:hot") assert.equal(options?.expirationTtl,300,"homepage hot cache should limit D1 reads to one refresh per five minutes");}
   },
-  DB:{prepare(sql){return {async all(){
+  DB:{prepare(sql){const statement={bind(){return statement;},async all(){
     homepageDbReads++;
     return sql.includes("news_intelligence")
       ? {results:[{title:"Resmî kaynak",source_url:"https://example.gov.tr/haber",source_published_at:"2026-12-22T10:00:00Z"}]}
       : {results:[news]};
-  }};}}
+  }};return statement;}}
 };
 const firstCached=await buildHomepageContent(cachedEnv);
 const secondCached=await buildHomepageContent(cachedEnv);
 assert.equal(homepageDbReads,2,"ikinci ana sayfa isteği D1'e yeniden gitmemeli");
 assert.equal(secondCached.news[0].slug,firstCached.news[0].slug);
 cache.delete("homepage:live:v1:hot");
-const quotaEnv={...cachedEnv,DB:{prepare(){return {async all(){throw new Error("D1 daily row limit");}};}}};
+const quotaEnv={...cachedEnv,DB:{prepare(){const statement={bind(){return statement;},async all(){throw new Error("D1 daily row limit");}};return statement;}}};
 const staleCached=await buildHomepageContent(quotaEnv);
 assert.equal(staleCached.news[0].slug,news.slug,"D1 kotası dolunca son doğrulanmış ana sayfa verisi korunmalı");
 console.log("HOMEPAGE_KV_CACHE_AND_STALE_FALLBACK_TESTS_OK");

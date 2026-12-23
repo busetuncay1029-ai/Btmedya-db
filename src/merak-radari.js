@@ -190,24 +190,37 @@ export async function merakRadariCalistir(env,{limit=12}={}){
       .bind(o.konu,o.kategori,baslik,"Arama davranışında yükselen bir başlık ve cevaplanabilir alt soru bulundu. Sinyal puanı: "+o.puan+"/100.","Rakip başlığını tekrar etmek yerine eksik kalan veri, saha görüşü ve doğrulanabilir belge üzerinden özgün cevap üret.",format,profil,JSON.stringify(sorular),risk2,"önerildi",JSON.stringify([o.kaynak_url]),now,now).run().catch(function(e){result.errors.push("özel haber: "+String(e&&e.message||e).slice(0,120));});
     result.opportunities++;
   }
-  if(env.KV) await env.KV.put("merak-radari:son",JSON.stringify({at:now,scanned:result.scanned,signals:result.signals,opportunities:result.opportunities}),{expirationTtl:86400}).catch(function(){});
+  if(env.KV){
+    await env.KV.put("merak-radari:son",JSON.stringify({at:now,scanned:result.scanned,signals:result.signals,opportunities:result.opportunities}),{expirationTtl:86400}).catch(function(){});
+    await env.KV.delete("merak-radari:durum:v1").catch(function(){});
+  }
   result.items=candidates.slice(0,take);
   result.programCandidates=top.map(function(x){return {konu:x.konu,kategori:x.kategori,soru:x.soru,puan:x.puan,program:x.kategori==="Balıkesir"?"Halk Röportajı":"Siyah Oda",format:x.kategori==="Balıkesir"?"saha / kısa sosyal":"uzman / 20-45 dk",öneri:x.kategori==="Balıkesir"?"Sokakta bu soruyu vatandaşlara sor.":"Uzman konuk + veri dosyasıyla derinleştir."};});
   return result;
 }
 export async function merakRadariDurumu(env){
-  await ensureTables(env);
   if(!env.DB) return {ok:false,enabled:false,items:[],opportunities:[]};
+  const cacheKey="merak-radari:durum:v1";
+  if(env.KV){
+    try{
+      const cached=await env.KV.get(cacheKey,"json");
+      const age=Date.now()-Date.parse(String(cached?.at||""));
+      if(cached?.data&&Number.isFinite(age)&&age>=0&&age<300000) return {...cached.data,cache:"kv"};
+    }catch{}
+  }
+  await ensureTables(env);
   var items=(await env.DB.prepare("SELECT * FROM merak_sinyalleri WHERE durum='yeni' ORDER BY puan DESC,updated_at DESC LIMIT 40").all().catch(function(){return {results:[]};})).results||[];
   var opportunities=(await env.DB.prepare("SELECT * FROM ozel_haber_firsatlari WHERE durum IN ('önerildi','hazırlanıyor','çekim') ORDER BY id DESC LIMIT 20").all().catch(function(){return {results:[]};})).results||[];
   var matrix=(await env.DB.prepare("SELECT kategori,COUNT(*) toplam,MAX(puan) en_yuksek,SUM(CASE WHEN puan>=55 THEN 1 ELSE 0 END) yuksek FROM merak_sinyalleri WHERE updated_at>=? GROUP BY kategori ORDER BY en_yuksek DESC").bind(new Date(Date.now()-86400000).toISOString()).all().catch(function(){return {results:[]};})).results||[];
   var last=env.KV?await env.KV.get("merak-radari:son").catch(function(){return null;}):null;
   var sosyalKaynaklari=[];
   try{ sosyalKaynaklari=[...metricoolConnectedNetworks(env)]; }catch{}
-  return {ok:true,enabled:true,items:items,opportunities:opportunities,matrix:matrix,last:last?JSON.parse(last):null,socialSources:sosyalKaynaklari,programs:[
+  const data={ok:true,enabled:true,items:items,opportunities:opportunities,matrix:matrix,last:last?JSON.parse(last):null,socialSources:sosyalKaynaklari,programs:[
     {name:"Halk Röportajı",days:"Haftada 1",rule:"Saha sorusu güçlü ve doğrudan vatandaşa sorulabilir olduğunda."},
     {name:"Siyah Oda",days:"Haftada 1-2",rule:"Uzmanlık, veri ve derinlemesine tartışma gerektiren güçlü konu olduğunda."}
   ]};
+  if(env.KV) await env.KV.put(cacheKey,JSON.stringify({at:new Date().toISOString(),data}),{expirationTtl:300}).catch(function(){});
+  return data;
 }
 
 
