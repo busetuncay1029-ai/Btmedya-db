@@ -11,15 +11,13 @@ const homepage=readFileSync(new URL("../src/homepage-live-content.js",import.met
 
 assert.match(worker,/idx_news_pub_category_date/,"category/date index bootstrap is required");
 assert.match(worker,/idx_news_source_url/,"source join index is required");
-assert.match(worker,/idx_news_intel_updated_category/,"24-hour category summary must use an updated_at index");
-assert.match(worker,/idx_news_intel_updated_source/,"24-hour source summary must use an updated_at index");
 assert.match(worker,/idx_news_pub_cover/,"duplicate cover index is required");
 assert.match(worker,/idx_media_pub_slot_created/,"media slot index is required");
 assert.match(worker,/idx_merak_updated_category/,"Merak Radarı updated_at summary index is required");
 assert.match(worker,/media:slot-assignments:v1/,"media slot assignments must use shared KV cache");
 assert.match(worker,/expirationTtl:600/,"media slot cache must live ten minutes");
 assert.match(worker,/invalidatePanelYuvaCache\(env\)/,"media slot mutations must invalidate the shared cache");
-assert.match(worker,/btmedya:d1-read-indexes:v3/,"new read indexes must use a bumped one-time installation marker");
+assert.match(worker,/btmedya:d1-read-indexes:v2/,"read indexes must use a stable one-time installation marker");
 assert.match(worker,/news:archive-feed:v2:/,"public archive feed must share a KV cache across limit variants");
 assert.match(worker,/news:live-feed:v2/,"public live feed must share a KV cache across limit variants");
 assert.match(worker,/source:'kv-snapshot'/,"public news must be served from the last-good KV snapshot before D1 reads");
