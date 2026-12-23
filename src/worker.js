@@ -1951,7 +1951,8 @@ async function uretilmisKapaklar(env){
   }catch{}
   v.tekrarSlugs=new Set();
   // Tekrarlanan kapaklar isolate belleğine ek olarak ortak KV'de tutulur.
-  // 15 dakikada bir tarama yeterlidir; sayfa isteği başına GROUP BY yapılmaz.
+  // Yalnızca en yeni 500 yayın taranır; sonuç bir saat saklanır ve
+  // sayfa isteği başına GROUP BY yapılmaz.
   const duplicateKey='news:cover-duplicates:v1';
   let duplicateCache=null;
   if(env.KV){
@@ -1995,9 +1996,9 @@ function kapakSec(n,kapaklar){
   return n.cover_url;
 }
 
-/* Panelden atanmis yuvalar. Anasayfa her acilista soruyor; D1'e her
-   ziyaretci icin gitmemek icin isolate icinde 60 sn tutulur. Atama
-   yapilinca ayni isolate'te hemen sifirlanir. */
+/* Panelden atanmis yuvalar ortak KV'de 10 dakika saklanir.
+   Yuva atama, medya silme ve medya guncelleme islemleri ortak cache'i
+   de siler; boylece her ziyaretci D1'e yeniden sorgu gondermez. */
 let yuvaOnbellek={t:0,v:null};
 const PANEL_YUVA_CACHE_KEY='media:slot-assignments:v1';
 async function invalidatePanelYuvaCache(env){
