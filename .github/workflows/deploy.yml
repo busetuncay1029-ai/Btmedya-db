@@ -435,7 +435,13 @@ jobs:
               done
               echo "SMOKE homepage: all five story-specific BTMEDYA covers are rendered"
               ;;
-            static-archive|kv-stale)
+            static-archive|kv-stale|kv-snapshot)
+              # D1 free-tier row-read exhaustion is transient; the last-good KV snapshot is a valid public source.
+              if [[ "$news_source" == "kv-snapshot" ]]; then
+                news_snapshot_at="$(jq -r '.snapshot_at // ""' <<<"$news_live")"
+                test -n "$news_snapshot_at"
+                echo "SMOKE news: last-good KV snapshot is available ($news_snapshot_at)"
+              fi
               # D1 free-tier row-read exhaustion is transient. Public news may
               # use the static archive or a last-good KV snapshot until reset.
               echo "SMOKE news: D1 quota fallback is active ($news_source); last-good story returned $news_slug"
