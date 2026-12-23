@@ -25,7 +25,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          fetch-depth: 50
+          fetch-depth: 20
 
       - name: Source preflight
         uses: actions/setup-node@v7
