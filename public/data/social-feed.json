@@ -1,60 +1,98 @@
 {
-  "generated_at": "",
-  "source": "stale_snapshot_disabled",
-  "mode": "stale_snapshot_disabled",
-  "plan_note": "Ücretsiz Metricool MCP kullanılır; ücretli API kullanılmaz. Metricool plan limitleri aynen geçerlidir.",
+  "generated_at": "2026-12-23T01:10:08.501Z",
+  "source": "Metricool",
+  "mode": "verified_snapshot",
+  "plan_note": "Metricool bağlantılı hesap verileri ChatGPT Metricool Connector üzerinden doğrulandı. Site Worker'ında METRICOOL_USER_TOKEN bulunmadığından bu dosya canlı API senkronu değil, zaman damgalı doğrulanmış görüntüdür.",
+  "note": "20–22 Aralık 2026 arasında Metricool üzerinden 3 Facebook yayını doğrulandı. Instagram, TikTok ve YouTube için son 72 saatte yeni yayın kaydı bulunmadı.",
   "brand": {
     "id": 6858384,
-    "label": "busetuncayy10",
+    "label": "BTMEDYA",
     "website": "https://btmedya.com.tr",
     "timezone": "Europe/Istanbul",
     "networks": {
+      "facebook": "1485951311258323",
+      "instagram": "busetuncayy10",
       "tiktok": "btmedya1010",
       "youtube": "UCGyRifwCyrKJQAbmo4uoO9g"
     }
   },
+  "metricool": {
+    "brand_id": 6858384,
+    "user_id": 5278969,
+    "facebook_network_id": "1485951311258323",
+    "facebook_permalink_base": "https://facebook.com/122123539473538521",
+    "instagram_username": "busetuncayy10",
+    "tiktok_username": "btmedya1010",
+    "youtube_channel_id": "UCGyRifwCyrKJQAbmo4uoO9g",
+    "verification_source": "Metricool connected-account analytics"
+  },
   "profiles": [
     {
-      "key": "instagram",
-      "label": "Instagram",
-      "url": "https://www.instagram.com/btmedyajans/",
-      "status": "verification_pending",
-      "note": "Metricool Brand bağlantısı bu snapshotta doğrulanmadı."
-    },
-    {
       "key": "facebook",
-      "label": "Facebook · busetuncayy10",
-      "url": "https://www.facebook.com/profile.php?id=100080226545931",
-      "status": "verification_pending",
-      "note": "Metricool Brand 6725412 Facebook bağlantısı Worker tokenı ile doğrulanacak."
+      "label": "Facebook · BTMEDYA",
+      "url": "https://facebook.com/122123539473538521",
+      "status": "publishing_verified",
+      "note": "Son 72 saatte 3 yayın Metricool üzerinden doğrulandı."
     },
     {
-      "key": "youtube",
-      "label": "YouTube",
-      "url": "https://www.youtube.com/@BTmedyaAjans",
+      "key": "instagram",
+      "label": "Instagram · @busetuncayy10",
+      "url": "https://www.instagram.com/busetuncayy10/",
       "status": "connected_identity",
-      "note": "Metricool Brand kanal kimliği doğrulandı."
+      "note": "Hesap kimliği doğrulandı; son 72 saatte yayın bulunamadı."
     },
     {
       "key": "tiktok",
-      "label": "TikTok",
+      "label": "TikTok · @btmedya1010",
       "url": "https://www.tiktok.com/@btmedya1010",
       "status": "publishing_verified",
-      "note": "Metricool Brand bağlantısı ve yayın durumu doğrulandı."
+      "note": "Son 30 günde yayınlar doğrulandı; son 72 saatte yeni yayın yok."
+    },
+    {
+      "key": "youtube",
+      "label": "YouTube · BTMEDYA",
+      "url": "https://www.youtube.com/channel/UCGyRifwCyrKJQAbmo4uoO9g",
+      "status": "connected_identity",
+      "note": "Kanal kimliği doğrulandı; son 72 saatte video bulunamadı."
+    },
+    {
+      "key": "threads",
+      "label": "Threads · @busetuncayy10",
+      "url": "https://www.threads.com/@busetuncayy10",
+      "status": "profile_link",
+      "note": "Profil bağlantısı mevcut; Metricool yayın verisi doğrulanmadı."
     }
   ],
-  "items": [],
-  "note": "Eski 6 Ekim 2026 Metricool snapshot verileri güncel yayın olarak gösterilmemesi için devre dışı bırakıldı. Canlı akış yalnızca 72 saat içinde doğrulanmış API verisiyle gösterilir.",
-  "metricool": {
-    "brand_id": "6858384",
-    "user_id": "5278969",
-    "facebook_page_id": "107923075188798",
-    "facebook_page_url": "https://www.facebook.com/profile.php?id=100080226545931",
-    "networks": [
-      "facebook",
-      "instagram",
-      "tiktok",
-      "youtube"
-    ]
-  }
+  "items": [
+    {
+      "id": "facebook-122125795089538521",
+      "platform": "Facebook",
+      "date": "22 Aralık 2026",
+      "published_at": "2026-12-22T09:05:34+03:00",
+      "title": "YÖK Başkanı Erol Özvar: Yükseköğretimde amacımız kalıcı akademik değer üreten ortaklıklar kurmak",
+      "archive_context": "Arşiv haberi · Kasım 2026. Going Global 2026 konferansında konuşan YÖK Başkanı Erol Özvar, üniversitelerde yapay zekâ okuryazarlığının müfredata entegre edilmesi gerektiğini belirtti.",
+      "url": "https://facebook.com/122123539473538521/posts/122125795089538521",
+      "type": "photo"
+    },
+    {
+      "id": "facebook-122125768245538521",
+      "platform": "Facebook",
+      "date": "22 Aralık 2026",
+      "published_at": "2026-12-22T07:05:34+03:00",
+      "title": "Yeşil Sanayi Destek Programı'nda son başvuru tarihi 31 Ocak 2027 olarak belirlendi",
+      "archive_context": "Arşiv haberi · Kasım 2026. Sanayi ve Teknoloji Bakanı Mehmet Fatih Kacır, KOBİ'lerin yeşil dönüşüm yatırımları için sağlanan 3 milyar liralık destek paketinin ayrıntılarını açıkladı.",
+      "url": "https://facebook.com/122123539473538521/posts/122125768245538521",
+      "type": "photo"
+    },
+    {
+      "id": "facebook-122125251963538521",
+      "platform": "Facebook",
+      "date": "20 Aralık 2026",
+      "published_at": "2026-12-20T09:05:37+03:00",
+      "title": "Türkiye'de 2026'nın ilk 10 ayında 703 bin 506 bebeğe yenidoğan taraması yapıldı",
+      "archive_context": "Arşiv haberi · Kasım 2026. Sağlık Bakanlığı, yenidoğan tarama ve takip hizmetleriyle bebeklerin sağlık durumlarının izlendiğini bildirdi.",
+      "url": "https://facebook.com/122123539473538521/posts/122125251963538521",
+      "type": "post"
+    }
+  ]
 }
