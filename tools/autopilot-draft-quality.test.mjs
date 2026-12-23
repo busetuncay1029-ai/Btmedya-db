@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { draftBodyQuality } from "../src/autopilot.js";
+import { draftBodyQuality, normalizeDraftParagraphs, sourceCopyRatio } from "../src/autopilot.js";
 
 const valid={
  title:"TCDD 77 işçi alacak: Başvurular 25 Aralık'ta bitiyor",
@@ -15,4 +15,27 @@ const brief={...valid,body:[
   "Ayrıntılı bilgi almak isteyen vatandaşların kurumun resmî internet sitesindeki açıklamayı takip edebileceği bildirildi. Duyuruda yer alan bilgiler dışında farklı bir tarih, ücret veya uygulama kapsamı açıklanmadı. Haber, kurumun yayımladığı açıklamadaki bilgilerle sınırlı tutuldu. Metinde adı geçen mahalleler, hizmet birimleri ve başlama takvimi yalnızca duyuruda aktarıldığı ölçüde haberleştirildi."
 ].join("\n\n")};
 assert.equal(draftBodyQuality(brief).ok,true,"a complete 120+ word / 3-paragraph short news item should pass");
+
+const continuous=[
+  "Balıkesir Büyükşehir Belediyesi kent genelinde ulaşım hizmetlerine yönelik yeni bir düzenleme açıkladı.",
+  "Kurumun duyurusunda uygulamanın hangi hatları ve durakları kapsadığı ayrıntılı biçimde belirtildi.",
+  "Yolcuların sefer saatlerini resmî internet sitesi ve duyuru kanalları üzerinden kontrol etmesi istendi.",
+  "Çalışmanın başlangıç tarihi ve uygulama süresi açıklamada ayrıca paylaşıldı.",
+  "Belediye, değişikliklerin hizmet planlaması kapsamında yapıldığını bildirdi.",
+  "Vatandaşların güncel bilgi için belediyenin resmî kanallarını takip edebileceği kaydedildi."
+].join(" ");
+const split=normalizeDraftParagraphs(continuous);
+assert.ok(split.split(/\\n\\s*\\n/).filter(Boolean).length>=3,"continuous AI text should be grouped into real paragraph blocks");
+assert.equal(split.replace(/\\s+/g," ").trim(),continuous.replace(/\\s+/g," ").trim(),"paragraph normalization must not add, remove, or rewrite source sentences");
+assert.equal(draftBodyQuality({...valid,body:split}).paragraphs>=3,true);
+const twoSentences=normalizeDraftParagraphs("Balıkesir'de çalışma başladı. Kurum ayrıntıları açıkladı.");
+assert.ok(draftBodyQuality({...valid,body:twoSentences}).paragraphs<3,"a short two-sentence teaser must remain below the paragraph gate");
+const copiedSource=Array.from({length:9},(_,i)=>[
+  "Balıkesir'de ilgili kurum tarafından yayımlanan açıklamada çalışma programının ayrıntıları paylaşıldı.",
+  "Duyuruda uygulamanın kapsamı, başlangıç tarihi ve vatandaşların izlemesi gereken resmî kanallar açıklandı.",
+  "Kurum, hizmet planının belirtilen takvim doğrultusunda uygulanacağını ve yeni bilgilerin resmî kanallardan duyurulacağını bildirdi."
+][i%3]).join(" ");
+assert.ok(sourceCopyRatio(copiedSource,copiedSource)>0.9,"verbatim source body must be recognized as copied");
+assert.equal(draftBodyQuality({...valid,body:copiedSource},copiedSource).ok,false,"verbatim third-party source content must never pass as an original BTMEDYA draft");
+
 console.log("AUTOPILOT_DRAFT_QUALITY_TESTS_OK");
