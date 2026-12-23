@@ -685,10 +685,11 @@ async function newsApi(request, env, url, ctx){
       const row=await env.DB.prepare('SELECT * FROM news WHERE id=?').bind(id).first();
       if(!row) return json({ok:false,error:'Bulunamadı'},404);
       const kapaklar=await uretilmisKapaklar(env);
-      const display=kapakSec(row,kapaklar)||row.cover_url||'';
+      const display=kapakSec(row,kapaklar)||'';
       const tur=String(kapaklar.get(row.slug)||'');
       row.display_cover_url=display;
       row.suggested_cover_url=display && display!==row.cover_url ? display : '';
+      row.cover_needs_review=!display || display!==row.cover_url || Boolean(kapaklar.tekrarSlugs?.has(row.slug));
       row.suggested_media_rights=tur==='grafik'?'btmedya':tur==='ai'?'ai_original':'';
       return json({ok:true,item:row});
     }
@@ -1990,9 +1991,9 @@ async function uretilmisKapaklar(env){
     }
   }catch{}
   v.tekrarSlugs=new Set();
-  // Tekrarlanan kapaklar isolate belleğine ek olarak ortak KV'de tutulur.
-  // Yalnızca en yeni 500 yayın taranır; sonuç bir saat saklanır ve
-  // sayfa isteği başına GROUP BY yapılmaz.
+  // Gerçek fotoğraf/görsel tekrarları tüm yayın arşivinde taranır.
+  // Kategori grafikleri ve genel paylaşım şablonları tekilleştirme hesabına girmez.
+  // Sonuç ortak KV'de bir saat saklanır; sayfa isteği başına GROUP BY yapılmaz.
   const duplicateKey='news:cover-duplicates:v2';
   let duplicateCache=null;
   if(env.KV){
@@ -2017,7 +2018,6 @@ const PLAKA_KAPAK=/^\/assets\/(?:kategori-kapak|paylasim)\/[^/]+$/;
 function kapakSec(n,kapaklar){
   const c=String(n.cover_url||'');
   const cPath=c.replace(/^https?:\/\/btmedya\.com\.tr/i,'').split(/[?#]/)[0];
-  if(cPath==='/assets/paylasim/haberler.webp') return c;
   const slug=String(n.slug||'').toLowerCase();
   const kapakDosya=cPath.match(/^\/assets\/haber-kapak\/([a-z0-9-]+)\.(?:webp|svg|png|jpe?g|avif)$/i);
   const dosyaSlug=kapakDosya?.[1].toLowerCase()||'';
