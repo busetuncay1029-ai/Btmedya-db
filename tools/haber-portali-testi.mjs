@@ -30,7 +30,7 @@ const env = {
   ASSETS: { fetch: async (r) => {
     const path = new URL(r.url).pathname;
     const data = path === '/data/haber-kapak-kaynagi.json'
-      ? { plakali: 'temsili', 'panel-secimi': 'temsili' }
+      ? { plakali: 'temsili', 'panel-secimi': 'temsili', 'yanlis-kapakli': 'temsili' }
       : path === '/data/medya-listesi.json'
         ? [{ path: 'haber-kapak/plakali.webp', id: 'static-plakali' }, { path: 'haber-kapak/yanlis-kapakli.webp', id: 'static-correct-cover' }]
         : [{ slug: 'arsiv-haber', title: 'Arşiv', body: ['eski gövde'], published_at: '2024-05-02T10:00:00Z' }];
