@@ -211,7 +211,7 @@ export function renderNewsPage(n, origin, vlib, related=[]){
     (/arşiv|arsiv|geçmiş|gecmis/i.test(durumNotu) && !/güncel|guncel/i.test(durumNotu)) ||
     (Number.isFinite(tazelik.ageHours) && tazelik.ageHours>48);
   const tarihBelirsiz=!Number.isFinite(sourceTime.timestamp)||tazelik.reason.includes("gelecekte");
-  const arsivEtiketi=tarihBelirs?'TARİHİ DOĞRULANAMADI':'ARŞİV · GEÇMİŞ İÇERİK';
+  const arsivEtiketi=tarihBelirsiz?'TARİHİ DOĞRULANAMADI':'ARŞİV · GEÇMİŞ İÇERİK';
   const okunma = Math.max(1, Math.ceil(String(n.body || '').trim().split(/\s+/).filter(Boolean).length / 220));
   const ozet=(n.excerpt||'').trim()||String(n.body||'').slice(0,155);
   // maxresdefault her videoda bulunmaz (kaynak dusuk cozunurlukse 404 doner);
