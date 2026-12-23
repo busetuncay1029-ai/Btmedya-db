@@ -214,20 +214,92 @@ function mediaUrl(key){
 function draftWordCount(body){
   return String(body||"").replace(/<[^>]*>/g," ").split(/\s+/).filter(Boolean).length;
 }
-function draftParagraphCount(body){
-  return String(body||"").trim().split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean).length;
+function draftPlainText(value){
+  return String(value||"")
+    .replace(/<br\s*\/?\s*>/gi,"\n")
+    .replace(/<\/p\s*>/gi,"\n\n")
+    .replace(/<p\b[^>]*>/gi,"")
+    .replace(/<[^>]*>/g," ")
+    .replace(/&nbsp;|&#160;/gi," ")
+    .replace(/&amp;/gi,"&").replace(/&quot;/gi,'"')
+    .replace(/&#39;|&apos;/gi,"'")
+    .replace(/&lt;/gi,"<").replace(/&gt;/gi,">")
+    .replace(/[ \t]+\n/g,"\n")
+    .replace(/\n[ \t]+/g,"\n")
+    .replace(/[ \t]{2,}/g," ")
+    .trim();
 }
-export function draftBodyQuality(draft={}){
+function draftParagraphCount(body){
+  const htmlBlocks=(String(body||"").match(/<p\b[^>]*>[\s\S]*?<\/p>/gi)||[]).length;
+  if(htmlBlocks>=3) return htmlBlocks;
+  return draftPlainText(body).split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean).length;
+}
+function draftSentences(value){
+  const text=String(value||"").replace(/\s+/g," ").trim();
+  if(!text) return [];
+  try{
+    if(typeof Intl!=="undefined"&&Intl.Segmenter){
+      return [...new Intl.Segmenter("tr",{granularity:"sentence"}).segment(text)]
+        .map(x=>String(x.segment||"").trim()).filter(Boolean);
+    }
+  }catch{}
+  return (text.match(/[^.!?…]+(?:[.!?…]+[”’"')\]]*)?|[^.!?…]+$/g)||[])
+    .map(x=>x.trim()).filter(Boolean);
+}
+/**
+ * Paragraph boundaries are presentation structure, not added reporting.
+ * Split a continuous source-derived AI draft only at sentence boundaries;
+ * never add facts or filler to satisfy the three-paragraph gate.
+ */
+export function normalizeDraftParagraphs(value){
+  const plain=draftPlainText(value);
+  if(!plain) return "";
+  const existing=plain.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
+  if(existing.length>=3) return existing.join("\n\n");
+  const sentences=draftSentences(plain);
+  if(sentences.length<3) return plain;
+  const paragraphCount=Math.min(4,Math.max(3,Math.floor(sentences.length/3)));
+  const groupSize=Math.ceil(sentences.length/paragraphCount);
+  const groups=[];
+  for(let i=0;i<sentences.length;i+=groupSize){
+    const group=sentences.slice(i,i+groupSize).join(" ").trim();
+    if(group) groups.push(group);
+  }
+  return groups.length>=3?groups.join("\n\n"):plain;
+}
+function normalizedWords(value){
+  return String(value||"").toLocaleLowerCase("tr-TR")
+    .replace(/ı/g,"i").replace(/ş/g,"s").replace(/ğ/g,"g").replace(/ü/g,"u").replace(/ö/g,"o").replace(/ç/g,"c")
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g,"")
+    .replace(/[^a-z0-9]+/g," ").trim().split(/\s+/).filter(Boolean);
+}
+/** Ratio of the draft's 8-word sequences that occur verbatim in the source. */
+export function sourceCopyRatio(body,sourceText){
+  const draft=normalizedWords(draftPlainText(body));
+  const source=normalizedWords(draftPlainText(sourceText));
+  if(draft.length<80||source.length<80) return 0;
+  const sourcePhrases=new Set();
+  for(let i=0;i+8<=source.length;i++) sourcePhrases.add(source.slice(i,i+8).join(" "));
+  let total=0,matched=0;
+  for(let i=0;i+8<=draft.length;i+=2){
+    total++;
+    if(sourcePhrases.has(draft.slice(i,i+8).join(" "))) matched++;
+  }
+  return total?matched/total:0;
+}
+export function draftBodyQuality(draft={},sourceText=""){
   const title=String(draft.title||"").trim();
   const excerpt=String(draft.excerpt||"").trim();
-  const body=String(draft.body||"").trim();
+  const body=normalizeDraftParagraphs(draft.body);
   const words=draftWordCount(body),paragraphs=draftParagraphCount(body);
+  const copyRatio=sourceCopyRatio(body,sourceText);
   const missing=[];
   if(title.length<10||title.length>65) missing.push("Başlık 10–65 karakter olmalı");
   if(excerpt.length<50||excerpt.length>170) missing.push("Spot 50–170 karakter olmalı");
   if(words<120) missing.push("Gövde en az 120 kelime olmalı ("+words+"/120)");
   if(paragraphs<3) missing.push("Gövde en az 3 paragraf olmalı ("+paragraphs+"/3)");
-  return {ok:missing.length===0,words,paragraphs,missing};
+  if(copyRatio>0.4) missing.push("Gövde kaynak metinle aşırı örtüşüyor ("+Math.round(copyRatio*100)+"%); özgün anlatım gerekli");
+  return {ok:missing.length===0,words,paragraphs,copyRatio:Math.round(copyRatio*1000)/1000,missing};
 }
 // Uzun spotu yalnız tam cümle sınırından kısaltır; anlamı yarım bırakmaz.
 export function spotuSigdir(s){
