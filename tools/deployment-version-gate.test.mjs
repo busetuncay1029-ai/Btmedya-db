@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 const workflow = readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8');
-const start = workflow.indexOf('Wait for Cloudflare Workers Builds deployment');
+const start = workflow.indexOf('Wait for Cloudflare Worker production deployment');
 const end = workflow.indexOf('Production smoke test', start);
 assert.ok(start >= 0 && end > start, 'production deployment gate must exist');
 const gate = workflow.slice(start, end);
