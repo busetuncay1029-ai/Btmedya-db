@@ -19,7 +19,8 @@ import { windsorAnalyticsApi } from "./windsor-analytics.js";
 import { manualIntegrationApi } from "./manual-integrations.js";
 // Panelde "Planlandı" yapilan sosyal gonderileri Metricool'a teslim eder.
 // src/metricool-scheduler.js yazilmis ama hicbir yere baglanmamisti.
-import { processMetricoolQueue, metricoolDurumu, disTeslimKaydet, teslimDurumlari } from "./metricool-scheduler.js";
+import { processMetricoolQueue, metricoolDurumu, disTeslimKaydet, teslimDurumlari, ensureSocialPostKind } from "./metricool-scheduler.js";
+import { newsFreshness } from "./news-quality.js";
 import { processDirectSocialQueue, directSocialApi, queueAutopilotSocial } from "./direct-social.js";
 import { tiktokApi } from "./tiktok-direct.js";
 import { youtubeApi } from "./youtube-direct.js";
@@ -648,7 +649,12 @@ async function newsApi(request, env, url, ctx){
     const requestedStatus=b.status==='published'?'published':'draft';
     const now=new Date().toISOString();
     const sourceUrl=String(b.source_url||'').trim().slice(0,2000);
-    const originalDate=String(b.original_date||'').trim().slice(0,64);
+    const existing=await env.DB.prepare('SELECT status,published_at,original_date FROM news WHERE slug=? LIMIT 1').bind(slug).first().catch(()=>null);
+    const requestedOriginalDate=String(b.original_date||'').trim().slice(0,64);
+    const originalDate=requestedOriginalDate || String(existing?.original_date||'').slice(0,64);
+    const publishAt=status==='published'
+      ? (existing?.status==='published' && existing?.published_at ? existing.published_at : (b.published_at||now))
+      : null;
     const archiveNote=appendMediaRightsNote(String(b.archive_note||'').trim(),b.media_rights);
     const guard=publicationGuard({slug,title,excerpt:b.excerpt,body:b.body,source_url:sourceUrl,cover_url:b.cover_url,archive_note:archiveNote,media_rights:b.media_rights});
     if(requestedStatus==='published' && !guard.ok) return json({ok:false,error:'Yayın güvenlik kapısı geçilemedi',publication_blocked:true,seo:guard.seo,media:guard.media,reasons:guard.reasons},422);
@@ -657,11 +663,11 @@ async function newsApi(request, env, url, ctx){
     try{
       await env.DB.prepare(`INSERT INTO news(slug,title,excerpt,body,category,author,cover_url,video_url,status,published_at,source_url,original_date,archive_note,updated_at)
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(slug) DO UPDATE SET title=excluded.title,excerpt=excluded.excerpt,body=excluded.body,category=excluded.category,author=excluded.author,cover_url=excluded.cover_url,video_url=excluded.video_url,status=excluded.status,published_at=excluded.published_at,source_url=excluded.source_url,original_date=excluded.original_date,archive_note=excluded.archive_note,updated_at=excluded.updated_at`)
-        .bind(slug,title,String(b.excerpt||'').slice(0,1000),String(b.body||'').slice(0,200000),String(b.category||'').slice(0,100),String(b.author||'').slice(0,160),String(b.cover_url||'').slice(0,2000),String(b.video_url||'').slice(0,2000),status,status==='published'?(b.published_at||now):null,sourceUrl,originalDate,archiveNote,now).run();
+        .bind(slug,title,String(b.excerpt||'').slice(0,1000),String(b.body||'').slice(0,200000),String(b.category||'').slice(0,100),String(b.author||'').slice(0,160),String(b.cover_url||'').slice(0,2000),String(b.video_url||'').slice(0,2000),status,publishAt,sourceUrl,originalDate,archiveNote,now).run();
     }catch(e){
       await env.DB.prepare(`INSERT INTO news(slug,title,excerpt,body,category,author,cover_url,video_url,status,published_at,updated_at)
         VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(slug) DO UPDATE SET title=excluded.title,excerpt=excluded.excerpt,body=excluded.body,category=excluded.category,author=excluded.author,cover_url=excluded.cover_url,video_url=excluded.video_url,status=excluded.status,published_at=excluded.published_at,updated_at=excluded.updated_at`)
-        .bind(slug,title,String(b.excerpt||'').slice(0,1000),String(b.body||'').slice(0,200000),String(b.category||'').slice(0,100),String(b.author||'').slice(0,160),String(b.cover_url||'').slice(0,2000),String(b.video_url||'').slice(0,2000),status,status==='published'?(b.published_at||now):null,now).run();
+        .bind(slug,title,String(b.excerpt||'').slice(0,1000),String(b.body||'').slice(0,200000),String(b.category||'').slice(0,100),String(b.author||'').slice(0,160),String(b.cover_url||'').slice(0,2000),String(b.video_url||'').slice(0,2000),status,publishAt,now).run();
     }
     await saveContentTaxonomy(env,'news',slug,taxonomy);
     if(sourceUrl) await kaynakBaglaHaber(env,sourceUrl,slug).catch(()=>{});
@@ -692,11 +698,15 @@ async function newsApi(request, env, url, ctx){
       const requestedStatus=b.status==='published'?'published':'draft';
       const sourceUrl=String(b.source_url||'').trim().slice(0,2000);
       const archiveNote=appendMediaRightsNote(String(b.archive_note||'').trim(),b.media_rights);
-      const current=await env.DB.prepare('SELECT slug FROM news WHERE id=?').bind(id).first().catch(()=>null);
+      const current=await env.DB.prepare('SELECT slug,status,published_at,original_date FROM news WHERE id=?').bind(id).first().catch(()=>null);
       const guard=publicationGuard({slug:current?.slug,title:b.title,excerpt:b.excerpt,body:b.body,source_url:sourceUrl,cover_url:b.cover_url,archive_note:archiveNote,media_rights:b.media_rights});
       if(requestedStatus==='published' && !guard.ok) return json({ok:false,error:'Yayın güvenlik kapısı geçilemedi',publication_blocked:true,seo:guard.seo,media:guard.media,reasons:guard.reasons},422);
       const status=requestedStatus==='published'?'published':'draft';
-      const taxonomy=normalizeTaxonomy(b,b.category); const values=[b.title||'',b.excerpt||'',b.body||'',b.category||'',b.author||'',b.cover_url||'',b.video_url||'',status,status==='published'?(b.published_at||now):null,sourceUrl,String(b.original_date||'').trim().slice(0,64),archiveNote,now,id];
+      const preservedOriginalDate=String(b.original_date||'').trim().slice(0,64) || String(current?.original_date||'').slice(0,64);
+      const publishedAt=status==='published'
+        ? (current?.status==='published' && current?.published_at ? current.published_at : (b.published_at||now))
+        : null;
+      const taxonomy=normalizeTaxonomy(b,b.category); const values=[b.title||'',b.excerpt||'',b.body||'',b.category||'',b.author||'',b.cover_url||'',b.video_url||'',status,publishedAt,sourceUrl,preservedOriginalDate,archiveNote,now,id];
       try{
         await env.DB.prepare('UPDATE news SET title=?,excerpt=?,body=?,category=?,author=?,cover_url=?,video_url=?,status=?,published_at=?,source_url=?,original_date=?,archive_note=?,updated_at=? WHERE id=?').bind(...values).run();
       }catch(e){
@@ -1397,6 +1407,7 @@ async function socialApi(request, env, url, ctx){
   }
 
   if(url.pathname==='/api/admin/social' && request.method==='POST'){
+    if(!(await ensureSocialPostKind(env))) return json({ok:false,error:'Sosyal gönderi şeması hazırlanamadı'},503);
     const b=await request.json().catch(()=>null);
     if(!b || typeof b!=='object') return json({ok:false,error:'Geçersiz JSON'},400);
     const title=String(b.title||'').trim().slice(0,240);
@@ -1428,11 +1439,11 @@ async function socialApi(request, env, url, ctx){
 
     try{
       if(exists){
-        await env.DB.prepare('UPDATE social_posts SET title=?,body=?,platforms=?,format=?,media_key=?,source_slug=?,status=?,scheduled_at=?,updated_at=? WHERE id=?')
+        await env.DB.prepare("UPDATE social_posts SET title=?,body=?,platforms=?,format=?,media_key=?,source_slug=?,kind='manual',status=?,scheduled_at=?,updated_at=? WHERE id=?")
           .bind(title,body,JSON.stringify(platforms),format,mediaKey,sourceSlug,status,scheduledAt,now,id).run();
       }else{
-        await env.DB.prepare('INSERT INTO social_posts(id,title,body,platforms,format,media_key,source_slug,status,scheduled_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
-          .bind(id,title,body,JSON.stringify(platforms),format,mediaKey,sourceSlug,status,scheduledAt,now,now).run();
+        await env.DB.prepare("INSERT INTO social_posts(id,title,body,platforms,format,media_key,source_slug,kind,status,scheduled_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")
+          .bind(id,title,body,JSON.stringify(platforms),format,mediaKey,sourceSlug,"manual",status,scheduledAt,now,now).run();
         await env.DB.prepare('UPDATE social_posts SET account_scope=?,metricool_brand_id=?,account_label=? WHERE id=?')
           .bind(accountScope,brandId,String(b.account_label||'BTMEDYA Şirket').slice(0,120),id).run();
         await sosyalTekillemeBagla(env,rezerv.fingerprint,id,sourceSlug);
@@ -1455,6 +1466,7 @@ async function socialApi(request, env, url, ctx){
 
   const retryMatch=url.pathname.match(/^\/api\/admin\/social\/([^/]+)\/retry$/);
   if(retryMatch && request.method==='POST'){
+    if(!(await ensureSocialPostKind(env))) return json({ok:false,error:'Sosyal gönderi şeması hazırlanamadı'},503);
     const id=decodeURIComponent(retryMatch[1]);
     const row=await env.DB.prepare('SELECT id,title,platforms,media_key,status,scheduled_at FROM social_posts WHERE id=?').bind(id).first().catch(()=>null);
     if(!row) return json({ok:false,error:'Bulunamadı'},404);
@@ -1470,7 +1482,7 @@ async function socialApi(request, env, url, ctx){
     const now=new Date().toISOString();
     let scheduledAt=String(row.scheduled_at||'');
     if(!scheduledAt || new Date(scheduledAt).getTime()<=Date.now()+15000) scheduledAt=await sonrakiYuva(env,await ayarlariOku(env));
-    await env.DB.prepare('UPDATE social_posts SET status=?,scheduled_at=?,updated_at=? WHERE id=?').bind('planlandi',scheduledAt,now,id).run();
+    await env.DB.prepare("UPDATE social_posts SET kind='manual',status=?,scheduled_at=?,updated_at=? WHERE id=?").bind('planlandi',scheduledAt,now,id).run();
     await env.DB.prepare('DELETE FROM metricool_gonderim WHERE post_id=?').bind(id).run();
     if(ctx?.waitUntil && String(env.BTMEDYA_SOCIAL_PUBLISHER||"direct").toLowerCase()!=="direct"){
       ctx.waitUntil(processMetricoolQueue(env,1)
@@ -1481,6 +1493,7 @@ async function socialApi(request, env, url, ctx){
   }
 
   if(byId && request.method==='PATCH'){
+    if(!(await ensureSocialPostKind(env))) return json({ok:false,error:'Sosyal gönderi şeması hazırlanamadı'},503);
     const id=decodeURIComponent(byId[1]);
     const b=await request.json().catch(()=>({}));
     const status=String(b.status||'');
@@ -1498,9 +1511,9 @@ async function socialApi(request, env, url, ctx){
     // bir sonraki bos yuvaya yerlesir.
     if(mevcut && (!mevcut.scheduled_at || mevcut.scheduled_at<now)){
       const yuva=await sonrakiYuva(env,await ayarlariOku(env));
-      r=await env.DB.prepare('UPDATE social_posts SET status=?,scheduled_at=?,updated_at=? WHERE id=?').bind(status,yuva,now,id).run();
+      r=await env.DB.prepare("UPDATE social_posts SET kind='manual',status=?,scheduled_at=?,updated_at=? WHERE id=?").bind(status,yuva,now,id).run();
     }else{
-      r=await env.DB.prepare('UPDATE social_posts SET status=?,updated_at=? WHERE id=?').bind(status,now,id).run();
+      r=await env.DB.prepare("UPDATE social_posts SET kind='manual',status=?,updated_at=? WHERE id=?").bind(status,now,id).run();
     }
     if(status==='planlandi' && (r.meta?.changes||0)>0){
       const teslim=await env.DB.prepare('SELECT durum FROM metricool_gonderim WHERE post_id=?').bind(id).first().catch(()=>null);
@@ -1980,7 +1993,7 @@ async function uretilmisKapaklar(env){
   // Tekrarlanan kapaklar isolate belleğine ek olarak ortak KV'de tutulur.
   // Yalnızca en yeni 500 yayın taranır; sonuç bir saat saklanır ve
   // sayfa isteği başına GROUP BY yapılmaz.
-  const duplicateKey='news:cover-duplicates:v1';
+  const duplicateKey='news:cover-duplicates:v2';
   let duplicateCache=null;
   if(env.KV){
     try{duplicateCache=await env.KV.get(duplicateKey,'json');}catch{}
@@ -1990,7 +2003,7 @@ async function uretilmisKapaklar(env){
   }else if(env.DB){
     try{
       const tekrar=await env.DB.prepare(
-        "WITH recent AS (SELECT slug,cover_url FROM news WHERE status='published' AND cover_url<>'' ORDER BY COALESCE(published_at,updated_at) DESC LIMIT 500), duplicates AS (SELECT cover_url FROM recent GROUP BY cover_url HAVING COUNT(*)>=2) SELECT recent.slug FROM recent JOIN duplicates USING(cover_url)"
+        "WITH real_covers AS (SELECT slug,cover_url FROM news WHERE status='published' AND COALESCE(cover_url,'')<>'' AND cover_url NOT LIKE '/assets/kategori-kapak/%' AND cover_url NOT LIKE '/assets/paylasim/%'), duplicates AS (SELECT cover_url FROM real_covers GROUP BY cover_url HAVING COUNT(*)>=2) SELECT real_covers.slug FROM real_covers JOIN duplicates USING(cover_url)"
       ).all();
       const slugs=(tekrar.results||[]).map(x=>x.slug).filter(Boolean);
       v.tekrarSlugs=new Set(slugs);
@@ -2132,18 +2145,18 @@ async function autoPrepareSocialDrafts(env, limit=3){
   if(!env.DB) return result;
   try{
     const ayar=await ayarlariOku(env);
+    if(!(await ensureSocialPostKind(env))) throw new Error("Sosyal gönderi şeması hazırlanamadı");
     const rows=(await env.DB.prepare(
-      `SELECT n.id,n.slug,n.title,n.excerpt,n.category,n.cover_url,n.published_at,n.updated_at
+      `SELECT n.id,n.slug,n.title,n.excerpt,n.category,n.cover_url,n.published_at,n.original_date,n.updated_at
          FROM news n
         WHERE n.status='published' AND n.slug<>''
-          AND COALESCE(n.published_at,n.updated_at) IS NOT NULL
-          AND julianday('now')-julianday(COALESCE(n.published_at,n.updated_at)) BETWEEN 0 AND (48.0/24.0)
-        ORDER BY COALESCE(n.published_at,n.updated_at) DESC LIMIT 20`
+        ORDER BY COALESCE(n.published_at,n.updated_at) DESC LIMIT 80`
     ).all()).results||[];
+    const tazeRows=rows.filter(n=>newsFreshness(n,{now:Date.now(),maxAgeHours:48}).ok);
     const take=Math.max(1,Math.min(3,Number(limit)||3));
     const kapaklar=await uretilmisKapaklar(env);
     let made=0;
-    for(const n of rows){
+    for(const n of tazeRows){
       if(made>=take) break;
       const exists=await env.DB.prepare("SELECT id FROM social_posts WHERE source_slug=? LIMIT 1").bind(String(n.slug)).first().catch(()=>null);
       if(exists){ result.skipped++; continue; }
@@ -2151,11 +2164,11 @@ async function autoPrepareSocialDrafts(env, limit=3){
       const cover=String(kapakSec(n,kapaklar)||'');
       // Sabah Masası kapakları: R2'deki lisanslı fotoğraf ya da kategori
       // grafiğinin 4:5 JPEG karşılığı (webp Instagram'da reddedilir).
-      const katKapak=cover.match(/^\/assets\/kategori-kapak\/([a-z]+)\.webp$/);
+      const genericCover=/^\/assets\/(?:kategori-kapak|paylasim)\//.test(cover);
+      const storyJpeg=/\.jpe?g(?:[?#].*)?$/i.test(cover) && !genericCover;
       const mediaKey=(await varlikVar(env,kart)) ? 'static/sosyal-kart/'+n.slug+'.jpg'
-        : cover.startsWith('/gorsel/otomasyon/') ? cover.slice('/gorsel/'.length)
-        : katKapak ? `static/kategori-kapak/${katKapak[1]}-sosyal.jpg`
-        : cover.startsWith('/assets/') ? 'static/'+cover.slice('/assets/'.length) : '';
+        : storyJpeg && cover.startsWith('/gorsel/otomasyon/') ? cover.slice('/gorsel/'.length)
+        : storyJpeg && cover.startsWith('/assets/') ? 'static/'+cover.slice('/assets/'.length) : '';
       const body=altyazi(n,await kapakKunyesi(env,n.slug),new Date(),ayar.sablon,mediaKey?await statikGorselAiMi(env,mediaKey):null);
       const platformlar=sosyalPlatformlariMedyaIleUyumla(platformSluglari(ayar),mediaKey);
       // Metricool aboneliği olmadan, bağlı resmi hesaplara doğrudan kuyruğa al.
@@ -2165,7 +2178,7 @@ async function autoPrepareSocialDrafts(env, limit=3){
       const nativeNetworks=platformlar.map(x=>({
         'facebook-post':'facebook','instagram-post':'instagram',tiktok:'tiktok',youtube:'youtube'
       }[x])).filter(Boolean);
-      if(ayar.otomatikPlanla && nativeNetworks.length){
+      if(ayar.otomatikPlanla && mediaKey && nativeNetworks.length){
         const native=await queueAutopilotSocial(env,{
           title:n.title,body,mediaKey,sourceSlug:n.slug,networks:nativeNetworks,
           workspace_type:"agency",workspace_id:"btmedya-haber"
@@ -2176,15 +2189,16 @@ async function autoPrepareSocialDrafts(env, limit=3){
           continue;
         }
       }
-      const yas=(Date.now()-new Date(n.published_at||0).getTime())/3600000;
-      const otomatik=ayar.otomatikPlanla && Boolean(env.METRICOOL_USER_TOKEN) && platformlar.length>0 && yas>=0 && yas<=ayar.tazelikSaat;
+      const fresh=newsFreshness(n,{now:Date.now(),maxAgeHours:48});
+      const sosyalAglar=platformlar.filter(p=>p!=='instagram-post' || /\.jpe?g$/i.test(mediaKey));
+      const otomatik=Boolean(mediaKey) && fresh.ok && ayar.otomatikPlanla && Boolean(env.METRICOOL_USER_TOKEN) && sosyalAglar.length>0;
       const yuva=otomatik ? await sonrakiYuva(env,ayar) : null;
       const status=yuva ? 'planlandi' : 'onayda';
       const now=new Date().toISOString();
       const id=crypto.randomUUID();
       await env.DB.prepare(
-        'INSERT INTO social_posts (id,title,body,platforms,format,media_key,source_slug,status,scheduled_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)'
-      ).bind(id,String(n.title||'BTMEDYA').slice(0,180),body,JSON.stringify(platformlar),'4:5',mediaKey,String(n.slug),status,yuva,now,now).run();
+        "INSERT INTO social_posts (id,title,body,platforms,format,media_key,source_slug,kind,status,scheduled_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)"
+      ).bind(id,String(n.title||'BTMEDYA').slice(0,180),body,JSON.stringify(sosyalAglar),'4:5',mediaKey,String(n.slug),'autopilot',status,yuva,now,now).run();
       made++; result.created++; if(yuva) result.planned++;
       result.items.push({id,slug:n.slug,status,scheduled_at:yuva});
     }
