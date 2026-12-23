@@ -418,6 +418,19 @@ jobs:
                 echo "SMOKE homepage is missing latest D1 story slug: $news_slug"
                 exit 1
               fi
+              for home_cover_slug in \
+                "ulastirma-aginda-kis-mesaisi-4-bin-124-personel-demir-yollarinda" \
+                "turkiye-nin-dis-hat-ucus-noktasi-sayisi-356-ya-ulasti" \
+                "turkiye-deki-havalimanlarinda-11-ayda-234-milyon-674-bin-455-yolcu-agirlandi" \
+                "istanbul-havalimani-7-52-milyon-yolcuyla-avrupa-nin-en-yogun-havalimani-oldu" \
+                "halkali-ispartakule-demir-yolu-hattinda-ilk-ray-kaynagi-yapildi"; do
+                expected_home_cover="/assets/haber-kapak/$home_cover_slug.webp"
+                if [[ "$home" != *"$expected_home_cover"* ]]; then
+                  echo "SMOKE homepage cover mismatch: $home_cover_slug expected $expected_home_cover"
+                  exit 1
+                fi
+              done
+              echo "SMOKE homepage: all five story-specific BTMEDYA covers are rendered"
               ;;
             static-archive|kv-stale)
               # D1 free-tier row-read exhaustion is transient. Public news may
