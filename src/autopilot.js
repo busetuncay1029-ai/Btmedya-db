@@ -439,7 +439,8 @@ async function createSocialDraft(env,news,media,policy,runId){
   const isJpeg=/\.jpe?g$/i.test(mediaKey);
   const directNetworks=[...new Set([...(policy.allowedNetworks||[]),"facebook","instagram"])]
     .filter(n=>["facebook","instagram","tiktok","youtube"].includes(n))
-    .filter(n=>n!=="instagram" || isVideo || isJpeg);
+    .filter(n=>!["facebook","instagram"].includes(n) || isVideo || isJpeg)
+    .filter(n=>!["tiktok","youtube"].includes(n) || isVideo);
   const format=isVideo?"9:16":"4:5";
   await ensureSocialPostKind(env);
 
@@ -491,19 +492,21 @@ async function createSocialDraft(env,news,media,policy,runId){
   const connected=metricoolConnectedNetworks(env);
   const networks=policy.allowedNetworks.filter(n=>connected.has(n));
   if(!networks.length) return {created:false,scheduled:false,reason:"Seçili sosyal ağların Metricool bağlantısı yok."};
+  const configuredNetworks=networks.filter(n=>["instagram","facebook","tiktok","youtube"].includes(n));
+  if(!configuredNetworks.length) return {created:false,scheduled:false,reason:"Metricool için uyumlu ağ yok."};
+  const publishNetworks=configuredNetworks
+    .filter(n=>!["facebook","instagram"].includes(n) || isVideo || isJpeg)
+    .filter(n=>!["tiktok","youtube"].includes(n) || isVideo);
+  const canAutoSchedule=policy.autoScheduleSocial && storyMediaReady && publishNetworks.length>0;
   const ayar={
-    aglar:networks.filter(n=>["instagram","facebook","tiktok","youtube"].includes(n))
-      .filter(n=>n!=="instagram" || isVideo || isJpeg),
-    otomatikPlanla:policy.autoScheduleSocial && storyMediaReady,
+    aglar:canAutoSchedule?publishNetworks:configuredNetworks,
+    otomatikPlanla:canAutoSchedule,
     saatler:["10:00","12:00","18:00"],
     tazelikSaat:48
   };
-  if(!ayar.aglar.length) return {created:false,scheduled:false,reason:"Metricool için uyumlu ağ yok."};
   const scheduled=ayar.otomatikPlanla ? await sonrakiYuva(env,ayar) : null;
   if(ayar.otomatikPlanla && !scheduled) return {created:false,scheduled:false,reason:"Boş sosyal yayın yuvası bulunamadı."};
   const platformSlugs=ayar.aglar.map(n=>n==="youtube"?"youtube":n);
-  if(platformSlugs.some(x=>["youtube","tiktok"].includes(x)) && !mediaKey)
-    return {created:false,scheduled:false,reason:"YouTube/TikTok için medya gerekli."};
 
   // Autopilot sadece BTMEDYA şirket hesabını kullanır. Kişisel hesaplar
   // ayrı Metricool Brand olmadan otomatik yayın zincirine alınmaz.
@@ -843,6 +846,19 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
       }
     }
   }
+  const tazeAdaylar=[];
+  for(const candidate of candidates){
+    const freshness=newsFreshness(candidate,{now:Date.now(),maxAgeHours:48});
+    if(freshness.ok) tazeAdaylar.push(candidate);
+    else{
+      result.stale_candidates=(result.stale_candidates||0)+1;
+      await log(env,runId,"candidate",candidate.source_url||candidate.link,"expired",freshness.reason,{
+        score:candidate.score,source_published_at:candidate.source_published_at||null,
+        original_date:candidate.original_date||null
+      });
+    }
+  }
+  candidates=tazeAdaylar;
   result.candidates=candidates.length;
 
   let i=0;
