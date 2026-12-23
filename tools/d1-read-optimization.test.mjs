@@ -49,6 +49,8 @@ assert.match(worker,/news:cover-duplicates:v1[\s\S]*?expirationTtl:3600/,"duplic
 assert.ok(worker.includes("WITH recent AS (SELECT slug,cover_url") && worker.includes("LIMIT 500), duplicates AS"),"duplicate cover detection must scan only the latest 500 published records");
 assert.ok(worker.includes("if(!c || baskaHabereAit || repeated || placeholder) return ownCover || ''"),"mismatched or repeated covers must be hidden when no story-specific replacement exists");
 assert.match(worker,/expirationTtl:300/,"public news hot cache must reduce repeated D1 reads");
+assert.match(worker,/if\(items\.length\) writes\.push\(env\.KV\.put\('news:live-feed:v1:last-good'/,"empty news responses must not overwrite live last-good data");
+assert.match(homepage,/if\(news\.length\) writes\.push\(env\.KV\.put\(HOMEPAGE_STALE_KEY/,"empty homepage responses must not overwrite last-good data");
 assert.match(worker,/category=\? AND slug<>\? ORDER BY published_at DESC LIMIT 3/,"related news must use category index");
 assert.doesNotMatch(worker,/ORDER BY CASE WHEN category=\? THEN 0 ELSE 1 END/,"related news must not sort the entire published table");
 assert.match(worker,/duplicatePlaceholders/,"admin cover filters must use cached duplicate slugs");
