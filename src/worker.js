@@ -651,7 +651,7 @@ async function newsApi(request, env, url, ctx){
     const sourceUrl=String(b.source_url||'').trim().slice(0,2000);
     const existing=await env.DB.prepare('SELECT status,published_at,original_date FROM news WHERE slug=? LIMIT 1').bind(slug).first().catch(()=>null);
     const requestedOriginalDate=String(b.original_date||'').trim().slice(0,64);
-    const originalDate=requestedOriginalDate || String(existing?.original_date||'').slice(0,64);
+    const originalDate=requestedOriginalDate || String(existing?.original_date||existing?.published_at||'').slice(0,64);
     const publishAt=status==='published'
       ? (existing?.status==='published' && existing?.published_at ? existing.published_at : (b.published_at||now))
       : null;
@@ -702,7 +702,7 @@ async function newsApi(request, env, url, ctx){
       const guard=publicationGuard({slug:current?.slug,title:b.title,excerpt:b.excerpt,body:b.body,source_url:sourceUrl,cover_url:b.cover_url,archive_note:archiveNote,media_rights:b.media_rights});
       if(requestedStatus==='published' && !guard.ok) return json({ok:false,error:'Yayın güvenlik kapısı geçilemedi',publication_blocked:true,seo:guard.seo,media:guard.media,reasons:guard.reasons},422);
       const status=requestedStatus==='published'?'published':'draft';
-      const preservedOriginalDate=String(b.original_date||'').trim().slice(0,64) || String(current?.original_date||'').slice(0,64);
+      const preservedOriginalDate=String(b.original_date||'').trim().slice(0,64) || String(current?.original_date||current?.published_at||'').slice(0,64);
       const publishedAt=status==='published'
         ? (current?.status==='published' && current?.published_at ? current.published_at : (b.published_at||now))
         : null;
