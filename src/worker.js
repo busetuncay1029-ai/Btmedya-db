@@ -2191,7 +2191,7 @@ async function hydrateR2FromManifest(env, limit=3){
   return result;
 }
 
-const D1_READ_INDEX_KEY='btmedya:d1-read-indexes:v1';
+const D1_READ_INDEX_KEY='btmedya:d1-read-indexes:v2';
 const D1_READ_INDEX_RETRY_KEY='btmedya:d1-read-indexes:retry-after';
 async function ensureD1ReadIndexes(env){
   if(!env.DB||!env.KV) return {ok:false,reason:'DB/KV binding missing'};
@@ -2209,7 +2209,8 @@ async function ensureD1ReadIndexes(env){
     "CREATE INDEX IF NOT EXISTS idx_media_pub_slot_created ON media(slot,created_at DESC) WHERE published=1 AND slot<>''",
     "CREATE INDEX IF NOT EXISTS idx_news_intel_candidates ON news_intelligence(status,risk,source_tier,source_published_at,score DESC,updated_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_news_intel_status_score ON news_intelligence(status,score DESC,updated_at DESC)",
-    "CREATE INDEX IF NOT EXISTS idx_news_intel_research ON news_intelligence(status,risk,source_tier,research_status,first_seen_at,score DESC,updated_at DESC)"
+    "CREATE INDEX IF NOT EXISTS idx_news_intel_research ON news_intelligence(status,risk,source_tier,research_status,first_seen_at,score DESC,updated_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_merak_updated_category ON merak_sinyalleri(updated_at,kategori,puan DESC)"
   ];
   try{
     for(const sql of indexes) await env.DB.prepare(sql).run();
