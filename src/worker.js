@@ -1692,7 +1692,7 @@ async function mediaApi(request, env){
     if(!tanim) return json({ok:false,error:'Böyle bir yuva yok'},404);
     const bosalt=env.DB.prepare("UPDATE media SET slot='' WHERE slot=?").bind(slug);
     if(request.method==='DELETE'){
-      await bosalt.run(); yuvaOnbellek.t=0;
+      await bosalt.run(); await invalidatePanelYuvaCache(env);
       return json({ok:true});
     }
     const body=await request.json().catch(()=>({}));
@@ -1712,7 +1712,7 @@ async function mediaApi(request, env){
           .bind(crypto.randomUUID(),STATIK_ONEK+x.path,x.path.split('/').pop(),uzantiMime(x.path),
                 x.category||'arsiv',x.baslik||'',slug,x.gercek?0:1,now,now),
       ]);
-      yuvaOnbellek.t=0;
+      await invalidatePanelYuvaCache(env);
       return json({ok:true,kaynak:'statik'});
     }
     if(body.id){
@@ -1720,7 +1720,7 @@ async function mediaApi(request, env){
       if(!row) return json({ok:false,error:'Dosya kasada bulunamadı.'},404);
       const hata=turUyar(String(row.mime||'').startsWith('video/')); if(hata) return hata;
       await env.DB.batch([bosalt, env.DB.prepare('UPDATE media SET slot=?,published=1,updated_at=? WHERE id=?').bind(slug,now,row.id)]);
-      yuvaOnbellek.t=0;
+      await invalidatePanelYuvaCache(env);
       return json({ok:true,kaynak:'kasa'});
     }
     return json({ok:false,error:'Bir dosya seçin.'},400);
@@ -1831,7 +1831,7 @@ async function mediaApi(request, env){
     const id=del[1]; const row=await env.DB.prepare('SELECT key FROM media WHERE id=?').bind(id).first(); if(!row)return json({error:'Bulunamadı'},404);
     // static/ kaydi yalnizca bir isaret; dosya depoda durur, R2'de silinecek bir sey yok.
     if(!String(row.key).startsWith(STATIK_ONEK)) await env.MEDIA.delete(row.key);
-    await env.DB.prepare('DELETE FROM media WHERE id=?').bind(id).run(); yuvaOnbellek.t=0; return json({ok:true});
+    await env.DB.prepare('DELETE FROM media WHERE id=?').bind(id).run(); await invalidatePanelYuvaCache(env); return json({ok:true});
   }
   const upd=path.match(/^\/api\/media\/([^/]+)$/);
   if(upd && request.method==='PATCH'){
@@ -1850,7 +1850,7 @@ async function mediaApi(request, env){
             String(pick('youtube_id',cur.youtube_id)||''),pick('ai_generated',cur.ai_generated)?1:0,
             now,id).run();
     // Yuva, yayin durumu ya da AI isareti degismis olabilir; anasayfa yeni hali gorsun.
-    yuvaOnbellek.t=0;
+    await invalidatePanelYuvaCache(env);
     return json({ok:true});
   }
   if(path==='/api/export' && request.method==='GET'){
@@ -1999,8 +1999,23 @@ function kapakSec(n,kapaklar){
    ziyaretci icin gitmemek icin isolate icinde 60 sn tutulur. Atama
    yapilinca ayni isolate'te hemen sifirlanir. */
 let yuvaOnbellek={t:0,v:null};
+const PANEL_YUVA_CACHE_KEY='media:slot-assignments:v1';
+async function invalidatePanelYuvaCache(env){
+  yuvaOnbellek.t=0;
+  if(env.KV) await env.KV.delete(PANEL_YUVA_CACHE_KEY).catch(()=>{});
+}
 async function panelYuvaAtamalari(env){
-  if(yuvaOnbellek.v && Date.now()-yuvaOnbellek.t<60000) return yuvaOnbellek.v;
+  if(yuvaOnbellek.v && Date.now()-yuvaOnbellek.t<600000) return yuvaOnbellek.v;
+  if(env.KV){
+    try{
+      const cached=await env.KV.get(PANEL_YUVA_CACHE_KEY,'json');
+      const age=Date.now()-Number(cached?.at||0);
+      if(cached?.data&&age>=0&&age<600000){
+        yuvaOnbellek={t:Date.now(),v:cached.data};
+        return cached.data;
+      }
+    }catch{}
+  }
   const gecerli=new Set(SITE_SLOTS.map(s=>s[0]));
   const v={};
   if(env.DB){
@@ -2010,6 +2025,7 @@ async function panelYuvaAtamalari(env){
     }
   }
   yuvaOnbellek={t:Date.now(),v};
+  if(env.KV) await env.KV.put(PANEL_YUVA_CACHE_KEY,JSON.stringify({at:Date.now(),data:v}),{expirationTtl:600}).catch(()=>{});
   return v;
 }
 
