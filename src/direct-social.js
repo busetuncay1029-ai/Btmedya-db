@@ -510,7 +510,8 @@ export async function queueAutopilotSocial(env,{
   const hash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
   const fresh=[];
   for(const c of eligible){
-    const prior=await env.DB.prepare("SELECT id FROM social_direct_jobs WHERE connection_id=? AND ((?<>'' AND source_slug=?) OR content_hash=?) AND (status IN ('queued','publishing','published','cancelled','canceled') OR (status='error' AND updated_at>=?)) LIMIT 1").bind(c.id,source,source,hash,new Date(Date.now()-7*86400000).toISOString()).first();
+    // Aynı Meta hesabı farklı workspace kayıtlarıyla bağlı olsa da kaynak haberi ikinci kez gönderme.
+    const prior=await env.DB.prepare("SELECT j.id FROM social_direct_jobs j JOIN social_direct_connections prior_c ON prior_c.id=j.connection_id WHERE prior_c.provider=? AND prior_c.external_id=? AND ((?<>'' AND j.source_slug=?) OR j.content_hash=?) AND (j.status IN ('queued','publishing','published','cancelled','canceled') OR (j.status='error' AND j.updated_at>=?)) LIMIT 1").bind(c.provider,c.external_id,source,source,hash,new Date(Date.now()-7*86400000).toISOString()).first();
     if(!prior) fresh.push(c);
   }
   if(!fresh.length) return {ok:true,connected:true,duplicate:true,queued:0,reason:"Bu içerik bağlı hesaplarda daha önce kuyruğa alınmış veya yayımlanmış"};
