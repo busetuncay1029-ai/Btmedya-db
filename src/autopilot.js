@@ -19,6 +19,8 @@ import { kaynakBaglaHaber, kaynakKaydet, kaynakBagla } from "./kaynak-masasi.js"
 import { sosyalTekillemeAyir, sosyalTekillemeBagla, sosyalTekillemeBirak } from "./sosyal-dedupe.js";
 import { normalizeContentTaxonomy, saveContentTaxonomy } from "./content-taxonomy.js";
 import { publicationGuard, appendMediaRightsNote } from "./editorial-guardrails.js";
+import { newsFreshness, storyImageMatchesText } from "./news-quality.js";
+import { ensureSocialPostKind } from "./metricool-scheduler.js";
 
 const KV_KEY = "autopilot:policy";
 
@@ -28,7 +30,7 @@ const DEFAULT_POLICY = {
   maxItemsPerRun: 3,
   minScore: 60,
   autoPublish: true,
-  autoPublishMinScore: 84,
+  autoPublishMinScore: 70,
   autoPublishSourceTiers: ["publisher","official"],
   approvalRequiredCategories: ["Gündem","Sağlık","Asayiş"],
   autoPublishCategories: ["Balıkesir","Yerel","Eğitim","Ekonomi","Kültür","Spor","Yapay Zekâ","Teknoloji","Medya","Prodüksiyon"],
@@ -93,6 +95,11 @@ export async function autopilotPolicy(env){
       let changed=false;
       if(!p.autoPublishCategories.includes('Balıkesir')){p.autoPublishCategories.push('Balıkesir');changed=true;}
       if(!p.autoPublishSourceTiers.includes('official')){p.autoPublishSourceTiers.push('official');changed=true;}
+      // The known legacy threshold 85 exceeds the scoring ceiling for many
+      // trusted national publishers. Migrate only that legacy value to 70;
+      // source tier, sensitivity, rights, copy-quality and publication
+      // guardrails still apply to every automatic publication.
+      if(p.autoPublishMinScore===85){p.autoPublishMinScore=70;changed=true;}
       if(changed) await env.KV.put(KV_KEY,JSON.stringify(p)).catch(()=>{});
     }
     return p;
@@ -406,8 +413,11 @@ async function createOrUpdateNews(env,candidate,draft,publish,media){
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT(slug) DO UPDATE SET
       title=excluded.title,excerpt=excluded.excerpt,body=excluded.body,category=excluded.category,author=excluded.author,
-      cover_url=excluded.cover_url,video_url=excluded.video_url,status=excluded.status,published_at=excluded.published_at,
-      source_url=excluded.source_url,original_date=excluded.original_date,archive_note=excluded.archive_note,updated_at=excluded.updated_at`)
+      cover_url=excluded.cover_url,video_url=excluded.video_url,status=excluded.status,
+      published_at=CASE WHEN news.status='published' AND news.published_at IS NOT NULL THEN news.published_at ELSE excluded.published_at END,
+      source_url=excluded.source_url,
+      original_date=CASE WHEN COALESCE(news.original_date,'')<>'' THEN news.original_date ELSE excluded.original_date END,
+      archive_note=excluded.archive_note,updated_at=excluded.updated_at`)
     .bind(slug,draft.title,draft.excerpt,draft.body,category,"BTMEDYA Otomatik Editör",cover,video,publish?"published":"draft",publish?now:null,
           String(candidate.source_url||candidate.link||"").slice(0,2000),String(candidate.original_date||candidate.date||candidate.source_published_at||"").slice(0,64),
           finalNote,now).run();
@@ -423,11 +433,18 @@ async function createSocialDraft(env,news,media,policy,runId){
   const socialCopy=String(news.social_caption||news.excerpt||news.title||"").trim();
   const body=socialCopy+"\n\nHaber: https://btmedya.com.tr/haberler/"+news.slug;
   const mediaKey=String(media?.social_key||media?.key||"");
-  const directNetworks=[...new Set([...(policy.allowedNetworks||[]),"facebook","instagram"])].filter(n=>["facebook","instagram","tiktok","youtube"].includes(n));
-  const format=String(media?.social_mime||"").startsWith("video/")?"9:16":"4:5";
+  const genericCover=/^(?:static\/kategori-kapak\/|static\/paylasim\/)/i.test(mediaKey);
+  const storyMediaReady=Boolean(mediaKey) && !genericCover;
+  const isVideo=/\.(?:mp4|mov|m4v|webm)$/i.test(mediaKey);
+  const isJpeg=/\.jpe?g$/i.test(mediaKey);
+  const directNetworks=[...new Set([...(policy.allowedNetworks||[]),"facebook","instagram"])]
+    .filter(n=>["facebook","instagram","tiktok","youtube"].includes(n))
+    .filter(n=>n!=="instagram" || isVideo || isJpeg);
+  const format=isVideo?"9:16":"4:5";
+  await ensureSocialPostKind(env);
 
   // OAuth ile Cloudflare'a bağlanan hesaplar önce denenir; Metricool zorunlu değildir.
-  if(policy.autoScheduleSocial){
+  if(policy.autoScheduleSocial && storyMediaReady && directNetworks.length){
     const direct=await queueAutopilotSocial(env,{
       title:String(news.title||"").slice(0,240),body,mediaKey,
       sourceSlug:String(news.slug||""),networks:directNetworks,
@@ -458,9 +475,9 @@ async function createSocialDraft(env,news,media,policy,runId){
     });
     if(!rezerv.allowed) return {created:false,scheduled:false,reason:"Aynı haber için aynı sosyal içeriğin kaydı zaten mevcut.",duplicate_of:rezerv.existing_post_id||null};
     try{
-      await env.DB.prepare("INSERT INTO social_posts(id,title,body,platforms,format,media_key,source_slug,account_scope,metricool_brand_id,account_label,status,scheduled_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      await env.DB.prepare("INSERT INTO social_posts(id,title,body,platforms,format,media_key,source_slug,account_scope,metricool_brand_id,account_label,kind,status,scheduled_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
         .bind(postId,String(news.title||"").slice(0,240),body,JSON.stringify(directNetworks),format,mediaKey,
-          news.slug,accountScope,"","Cloudflare sosyal taslağı","onayda",null,nowIso(),nowIso()).run();
+          news.slug,accountScope,"","Cloudflare sosyal taslağı","autopilot","onayda",null,nowIso(),nowIso()).run();
       await sosyalTekillemeBagla(env,rezerv.fingerprint,postId,news.slug);
     }catch(e){
       await sosyalTekillemeBirak(env,rezerv.fingerprint);
@@ -475,14 +492,15 @@ async function createSocialDraft(env,news,media,policy,runId){
   const networks=policy.allowedNetworks.filter(n=>connected.has(n));
   if(!networks.length) return {created:false,scheduled:false,reason:"Seçili sosyal ağların Metricool bağlantısı yok."};
   const ayar={
-    aglar:networks.filter(n=>["instagram","facebook","tiktok","youtube"].includes(n)),
-    otomatikPlanla:policy.autoScheduleSocial,
+    aglar:networks.filter(n=>["instagram","facebook","tiktok","youtube"].includes(n))
+      .filter(n=>n!=="instagram" || isVideo || isJpeg),
+    otomatikPlanla:policy.autoScheduleSocial && storyMediaReady,
     saatler:["10:00","12:00","18:00"],
-    tazelikSaat:72
+    tazelikSaat:48
   };
   if(!ayar.aglar.length) return {created:false,scheduled:false,reason:"Metricool için uyumlu ağ yok."};
-  const scheduled=policy.autoScheduleSocial ? await sonrakiYuva(env,ayar) : null;
-  if(policy.autoScheduleSocial && !scheduled) return {created:false,scheduled:false,reason:"Boş sosyal yayın yuvası bulunamadı."};
+  const scheduled=ayar.otomatikPlanla ? await sonrakiYuva(env,ayar) : null;
+  if(ayar.otomatikPlanla && !scheduled) return {created:false,scheduled:false,reason:"Boş sosyal yayın yuvası bulunamadı."};
   const platformSlugs=ayar.aglar.map(n=>n==="youtube"?"youtube":n);
   if(platformSlugs.some(x=>["youtube","tiktok"].includes(x)) && !mediaKey)
     return {created:false,scheduled:false,reason:"YouTube/TikTok için medya gerekli."};
@@ -499,9 +517,9 @@ async function createSocialDraft(env,news,media,policy,runId){
   const rezerv=await sosyalTekillemeAyir(env,{post_id:postId,source_slug:news.slug,title:String(news.title||""),body,format,platforms:platformSlugs,account_scope:accountScope,metricool_brand_id:metricoolBrandId});
   if(!rezerv.allowed) return {created:false,scheduled:false,reason:"Aynı haber için aynı sosyal içeriğin kaydı zaten mevcut.",duplicate_of:rezerv.existing_post_id||null};
   try{
-    await env.DB.prepare("INSERT INTO social_posts(id,title,body,platforms,format,media_key,source_slug,account_scope,metricool_brand_id,account_label,status,scheduled_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    await env.DB.prepare("INSERT INTO social_posts(id,title,body,platforms,format,media_key,source_slug,account_scope,metricool_brand_id,account_label,kind,status,scheduled_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
       .bind(postId,String(news.title||"").slice(0,240),body,JSON.stringify(platformSlugs),format,mediaKey,
-        news.slug,accountScope,metricoolBrandId,"BTMEDYA Şirket",status,scheduled,nowIso(),nowIso()).run();
+        news.slug,accountScope,metricoolBrandId,"BTMEDYA Şirket","autopilot",status,scheduled,nowIso(),nowIso()).run();
     await sosyalTekillemeBagla(env,rezerv.fingerprint,postId,news.slug);
     const sourceUrl=String((await env.DB.prepare('SELECT source_url FROM news WHERE slug=?').bind(String(news.slug)).first().catch(()=>null))?.source_url||'');
     if(sourceUrl){
@@ -642,6 +660,11 @@ function coverAspect(width,height){
 export async function fetchLicensedSourceCover(env,candidate={}){
   const imageUrl=String(candidate.source_image_url||'').trim();
   const rights=String(candidate.source_image_rights||'').toLowerCase();
+  // Host and open-license checks do not prove story relevance. Require the
+  // image's own alt text to identify the story before copying it to R2.
+  const imageDescription=String(candidate.source_image_alt||'').trim();
+  const storyTitle=String(candidate.story_title||candidate.title||'').trim();
+  if(!storyImageMatchesText(imageDescription,storyTitle)) return null;
   const sourcePage=String(candidate.source_url||candidate.link||'').trim();
   let sourceHost=String(candidate.source_host||'').trim().toLowerCase();
   if(!sourceHost){
@@ -688,7 +711,7 @@ export async function fetchLicensedSourceCover(env,candidate={}){
     key='source-covers/'+id+'.'+ext;
     const license=String(candidate.source_image_license||'').slice(0,500);
     const sourceName=String(candidate.source_name||sourceHost).slice(0,160);
-    const alt=String(candidate.source_image_alt||candidate.title||'Kaynak haber fotoğrafı').slice(0,300);
+    const alt=imageDescription.slice(0,300);
     const attribution='Kaynak: '+sourceName+' · Lisans: '+license;
     await env.MEDIA.put(key,bytes,{httpMetadata:{contentType:mime,cacheControl:'public, max-age=31536000, immutable'}});
     await env.DB.prepare(`INSERT INTO media (
@@ -791,7 +814,7 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
   let candidates=[];
   if(env.DB){
     const firstSeenSince=new Date(Date.now()-48*60*60*1000).toISOString();
-    const sourceSince=new Date(Date.now()-72*60*60*1000).toISOString();
+    const sourceSince=new Date(Date.now()-48*60*60*1000).toISOString();
     const sourceUntil=new Date(Date.now()+5*60*1000).toISOString();
     const selectCandidates=async(minimumScore,limit=policy.maxItemsPerRun)=>{
       const query=await env.DB.prepare(
@@ -832,7 +855,7 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
     : Math.max(1,Math.min(12,Number(limit)||policy.maxItemsPerRun));
   for(const candidate of candidates.slice(0,processLimit)){
     i++;
-    const sensitive=sensitiveText(candidate.title,String(candidate.excerpt||"")+" "+String(candidate.article_text||""));
+    const sensitive=sensitiveText(candidate.title,String(candidate.excerpt||""));
     const category=categoryFor(candidate);
     const tier=String(candidate.source_tier||"discovery");
     // Generic non-Balıkesir local submissions remain in editor review. The
@@ -871,7 +894,7 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
         }
       }catch(e){console.warn('[autopilot] source image evidence unavailable:',e?.message||e);}
     }
-    let media=await fetchLicensedSourceCover(env,{...candidate,...sourceImageEvidence,title:draft.title});
+    let media=await fetchLicensedSourceCover(env,{...candidate,...sourceImageEvidence,story_title:candidate.title,title:draft.title});
     let coverFallback=null;
     // No reusable source image? Create an original story-specific editorial
     // illustration. Do not fall back to an unrelated archive/category photo.
