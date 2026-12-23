@@ -27,19 +27,19 @@ const cachedEnv={
     async get(key,mode){const value=cache.get(key);return value?(mode==="json"?JSON.parse(value):value):null;},
     async put(key,value,options){cache.set(key,value);if(key==="homepage:live:v1:hot") assert.equal(options?.expirationTtl,300,"homepage hot cache should limit D1 reads to one refresh per five minutes");}
   },
-  DB:{prepare(sql){return {async all(){
+  DB:{prepare(sql){const statement={bind(){return statement;},async all(){
     homepageDbReads++;
     return sql.includes("news_intelligence")
       ? {results:[{title:"Resmî kaynak",source_url:"https://example.gov.tr/haber",source_published_at:"2026-12-22T10:00:00Z"}]}
       : {results:[news]};
-  }};}}
+  }};return statement;}}
 };
 const firstCached=await buildHomepageContent(cachedEnv);
 const secondCached=await buildHomepageContent(cachedEnv);
 assert.equal(homepageDbReads,2,"ikinci ana sayfa isteği D1'e yeniden gitmemeli");
 assert.equal(secondCached.news[0].slug,firstCached.news[0].slug);
 cache.delete("homepage:live:v1:hot");
-const quotaEnv={...cachedEnv,DB:{prepare(){return {async all(){throw new Error("D1 daily row limit");}};}}};
+const quotaEnv={...cachedEnv,DB:{prepare(){const statement={bind(){return statement;},async all(){throw new Error("D1 daily row limit");}};return statement;}}};
 const staleCached=await buildHomepageContent(quotaEnv);
 assert.equal(staleCached.news[0].slug,news.slug,"D1 kotası dolunca son doğrulanmış ana sayfa verisi korunmalı");
 console.log("HOMEPAGE_KV_CACHE_AND_STALE_FALLBACK_TESTS_OK");
