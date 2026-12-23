@@ -1,8 +1,8 @@
 name: BTMEDYA Production Verify
 
 on:
-  # Cloudflare Workers Builds is the sole deployer. This workflow verifies
-  # the live production Worker after every main push and can also be run manually.
+  # Cloudflare's Wrangler-based deployment is the production publisher. This workflow
+  # verifies the live Worker after each main push and can also be run manually.
   push:
     branches:
       - main
@@ -236,7 +236,7 @@ jobs:
           test ! -e .github/workflows/media-smoke.yml
           test ! -e .github/workflows/storage-audit.yml
 
-      - name: Wait for Cloudflare Workers Builds deployment
+      - name: Wait for Cloudflare Worker production deployment
         run: |
           set -euo pipefail
           # Compare against runtime source/assets. Script-only package.json changes do not alter
