@@ -2143,6 +2143,8 @@ async function autoPrepareSocialDrafts(env, limit=3){
     let made=0;
     for(const n of rows){
       if(made>=take) break;
+      const haberYasi=(Date.now()-Date.parse(n.published_at||""))/3600000;
+      if(!Number.isFinite(haberYasi) || haberYasi<0 || haberYasi>48){ result.skipped++; continue; }
       const exists=await env.DB.prepare("SELECT id FROM social_posts WHERE source_slug=? LIMIT 1").bind(String(n.slug)).first().catch(()=>null);
       if(exists){ result.skipped++; continue; }
       const kart=`/assets/sosyal-kart/${n.slug}.jpg`;
