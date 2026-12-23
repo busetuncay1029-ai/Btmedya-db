@@ -3,7 +3,8 @@
    Yalnız yayına alınmış ve kategoriyle eşleşen video dosyaları kullanılır;
    diğer kartlar açıkça temsili grafik önizlemedir. */
 (()=> {
-  const root=document.querySelector('[data-hm-kategori-sahneleri]');
+  const section=document.querySelector('[data-hm-kategori-sahneleri]');
+  const root=section?.querySelector('.hm-kategori-grid');
   if(!root)return;
   const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const videos={
@@ -49,6 +50,7 @@
   const render=items=>{
     const valid=(Array.isArray(items)?items:[]).filter(k=>k&&k.anahtar&&k.ad&&k.adres);
     root.innerHTML=valid.map(kart).join('');
+    root.setAttribute('aria-busy','false');
     const cards=[...root.querySelectorAll('.hm-kategori-kart')];
     cards.forEach(card=>{
       const button=card.querySelector('.hm-kategori-durdur');
