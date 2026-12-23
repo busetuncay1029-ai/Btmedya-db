@@ -9,6 +9,8 @@ assert.match(card,/BTMEDYA ÖZGÜN GRAFİK/);
 assert.match(renderHomepageStoryCards([news]),/TCDD 77 işçi alacak/);
 assert.match(renderHomepageRadarCards([{title:"Kepsut MYO buluşması",source_url:"https://balikesir.edu.tr/haberler/202612181757",source_name:"Balıkesir Üniversitesi",source_published_at:"2026-12-18T14:57:00.000Z"}]),/BALIKESİR ÜNİVERSİTESİ KAYNAĞI/);
 assert.equal(formatHomepageDate("not-a-date"),"");
+const repeatedCoverCard=renderHomepageNewsCard(news,0,{tekrarSlugs:new Set([news.slug]),assetExtensions:new Map()});
+assert.match(repeatedCoverCard,/KAPAK BEKLİYOR/,"homepage must hide repeated covers without a story-specific replacement");
 const wrongCoverCard=renderHomepageNewsCard({...news,cover_url:"/assets/haber-kapak/another-story.webp"});
 assert.match(wrongCoverCard,/KAPAK BEKLİYOR/,"homepage must not show a cover whose filename belongs to another story");
 const dateSuffixedCover=renderHomepageNewsCard(news,0);
@@ -20,7 +22,7 @@ let homepageDbReads=0;
 const cachedEnv={
   KV:{
     async get(key,mode){const value=cache.get(key);return value?(mode==="json"?JSON.parse(value):value):null;},
-    async put(key,value){cache.set(key,value);}
+    async put(key,value,options){cache.set(key,value);if(key==="homepage:live:v1:hot") assert.equal(options?.expirationTtl,300,"homepage hot cache should limit D1 reads to one refresh per five minutes");}
   },
   DB:{prepare(sql){return {async all(){
     homepageDbReads++;
