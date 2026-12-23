@@ -470,7 +470,9 @@ async function chooseMedia(env,category,policy,storyTitle="",sourceUrl=""){
 
 async function createOrUpdateNews(env,candidate,draft,publish,media){
   if(!env.DB) return null;
-  const slug=safeSlug(draft.title)+"-"+Math.abs([...String(candidate.source_url||candidate.link||"")].reduce((a,ch)=>((a*31+ch.charCodeAt(0))|0),0));
+  const safeDraft={...draft,body:normalizeDraftParagraphs(draft.body)};
+  const sourceText=String(candidate.article_text||candidate.excerpt||"");
+  const slug=safeSlug(safeDraft.title)+"-"+Math.abs([...String(candidate.source_url||candidate.link||"")].reduce((a,ch)=>((a*31+ch.charCodeAt(0))|0),0));
   const now=nowIso();
   const cover=media?.cover_url||"";
   const video=media?.social_mime && String(media.social_mime).startsWith("video/") ? media.social_url : "";
@@ -478,10 +480,10 @@ async function createOrUpdateNews(env,candidate,draft,publish,media){
   const taxonomy=normalizeContentTaxonomy({},category);
   const mediaRights=String(media?.media_rights||"");
   const baseNote="BTMEDYA Autopilot · kaynak korundu · ";
-  const draftQuality=draftBodyQuality(draft);
+  const draftQuality=draftBodyQuality(safeDraft,sourceText);
   const qualityNote=draftQuality.ok?"":" · taslak kalite kontrolü başarısız: "+draftQuality.missing.join("; ");
   const initialNote=appendMediaRightsNote(baseNote+(publish?"otomatik yayın kararı":"editör onayı gerekli")+qualityNote,mediaRights);
-  const guard=publicationGuard({slug,title:draft.title,excerpt:draft.excerpt,body:draft.body,source_url:candidate.source_url||candidate.link,cover_url:cover,archive_note:initialNote,media_rights:mediaRights});
+  const guard=publicationGuard({slug,title:safeDraft.title,excerpt:safeDraft.excerpt,body:safeDraft.body,source_url:candidate.source_url||candidate.link,cover_url:cover,archive_note:initialNote,media_rights:mediaRights});
   if(publish && !guard.ok) publish=false;
   const finalNote=appendMediaRightsNote(baseNote+(publish?"otomatik yayın kararı":"yayın kapısı geçilmedi; editör/medya hakkı incelemesi gerekli")+qualityNote+(media?.attribution_note?" · "+media.attribution_note:""),mediaRights);
   await env.DB.prepare(`INSERT INTO news(slug,title,excerpt,body,category,author,cover_url,video_url,status,published_at,source_url,original_date,archive_note,updated_at)
@@ -493,7 +495,7 @@ async function createOrUpdateNews(env,candidate,draft,publish,media){
       source_url=excluded.source_url,
       original_date=CASE WHEN COALESCE(news.original_date,'')<>'' THEN news.original_date ELSE excluded.original_date END,
       archive_note=excluded.archive_note,updated_at=excluded.updated_at`)
-    .bind(slug,draft.title,draft.excerpt,draft.body,category,"BTMEDYA Otomatik Editör",cover,video,publish?"published":"draft",publish?now:null,
+    .bind(slug,safeDraft.title,safeDraft.excerpt,safeDraft.body,category,"BTMEDYA Otomatik Editör",cover,video,publish?"published":"draft",publish?now:null,
           String(candidate.source_url||candidate.link||"").slice(0,2000),String(candidate.original_date||candidate.date||candidate.source_published_at||"").slice(0,64),
           finalNote,now).run();
   await saveContentTaxonomy(env,'news',slug,taxonomy);
