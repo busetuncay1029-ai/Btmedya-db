@@ -1,5 +1,6 @@
 import { statikGorselAiMi } from "./sosyal-otomasyon.js";
 import { metricoolConnectedNetworks, metricoolAccountConfig } from "./social-platforms.js";
+import { newsFreshness } from "./news-quality.js";
 
 const NETWORKS = new Set(["facebook","instagram","tiktok","youtube","linkedin","twitter","threads","pinterest","gmb","bluesky"]);
 
@@ -78,6 +79,26 @@ async function takipTablosu(env){
   try { await env.DB.prepare("ALTER TABLE metricool_gonderim ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0").run(); } catch {}
   try { await env.DB.prepare("ALTER TABLE metricool_gonderim ADD COLUMN retryable INTEGER NOT NULL DEFAULT 1").run(); } catch {}
   if(env.KV) await env.KV.put(readyKey,"1",{expirationTtl:86400}).catch(()=>{});
+}
+
+/** Ensure old and new social_posts rows have an explicit origin kind.
+ * "legacy" posts are treated as non-manual news-derived posts when they carry
+ * a source_slug, so old archived shares are held for editor review.
+ */
+export async function ensureSocialPostKind(env){
+  if(!env.DB) return false;
+  const readyKey="schema:social-post-kind:v1";
+  if(env.KV && await env.KV.get(readyKey).catch(()=>null)) return true;
+  try{
+    const cols=(await env.DB.prepare("PRAGMA table_info(social_posts)").all()).results||[];
+    if(!cols.some(col=>String(col.name)==="kind"))
+      await env.DB.prepare("ALTER TABLE social_posts ADD COLUMN kind TEXT NOT NULL DEFAULT 'legacy'").run();
+    if(env.KV) await env.KV.put(readyKey,"1",{expirationTtl:86400}).catch(()=>{});
+    return true;
+  }catch(error){
+    console.error("[social-kind] schema check failed:",error?.message||error);
+    return false;
+  }
 }
 
 function youtubeDataFor(providers,row){
@@ -192,6 +213,7 @@ export async function scheduleToMetricool(env,row){
 export async function processMetricoolQueue(env,limit=10){
   const result={enabled:Boolean(env.METRICOOL_USER_TOKEN),processed:0,scheduled:0,failed:0,retried:0,skipped:0,items:[]};
   if(!env.DB || !env.METRICOOL_USER_TOKEN) return result;
+  if(!(await ensureSocialPostKind(env))) return {...result,error:"social_posts.kind şeması hazırlanamadı"};
   await takipTablosu(env);
 
   const now=new Date();
@@ -223,6 +245,52 @@ export async function processMetricoolQueue(env,limit=10){
     result.processed++;
     const previous=Number(row.metricool_attempts||0);
     const attempts=previous+1;
+
+    // News-derived posts must still be fresh at delivery time. Editing an
+    // old story never changes its source date; only an explicit admin post
+    // (kind=manual) may bypass this gate.
+    if(row.kind!=="manual" && (row.source_slug || row.kind==="autopilot")){
+      const news= row.source_slug
+        ? await env.DB.prepare("SELECT status,original_date,published_at FROM news WHERE slug=? LIMIT 1").bind(row.source_slug).first().catch(()=>null)
+        : null;
+      const fresh=newsFreshness(news||{},{now:Date.now(),maxAgeHours:48});
+      const blocked=!news || news.status!=="published" || !fresh.ok;
+      if(blocked){
+        const reason=!news ? "Kaynak haber bulunamadı; otomatik paylaşım durduruldu."
+          : news.status!=="published" ? "Kaynak haber artık yayında değil; sosyal gönderi onaya taşındı."
+          : fresh.reason;
+        await yaz(row.id,"","hata",reason,attempts,0).run();
+        await env.DB.prepare("UPDATE social_posts SET status='onayda',updated_at=? WHERE id=?")
+          .bind(new Date().toISOString(),row.id).run();
+        result.skipped++;
+        result.items.push({id:row.id,status:"approval-required",reason});
+        continue;
+      }
+      if(!String(row.media_key||"").trim() || /^(?:static\/kategori-kapak\/|static\/paylasim\/)/i.test(String(row.media_key||""))){
+        const reason="Habere özel kapak bulunamadı; gönderi editör onayına taşındı.";
+        await yaz(row.id,"","hata",reason,attempts,0).run();
+        await env.DB.prepare("UPDATE social_posts SET status='onayda',updated_at=? WHERE id=?")
+          .bind(new Date().toISOString(),row.id).run();
+        result.skipped++;
+        result.items.push({id:row.id,status:"approval-required",reason});
+        continue;
+      }
+      const networks=providersFrom(row);
+      const instagram=networks.some(provider=>provider.network==="instagram");
+      if(instagram && !/\.jpe?g$/i.test(String(row.media_key||"")) && !/\.(?:mp4|mov|m4v|webm)$/i.test(String(row.media_key||""))){
+        const safeNetworks=networks.filter(provider=>provider.network!=="instagram");
+        if(!safeNetworks.length){
+          const reason="Instagram görseli JPEG olmalı; uygun haber kapağı bulunamadığı için editör onayı gerekiyor.";
+          await yaz(row.id,"","hata",reason,attempts,0).run();
+          await env.DB.prepare("UPDATE social_posts SET status='onayda',updated_at=? WHERE id=?")
+            .bind(new Date().toISOString(),row.id).run();
+          result.skipped++;
+          result.items.push({id:row.id,status:"approval-required",reason});
+          continue;
+        }
+        row.platforms=JSON.stringify(safeNetworks.map(provider=>provider.network));
+      }
+    }
     if(row.metricool_durum==="gonderiliyor" && row.metricool_updated_at && new Date(row.metricool_updated_at).getTime() > Date.now()-10*60*1000){
       result.skipped++;
       continue;
