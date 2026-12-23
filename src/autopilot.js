@@ -335,7 +335,7 @@ async function aiDraft(env,candidate){
           "Kaynak başlığı: "+title,
           "Kaynak metni: "+sourceMaterial.slice(0,10000),
           "Kaynak URL: "+source,
-          attempt===0?"İlk üretim: haber metnini kaynakta doğrulanan olgularla kısa, tamamlanmış ve yayıma hazır biçimde oluştur.":"Önceki yanıtın hataları: "+(lastQuality?.missing||[]).join("; ")+". Başlığı en çok 60, spotu en çok 150 karakter yaz. Yeni metni kaynakta yer alan bilgilerle tamamla; en az 120 kelime ve 3 paragraf koşulunu sağlamadan yanıt verme. Kaynakta bulunmayan bilgi ekleme."
+          attempt===0?"İlk üretim: haber metnini kaynakta doğrulanan olgularla kısa, tamamlanmış ve yayıma hazır biçimde oluştur.":"Önceki yanıtın hataları: "+(lastQuality?.missing||[]).join("; ")+". Başlığı en çok 60, spotu en çok 150 karakter yaz. Gövdeyi 3-4 gerçek paragraf halinde düzenle; her paragraf kaynakta farklı ve doğrulanabilir bir bilgi grubunu anlatsın. Kaynak cümlelerini kopyalama; 8 kelimelik diziler dahil kaynakla uzun birebir örtüşme bırakma. En az 120 kelime ve 3 paragraf koşulunu sağlamadan yanıt verme. Kaynakta bulunmayan bilgi ekleme."
         ].join("\n");
         const r=await env.AI.run("@cf/openai/gpt-oss-120b",{messages:[
           {role:"system",content:"Kaynak dışı bilgi ekleme. JSON dışında açıklama yazma. En az 120 kelime ve 3 paragraf koşulunu sağla."},
@@ -348,10 +348,10 @@ async function aiDraft(env,candidate){
         const draft={
           title:String(j.title||title).trim().slice(0,240),
           excerpt:spotuSigdir(String(j.excerpt||sourceExcerpt).trim()).slice(0,1000),
-          body:String(j.body||"").trim().slice(0,12000),
+          body:normalizeDraftParagraphs(String(j.body||"").trim().slice(0,12000)),
           social_caption:String(j.social_caption||j.excerpt||sourceExcerpt).trim().slice(0,1800)
         };
-        const quality=draftBodyQuality(draft);
+        const quality=draftBodyQuality(draft,sourceMaterial);
         if(quality.ok) return {...draft,quality};
         lastQuality=quality;
       }catch(error){
@@ -363,14 +363,17 @@ async function aiDraft(env,candidate){
   }
   // Kaynak notu saklanır fakat kısa özet, haber gövdesi gibi gösterilmez.
   // Kalite kapısı başarısız taslağı otomatik yayından alıkoyar.
+  // Never store a publisher's source article as BTMEDYA's own story body.
+  // A failed model run remains an explicitly incomplete editor draft; source
+  // evidence stays in news_intelligence for the editor, not in the public body.
   const fallback={
     title:title.slice(0,240),
     excerpt:sourceExcerpt.slice(0,1000),
-    body:sourceMaterial.slice(0,12000),
+    body:"",
     social_caption:sourceExcerpt.slice(0,1200)
   };
-  const quality=draftBodyQuality(fallback);
-  return {...fallback,quality:{...quality,ok:false,missing:[...(quality.missing||[]),...(lastQuality?.missing||["AI taslağı kalite kontrolünü geçemedi"])]}};
+  const quality=draftBodyQuality(fallback,sourceMaterial);
+  return {...fallback,quality:{...quality,ok:false,missing:[...(quality.missing||[]),...(lastQuality?.missing||["AI özgün haber metni üretilemedi"]), "Kaynak metin haber gövdesine kopyalanmadı; editörün özgün metin oluşturması gerekli"]}};
 }
 
 const MEDIA_MATCH_STOP_WORDS = new Set([
