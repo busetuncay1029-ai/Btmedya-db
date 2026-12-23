@@ -17,20 +17,31 @@ export function parseNewsDate(value) {
   }
   const raw = String(value ?? "").trim();
   if (!raw) return NaN;
-  const parsed = Date.parse(raw);
-  if (Number.isFinite(parsed)) return parsed;
+  // Parse day-first Turkish numeric formats before Date.parse, whose
+  // interpretation of slash-separated dates can depend on US month/day order.
   const numeric = raw.match(DATE_TR);
   if (numeric) {
-    const [, day, month, year, hour="12", minute="0", second="0"] = numeric;
-    return Date.UTC(Number(year), Number(month)-1, Number(day), Number(hour), Number(minute), Number(second));
+    const [, dayText, monthText, yearText, hourText="12", minuteText="0", secondText="0"] = numeric;
+    const day=Number(dayText), month=Number(monthText), year=Number(yearText);
+    const hour=Number(hourText), minute=Number(minuteText), second=Number(secondText);
+    if(month<1||month>12||day<1||day>31||hour>23||minute>59||second>59) return NaN;
+    const timestamp=Date.UTC(year,month-1,day,hour,minute,second);
+    const check=new Date(timestamp);
+    if(check.getUTCFullYear()!==year||check.getUTCMonth()!==month-1||check.getUTCDate()!==day) return NaN;
+    return timestamp;
   }
   const words = raw.toLocaleLowerCase("tr-TR").match(DATE_WORD_TR);
   if (words) {
-    const [, day, monthName, year] = words;
-    const month = MONTHS.get(monthName);
-    return Date.UTC(Number(year), month-1, Number(day), 12);
+    const [, dayText, monthName, yearText] = words;
+    const month=MONTHS.get(monthName), day=Number(dayText), year=Number(yearText);
+    if(!month||day<1||day>31) return NaN;
+    const timestamp=Date.UTC(year,month-1,day,12);
+    const check=new Date(timestamp);
+    if(check.getUTCFullYear()!==year||check.getUTCMonth()!==month-1||check.getUTCDate()!==day) return NaN;
+    return timestamp;
   }
-  return NaN;
+  const parsed = Date.parse(raw);
+  return Number.isFinite(parsed) ? parsed : NaN;
 }
 
 /** The source/original date wins over CMS edit and scheduling timestamps. */
