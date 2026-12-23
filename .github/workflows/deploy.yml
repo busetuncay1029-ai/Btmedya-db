@@ -1,24 +1,94 @@
 name: BTMEDYA Production Verify
 
 on:
-  # Cloudflare's Wrangler-based deployment is the production publisher. This workflow
-  # verifies the live Worker after each main push and can also be run manually.
+  # This single workflow deploys the Worker and verifies it on each runtime main push.
+  # Manual dispatch runs the same guarded deploy-and-verify chain.
   push:
     branches:
       - main
+    paths:
+      - "src/**"
+      - "public/**"
+      - "wrangler.toml"
+      - "wrangler.jsonc"
+      - "package.json"
+      - ".github/actions/cf-token-sec/**"
+      - ".github/workflows/deploy.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Production deployment is owned by Cloudflare Workers Builds; this workflow is verification-only.
+# Single production publisher: deploy job runs Wrangler; verify job runs only after deployment succeeds.
+# D1 migrations remain a separate manually authorized workflow.
 
 concurrency:
   group: btmedya-production-verify
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    name: Deploy production Worker and Static Assets
+    steps:
+      - name: Checkout main source
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Select Cloudflare token with Worker access
+        uses: ./.github/actions/cf-token-sec
+        with:
+          gerek: workers
+          zorunlu: "true"
+          cloudflare_deploy_token: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+          cloudflare_api_token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          btmedya_db1: ${{ secrets.BTMEDYA_DB1 }}
+          btmedya_d1: ${{ secrets.BTMEDYA_D1 }}
+          cloudflare_d1_api_token: ${{ secrets.CLOUDFLARE_D1_API_TOKEN }}
+
+      - name: Install pinned Wrangler
+        run: npm install --no-save --no-package-lock wrangler@4.142.0
+
+      - name: Run code and news-quality checks
+        run: npm run ci:verify
+
+      - name: Deploy from canonical Wrangler configuration
+        run: npx wrangler deploy --config wrangler.toml --keep-vars
+
+      - name: Verify the new production version is serving
+        shell: bash
+        run: |
+          set -euo pipefail
+          commit_epoch="$(git show -s --format=%ct "$GITHUB_SHA")"
+          deployed=0
+          for attempt in $(seq 1 18); do
+            health="$(curl -fsS --max-time 20 "https://btmedya.com.tr/api/health?deploy=$GITHUB_SHA" || true)"
+            version_id="$(node -e 'try { const x=JSON.parse(process.argv[1]||"{}"); console.log(x?.surum?.id||"") } catch { console.log("") }' "$health")"
+            version_epoch="$(node -e 'try { const x=JSON.parse(process.argv[1]||"{}"); const t=Date.parse(x?.surum?.yuklendi||""); console.log(Number.isFinite(t)?Math.floor(t/1000):0) } catch { console.log(0) }' "$health")"
+            if [[ "$health" == *'"ok":true'* ]] &&
+               [[ "$health" == *'"cms":true'* ]] &&
+               [[ "$health" == *'"r2":true'* ]] &&
+               [[ -n "$version_id" ]] &&
+               [[ "$version_epoch" -ge "$commit_epoch" ]]; then
+              echo "Production Worker version verified: $version_id"
+              echo "Worker upload timestamp: $version_epoch; commit timestamp: $commit_epoch"
+              printf '%s\n' "$health"
+              deployed=1
+              break
+            fi
+            echo "Waiting for deployed Worker version (attempt $attempt/18)"
+            echo "Worker version timestamp: $version_epoch; expected at least: $commit_epoch"
+            echo "Health response: ${health:0:600}"
+            sleep 10
+          done
+          test "$deployed" = "1"
+
   verify:
+    needs: deploy
     runs-on: ubuntu-latest
     name: Verify source and production chain
     steps:

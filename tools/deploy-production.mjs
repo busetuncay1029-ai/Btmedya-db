@@ -52,7 +52,8 @@ export function deployProduction() {
       return migration.status || 1;
     }
   }
-  const deployment=run("npx",["wrangler","deploy","--config","wrangler.toml"]);
+  // Keep dashboard-managed vars while Wrangler reconciles code, bindings and routes.
+  const deployment=run("npx",["wrangler","deploy","--config","wrangler.toml","--keep-vars"]);
   if(deployment.error) {
     console.error("Wrangler deploy command could not start:",deployment.error.message);
     return deployment.status ?? 1;
