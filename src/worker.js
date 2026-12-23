@@ -496,7 +496,11 @@ async function newsApi(request, env, url, ctx){
           : "SELECT id,slug,title,excerpt,body,category,author,cover_url,video_url,status,published_at,source_url,original_date,archive_note,updated_at";
         const queryLimit=liveOnly?liveLimit:500;
         const rows=await env.DB.prepare(fields+" FROM news WHERE status='published' ORDER BY COALESCE(published_at,updated_at) DESC LIMIT ?").bind(queryLimit).all();
-        d1Items=(rows.results||[]).map(n=>({...n,cover_url:kapakSec(n,kapaklar),kapak_turu:kapaklar.get(n.slug)||'',...(kapakMetinleri[n.slug]?{kapak_metni:kapakMetinleri[n.slug]}:{})}));
+        d1Items=(rows.results||[]).map(n=>{
+          const coverUrl=kapakSec(n,kapaklar), coverKind=kapaklar.get(n.slug)||'';
+          const coverCredit=coverKind==='grafik'&&coverUrl?'BTMEDYA özgün editoryal grafik · gerçek fotoğraf değildir':n.cover_credit||n.archive_note||'';
+          return {...n,cover_url:coverUrl,kapak_turu:coverKind,cover_credit:coverCredit,...(kapakMetinleri[n.slug]?{kapak_metni:kapakMetinleri[n.slug]}:{})};
+        });
       }catch(e){
         d1ReadOk=false;
         // Arşiv modu salt-okur fallback'i korur; canlı mod eski kayıt döndürmez.
@@ -867,7 +871,9 @@ async function adminPageInspectApi(request, env, url){
         if(env.DB && yid)vlib=await env.DB.prepare('SELECT * FROM video_library WHERE youtube_id=?').bind(yid).first();
         if(env.DB && !vlib)vlib=await env.DB.prepare('SELECT * FROM video_library WHERE news_slug=?').bind(slug).first();
         const kapaklar=await uretilmisKapaklar(env);
-        n={...n,cover_url:kapakSec(n,kapaklar),kapak_turu:kapaklar.get(n.slug)||'',cover_credit:n.cover_credit||n.archive_note||''};
+        const coverKind=kapaklar.get(n.slug)||'', coverUrl=kapakSec(n,kapaklar);
+        const coverCredit=coverKind==='grafik'&&coverUrl?'BTMEDYA özgün editoryal grafik · gerçek fotoğraf değildir':n.cover_credit||n.archive_note||'';
+        n={...n,cover_url:coverUrl,kapak_turu:coverKind,cover_credit:coverCredit};
         const related=await ilgiliHaberler(env,n); html=renderNewsPage(n,target.origin,vlib,related);
         mode='dynamic-news';
         return json({ok:true,path,status,contentType:'text/html; charset=utf-8',html:true,mode,seo:inspectHtml(html)});
