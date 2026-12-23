@@ -102,7 +102,7 @@ export async function buildHomepageContent(env,kapaklar){
     if(env.KV){
       const value=JSON.stringify(data);
       await Promise.all([
-        env.KV.put(HOMEPAGE_HOT_KEY,value,{expirationTtl:60}).catch(()=>{}),
+        env.KV.put(HOMEPAGE_HOT_KEY,value,{expirationTtl:300}).catch(()=>{}),
         env.KV.put(HOMEPAGE_STALE_KEY,value,{expirationTtl:21600}).catch(()=>{})
       ]);
     }
