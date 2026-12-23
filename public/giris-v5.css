@@ -156,3 +156,20 @@ body.bt-clean-intro-active main#icerik{transform:none!important;animation:none!i
  .bt-mobile-hero-categories a{min-height:44px;padding:0 12px}
  .bt-mobile-hero-categories a strong{font-size:11px}
 }
+
+/* Mobil açılış v8 (23 Aralık): kategoriler 5. saniyede sırayla yükselir,
+   yazılar soldan açılır. Bekleme sınıfını giris-v5.js koyar; betik yoksa
+   düğmeler baştan görünür. */
+@media (max-width:720px),(max-aspect-ratio:4/5){
+  .bt-mobile-hero-categories a{transition:opacity .5s ease,transform .7s cubic-bezier(.16,1,.3,1)}
+  .bt-mobile-hero-categories a strong{clip-path:inset(-10% 0 -10% 0);transition:clip-path .7s cubic-bezier(.16,1,.3,1),letter-spacing .8s cubic-bezier(.16,1,.3,1)}
+  .bt-mobile-hero-categories a:nth-child(1),.bt-mobile-hero-categories a:nth-child(1) strong{transition-delay:.1s}
+  .bt-mobile-hero-categories a:nth-child(2),.bt-mobile-hero-categories a:nth-child(2) strong{transition-delay:.35s}
+  .bt-mobile-hero-categories a:nth-child(3),.bt-mobile-hero-categories a:nth-child(3) strong{transition-delay:.6s}
+  .is-kategori-bekliyor .bt-mobile-hero-categories{visibility:hidden;pointer-events:none}
+  .is-kategori-bekliyor .bt-mobile-hero-categories a{opacity:0;transform:translateY(46px);transition:none}
+  .is-kategori-bekliyor .bt-mobile-hero-categories a strong{clip-path:inset(-10% 100% -10% 0);letter-spacing:.32em;transition:none}
+}
+/* Dar telefonlarda film ekranı boşluksuz doldurur; tablette kadraj korunur. */
+@media (max-aspect-ratio:3/5){.giris-v5>video{object-fit:cover!important}}
+@media (prefers-reduced-motion:reduce){.bt-mobile-hero-categories a,.bt-mobile-hero-categories a strong{transition:none!important}}

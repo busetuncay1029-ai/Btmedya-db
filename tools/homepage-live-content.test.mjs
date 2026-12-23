@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { renderHomepageNewsCard, renderHomepageStoryCards, renderHomepageRadarCards, formatHomepageDate, buildHomepageContent } from "../src/homepage-live-content.js";
 
-const news={slug:"tcdd-77-isci-alimi",title:"TCDD 77 işçi alacak",category:"Ekonomi",excerpt:"Başvurular 25 Aralık'ta bitiyor.",cover_url:"/assets/haber-kapak/tcdd-77-isci-alimi-2026.svg",original_date:"2026-12-21T09:57:00.000Z",archive_note:"BTMEDYA özgün editoryal grafik; fotoğraf değildir."};
+// Tarihler bugüne göre üretilir: sabit tarih 48 saatlik tazelik sınırını aşınca
+// test kendiliğinden kırılıp bütün yayınları durduruyordu (23 Aralık).
+const gunOnce=g=>new Date(Date.now()-g*86400000).toISOString();
+const news={slug:"tcdd-77-isci-alimi",title:"TCDD 77 işçi alacak",category:"Ekonomi",excerpt:"Başvurular 25 Aralık'ta bitiyor.",cover_url:"/assets/haber-kapak/tcdd-77-isci-alimi-2026.svg",original_date:gunOnce(1),archive_note:"BTMEDYA özgün editoryal grafik; fotoğraf değildir."};
 const card=renderHomepageNewsCard(news,0);
 assert.match(card,/TCDD 77 işçi alacak/);
 assert.match(card,/tcdd-77-isci-alimi/);
@@ -10,7 +13,7 @@ assert.match(renderHomepageStoryCards([news]),/TCDD 77 işçi alacak/);
 assert.match(renderHomepageRadarCards([{title:"Kepsut MYO buluşması",source_url:"https://balikesir.edu.tr/haberler/202612181757",source_name:"Balıkesir Üniversitesi",source_published_at:"2026-12-18T14:57:00.000Z"}]),/BALIKESİR ÜNİVERSİTESİ KAYNAĞI/);
 assert.equal(formatHomepageDate("not-a-date"),"");
 
-const staleStory={...news,slug:"stale-story",original_date:"2026-12-18T09:00:00.000Z"};
+const staleStory={...news,slug:"stale-story",original_date:gunOnce(5)};
 const unknownStory={...news,slug:"unknown-story",original_date:"",published_at:null};
 const freshOnlyEnv={
   DB:{prepare(sql){const statement={bind(){return statement;},async all(){

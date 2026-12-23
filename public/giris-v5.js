@@ -189,8 +189,15 @@
   };
 
   let bitti=false;
+  // Mobil kategoriler filmin 5. saniyesinde, müziğin vuruşuyla birlikte gelir
+  // (23 Aralık, kullanıcı isteği). Film atlanır, biter ya da hata verirse
+  // hemen açılır; betik çalışmazsa CSS onları baştan görünür bırakır.
+  const KATEGORI_ANI=5;
+  kok.classList.add('is-kategori-bekliyor');
+  const kategorileriAc=()=>kok.classList.remove('is-kategori-bekliyor');
   const zaman=()=>{
     const t=film.currentTime||0;
+    if(t>=KATEGORI_ANI)kategorileriAc();
     if(t>=p.sonKart)panelAc();
     for(const {a,d} of dugmeler){
       const acik=t>=a.t0&&(a.son?true:t<a.t1);
@@ -209,6 +216,7 @@
   const bitir=()=>{
     if(bitti)return;
     bitti=true;
+    kategorileriAc();
     try{sessionStorage.setItem('bt-giris-v5','1');}catch(e){}
     kok.classList.add('is-bitti');
     html.classList.remove('bt-clean-intro-active');

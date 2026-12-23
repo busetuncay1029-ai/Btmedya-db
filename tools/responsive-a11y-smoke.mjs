@@ -89,7 +89,7 @@ for (const vp of viewports) {
         }));
         const sourcePath=media.source ? new URL(media.source,BASE).pathname : '';
         const posterPath=media.poster ? new URL(media.poster,BASE).pathname : '';
-        const beklenen=v5?['/btmedya-giris-v7-ses-dikey.mp4','/btmedya-giris-v7-ses-dikey-poster.jpg']:['/btmedya-ai-film.mp4','/btmedya-ai-film-poster.jpg'];
+        const beklenen=v5?['/btmedya-giris-v8-dikey.mp4','/btmedya-giris-v8-dikey-poster.jpg']:['/btmedya-ai-film.mp4','/btmedya-ai-film-poster.jpg'];
         // H.264 çözemeyen Chromium (CI) aynı mobil kurgunun WebM kopyasını
         // alır (giris-v5.js); ikisi de doğru seçimdir, geniş kurgu değildir.
         const kaynakTamam=sourcePath.endsWith(beklenen[0])||(v5&&sourcePath.endsWith(beklenen[0].replace(/\.mp4$/,'.webm')));
@@ -106,7 +106,7 @@ for (const vp of viewports) {
           // because their on-screen labels do not match the old v5 frame map.
           // The static, labelled end panel remains the accessible navigation.
           // Legacy v5 films still require the three timed, labelled hotspots.
-          const v7Film=/\/btmedya-giris-v7-ses-(?:dikey|genis)\.(?:mp4|webm)$/i.test(sourcePath);
+          const v7Film=/\/btmedya-giris-(?:v7-ses-(?:dikey|genis)|v8-dikey)\.(?:mp4|webm)$/i.test(sourcePath);
           if(!v7Film){
             const hedefler=new Set(media.alanlar.map(a=>a.href));
             if(media.alanlar.length<3||media.alanlar.some(a=>!a.ad)||required.some(h=>!hedefler.has(h)))
