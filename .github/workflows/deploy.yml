@@ -242,8 +242,9 @@ jobs:
           # Compare against runtime source/assets. Script-only package.json changes do not alter
           # the Worker bundle; dependency changes still require a new Worker upload.
           commit_epoch="$(git log -1 --format=%ct "$GITHUB_SHA" -- src public wrangler.toml wrangler.jsonc package-lock.json)"
-          package_runtime_changed="$(git diff "${GITHUB_SHA}^" "$GITHUB_SHA" -- package.json | grep -E '^[+-][[:space:]]*"(dependencies|devDependencies|optionalDependencies)"' || true)"
-          if [[ -n "$package_runtime_changed" ]]; then
+          package_runtime_before="$(git show "${GITHUB_SHA}^:package.json" | jq -S '{dependencies,devDependencies,optionalDependencies}' | sha256sum | cut -d' ' -f1)"
+          package_runtime_after="$(jq -S '{dependencies,devDependencies,optionalDependencies}' package.json | sha256sum | cut -d' ' -f1)"
+          if [[ "$package_runtime_before" != "$package_runtime_after" ]]; then
             commit_epoch="$(git show -s --format=%ct "$GITHUB_SHA")"
           fi
           if [[ -z "$commit_epoch" ]]; then commit_epoch="$(git show -s --format=%ct "$GITHUB_SHA")"; fi
