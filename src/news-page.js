@@ -207,10 +207,10 @@ export function renderNewsPage(n, origin, vlib, related=[]){
   const durumNotu=String(n.archive_note||'')
     .replace(/Kapak:\s*ARŞİV FOTOĞRAFI[\s\S]*?(?=SEO değerlendirmesi:|$)/i,'')
     .replace(/\|\s*Kapak fotoğrafı:[\s\S]*$/i,'');
+  const tarihBelirsiz=!Number.isFinite(sourceTime.timestamp)||tazelik.reason.includes("gelecekte");
   const arsiv = /2024|2023|2022/.test(String(n.original_date || '')) ||
     (/arşiv|arsiv|geçmiş|gecmis/i.test(durumNotu) && !/güncel|guncel/i.test(durumNotu)) ||
-    (Number.isFinite(tazelik.ageHours) && tazelik.ageHours>48);
-  const tarihBelirsiz=!Number.isFinite(sourceTime.timestamp)||tazelik.reason.includes("gelecekte");
+    (Number.isFinite(tazelik.ageHours) && tazelik.ageHours>48) || tarihBelirsiz;
   const arsivEtiketi=tarihBelirsiz?'TARİHİ DOĞRULANAMADI':'ARŞİV · GEÇMİŞ İÇERİK';
   const okunma = Math.max(1, Math.ceil(String(n.body || '').trim().split(/\s+/).filter(Boolean).length / 220));
   const ozet=(n.excerpt||'').trim()||String(n.body||'').slice(0,155);
