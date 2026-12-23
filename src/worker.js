@@ -652,13 +652,13 @@ async function newsApi(request, env, url, ctx){
     const existing=await env.DB.prepare('SELECT status,published_at,original_date FROM news WHERE slug=? LIMIT 1').bind(slug).first().catch(()=>null);
     const requestedOriginalDate=String(b.original_date||'').trim().slice(0,64);
     const originalDate=requestedOriginalDate || String(existing?.original_date||existing?.published_at||'').slice(0,64);
+    const status=requestedStatus==='published'?'published':'draft';
     const publishAt=status==='published'
       ? (existing?.status==='published' && existing?.published_at ? existing.published_at : (b.published_at||now))
       : null;
     const archiveNote=appendMediaRightsNote(String(b.archive_note||'').trim(),b.media_rights);
     const guard=publicationGuard({slug,title,excerpt:b.excerpt,body:b.body,source_url:sourceUrl,cover_url:b.cover_url,archive_note:archiveNote,media_rights:b.media_rights});
     if(requestedStatus==='published' && !guard.ok) return json({ok:false,error:'Yayın güvenlik kapısı geçilemedi',publication_blocked:true,seo:guard.seo,media:guard.media,reasons:guard.reasons},422);
-    const status=requestedStatus==='published'?'published':'draft';
     const taxonomy=normalizeTaxonomy(b,b.category);
     try{
       await env.DB.prepare(`INSERT INTO news(slug,title,excerpt,body,category,author,cover_url,video_url,status,published_at,source_url,original_date,archive_note,updated_at)
