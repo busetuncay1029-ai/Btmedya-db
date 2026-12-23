@@ -68,7 +68,8 @@ try{
     source_host:"www.publisher.example",
     source_url:"https://www.publisher.example/news/story",
     source_name:"Publisher",
-    title:"Kaynak haber"
+    source_image_alt:"Rüzgâr ve güneş enerjisi santrali",
+    title:"Rüzgâr ve güneş enerjisi kurulu gücü 45 bin megavatı aştı"
   });
   assert.ok(sourceCover?.cover_url,"licensed source image should become the primary cover");
   assert.ok(storedKey.startsWith("source-covers/")&&storedKey.endsWith(".jpg"));
