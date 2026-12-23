@@ -6,6 +6,7 @@ const auto=readFileSync(new URL("../src/autopilot.js",import.meta.url),"utf8");
 const covers=readFileSync(new URL("../src/sabah-masasi.js",import.meta.url),"utf8");
 const guard=readFileSync(new URL("../src/editorial-guardrails.js",import.meta.url),"utf8");
 const merak=readFileSync(new URL("../src/merak-radari.js",import.meta.url),"utf8");
+const intel=readFileSync(new URL("../src/news-intelligence.js",import.meta.url),"utf8");
 const homepage=readFileSync(new URL("../src/homepage-live-content.js",import.meta.url),"utf8");
 
 assert.match(worker,/idx_news_pub_category_date/,"category/date index bootstrap is required");
@@ -16,7 +17,10 @@ assert.match(worker,/idx_merak_updated_category/,"Merak Radarı updated_at summa
 assert.match(worker,/media:slot-assignments:v1/,"media slot assignments must use shared KV cache");
 assert.match(worker,/expirationTtl:600/,"media slot cache must live ten minutes");
 assert.match(worker,/invalidatePanelYuvaCache\(env\)/,"media slot mutations must invalidate the shared cache");
-assert.match(worker,/btmedya:d1-read-indexes:v2/,"new read indexes must use a bumped one-time installation marker");
+assert.match(worker,/btmedya:d1-read-indexes:v2/,"read indexes must use a stable one-time installation marker");
+assert.match(worker,/news:archive-feed:v2:/,"public archive feed must share a KV cache across limit variants");
+assert.match(worker,/news:live-feed:v2/,"public live feed must share a KV cache across limit variants");
+assert.match(worker,/source:'kv-snapshot'/,"public news must be served from the last-good KV snapshot before D1 reads");
 assert.match(merak,/merak-radari:durum:v1/,"Merak Radarı status must use a shared KV cache");
 assert.match(merak,/expirationTtl:300/,"Merak Radarı status cache must expire after five minutes");
 assert.match(merak,/env\.KV\.delete\("merak-radari:durum:v1"\)/,"new radar results must invalidate the cached status");
@@ -59,6 +63,9 @@ assert.doesNotMatch(auto,/localRequiresApproval/,"local news must not be uncondi
 assert.match(auto,/approvalRequiredCategories: \["Gündem","Sağlık","Asayiş"\]/,"default manual review must stay focused on editorially sensitive categories");
 assert.match(auto,/p\.autoPublishCategories\.push\('Balıkesir'\)/,"persisted policy must migrate the Balıkesir lane");
 assert.match(auto,/p\.autoPublishSourceTiers\.push\('official'\)/,"official sources should be eligible for the trusted lane");
+assert.match(auto,/age<55\*60\*1000/,"hourly source discovery must not be repeated by the later autopilot slot");
+assert.match(intel,/news-intelligence:source-research:next-at/,"source research must be rate-limited through KV");
+assert.match(intel,/news-intelligence:status:v1/,"news intelligence dashboard status must be cached in KV");
 assert.match(guard,/words >= 120/,"short-form news word count gate must be consistent");
 assert.match(guard,/paragraphs >= 3/,"short-form news paragraph gate must be consistent");
 
