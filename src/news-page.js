@@ -1,3 +1,4 @@
+import { newsFreshness, sourcePublicationTime } from "./news-quality.js";
 /* =====================================================================
  * DINAMIK HABER SAYFASI
  * Panelden girilen haberler depoda dosya olusturmadigi icin adresleri
@@ -198,14 +199,19 @@ export function renderNewsPage(n, origin, vlib, related=[]){
     ? hamTarih.replace(/^(\d{4}-\d{2}-\d{2})\s+/, '$1T')
     : '';
   const tarihTr=(isoAdayi?trTarih(isoAdayi):hamTarih)||trTarih(n.published_at);
-  const tarihIso=isoTam(n.published_at);
+  const sourceTime=sourcePublicationTime(n);
+  const tarihIso=Number.isFinite(sourceTime.timestamp)?new Date(sourceTime.timestamp).toISOString():isoTam(n.published_at);
   const guncelIso=isoTam(n.updated_at)||tarihIso;
+  const tazelik=newsFreshness(n,{maxAgeHours:48});
   // "Arşiv fotoğrafı" kapak kredisi, haberin kendisini arşiv içerik yapmaz.
   const durumNotu=String(n.archive_note||'')
     .replace(/Kapak:\s*ARŞİV FOTOĞRAFI[\s\S]*?(?=SEO değerlendirmesi:|$)/i,'')
     .replace(/\|\s*Kapak fotoğrafı:[\s\S]*$/i,'');
   const arsiv = /2024|2023|2022/.test(String(n.original_date || '')) ||
-    (/arşiv|arsiv|geçmiş|gecmis/i.test(durumNotu) && !/güncel|guncel/i.test(durumNotu));
+    (/arşiv|arsiv|geçmiş|gecmis/i.test(durumNotu) && !/güncel|guncel/i.test(durumNotu)) ||
+    (Number.isFinite(tazelik.ageHours) && tazelik.ageHours>48);
+  const tarihBelirsiz=!Number.isFinite(sourceTime.timestamp)||tazelik.reason.includes("gelecekte");
+  const arsivEtiketi=tarihBelirs?'TARİHİ DOĞRULANAMADI':'ARŞİV · GEÇMİŞ İÇERİK';
   const okunma = Math.max(1, Math.ceil(String(n.body || '').trim().split(/\s+/).filter(Boolean).length / 220));
   const ozet=(n.excerpt||'').trim()||String(n.body||'').slice(0,155);
   // maxresdefault her videoda bulunmaz (kaynak dusuk cozunurlukse 404 doner);
@@ -387,7 +393,7 @@ ${n.category?`<p class="article-eyebrow">${esc(vid?'VİDEO HABER · '+n.category
 <div class="article-byline"><div class="article-meta">  <span>${esc(n.author||'BTMEDYA')}</span>
   ${tarihTr?`<time datetime="${esc(tarihIso)}">${esc(tarihTr)}</time>`:''}
   <span>${okunma} dk okuma</span>
-</div>${arsiv?`<span class="archive-badge">ARŞİV · GEÇMİŞ İÇERİK</span>`:''}</div>
+</div>${arsiv?`<span class="archive-badge">${esc(arsivEtiketi)}</span>`:''}</div>
 ${videoBlok}${kapakBlok}
 <div class="article-tools"><a href="https://wa.me/?text=${encodeURIComponent(n.title+" "+url)}" target="_blank" rel="noopener">WhatsApp ↗</a><a href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}" target="_blank" rel="noopener">Facebook ↗</a><a href="https://twitter.com/intent/tweet?url=${encodeURIComponent(url)}&text=${encodeURIComponent(n.title)}" target="_blank" rel="noopener">X ↗</a></div>${ozet?`<p class="article-lead">${esc(ozet)}</p>`:""}<div class="article-body">
 ${govde(n.body,n.excerpt)}
