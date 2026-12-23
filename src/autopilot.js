@@ -857,7 +857,7 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
   }
   const result={
     ok:true,enabled:policy.enabled,runKey,runId,scanned:0,candidates:0,created_news:0,published_news:0,
-    social_created:0,social_scheduled:0,blocked:0,error_count:0,items:[],competitors:[],policy
+    social_created:0,social_scheduled:0,blocked:0,error_count:0,items:[],quality_rejected:[],competitors:[],policy
   };
   try {
   if(!force && !policy.enabled){
@@ -973,6 +973,24 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
     }
 
     const draft=await aiDraft(env,candidate);
+    if(!draft.quality?.ok){
+      const reasons=Array.isArray(draft.quality?.missing)?draft.quality.missing:["Özgün haber metni kalite kontrolünü geçemedi"];
+      result.blocked++;
+      result.quality_rejected.push({title:candidate.title,source_url:candidate.source_url,reason:reasons});
+      await log(env,runId,"candidate",candidate.source_url,"review","Özgün metin üretilemedi; kaynak kaydı editör incelemesine alındı",{
+        category,score:candidate.score,words:draft.quality?.words||0,paragraphs:draft.quality?.paragraphs||0,
+        copyRatio:draft.quality?.copyRatio||0,missing:reasons
+      });
+      // Keep the source and research evidence in news_intelligence, but do not
+      // create an empty or copied story in the public news table. Review status
+      // also prevents the same failed lead from consuming AI budget every run.
+      if(candidate.id){
+        await env.DB.prepare("UPDATE news_intelligence SET status='review',updated_at=? WHERE id=? AND status='new'")
+          .bind(nowIso(),candidate.id).run().catch(()=>{});
+      }
+      if(env.KV) await env.KV.delete("news-intelligence:status:v1").catch(()=>{});
+      continue;
+    }
     // Source-first: use the publisher's original image only when the image
     // itself carries an explicit reusable open license. Unknown rights are
     // never treated as permission to republish.
