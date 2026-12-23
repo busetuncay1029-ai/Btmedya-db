@@ -5,7 +5,8 @@
 (() => {
   const video = document.querySelector('[data-giris-v5] video');
   const button = document.querySelector('[data-giris-v5-music]');
-  if (!video || !button) return;
+  const portraitVideo = /btmedya-giris-v8-dikey/.test(String(video?.dataset?.dikey || ''));
+  if (!video || !button || portraitVideo) { if (button && portraitVideo) { button.hidden = true; button.tabIndex = -1; } return; }
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const isPortrait = () => window.innerWidth / Math.max(1, window.innerHeight) < 0.8;
