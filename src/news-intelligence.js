@@ -285,9 +285,17 @@ async function fetchTrustedArticle(row){
  * Metin AI taslağını kaynaklandırmak içindir; kaynağın metni aynen yayımlanmaz.
  * Hassas içerik, rakip ve Google News yönlendirmeleri bu kuyruğa alınmaz.
  */
+const NEWS_INTEL_RESEARCH_COOLDOWN_KEY='news-intelligence:source-research:next-at';
+const NEWS_INTEL_STATUS_CACHE_KEY='news-intelligence:status:v1';
+
 export async function enrichNewsIntelligenceSources(env,{limit=2}={}){
   const result={attempted:0,enriched:0,insufficient:0,skipped:0,evidenceSaved:0,errors:[]};
   if(!env.DB) return {...result,ok:false,error:'D1 not configured'};
+  if(env.KV){
+    const nextAt=Number(await env.KV.get(NEWS_INTEL_RESEARCH_COOLDOWN_KEY).catch(()=>0));
+    if(nextAt>Date.now()) return {...result,ok:true,skipped:true,nextAt};
+    await env.KV.put(NEWS_INTEL_RESEARCH_COOLDOWN_KEY,String(Date.now()+15*60*1000),{expirationTtl:3600}).catch(()=>{});
+  }
   const safeLimit=Math.max(1,Math.min(3,Number(limit)||2));
   const sixHoursAgo=new Date(Date.now()-6*60*60*1000).toISOString();
   const twentyFourHoursAgo=new Date(Date.now()-24*60*60*1000).toISOString();
@@ -511,6 +519,10 @@ function scoreItem(item,feed,trendMap){ return score(item,feed,trendMap); }
 
 export async function newsIntelligenceStatus(env){
   if(!env.DB) return {enabled:false,items:[]};
+  if(env.KV){
+    const cached=await env.KV.get(NEWS_INTEL_STATUS_CACHE_KEY,'json').catch(()=>null);
+    if(cached&&cached.value&&Number(cached.cachedAt)>Date.now()-5*60*1000) return cached.value;
+  }
   const last=env.KV?await env.KV.get('news-intelligence:last').catch(()=>null):null;
   const lastObj=last?JSON.parse(last):null;
   const rows=(await env.DB.prepare(`SELECT id,title,excerpt,category,source_name,source_host,source_tier,score,risk,trend_signal,commercial_signal,status,first_seen_at,updated_at
@@ -522,7 +534,7 @@ export async function newsIntelligenceStatus(env){
   const sourceRows=(await env.DB.prepare(`SELECT source_name,source_tier,COUNT(*) AS total,MAX(updated_at) AS last_seen
     FROM news_intelligence WHERE updated_at >= datetime('now','-24 hours') GROUP BY source_name,source_tier ORDER BY last_seen DESC LIMIT 30`).all().catch(()=>({results:[]}))).results||[];
   const revenue=env.KV?await env.KV.get('news-intelligence:revenue-opportunities').catch(()=>null):null;
-  return {
+  const payload={
     enabled:true,
     heartbeat:{alive:true,lastScan:lastObj?.at||null,nextScan:lastObj?.at?new Date(new Date(lastObj.at).getTime()+15*60000).toISOString():null},
     last:lastObj,
@@ -532,4 +544,6 @@ export async function newsIntelligenceStatus(env){
     sourceHealth:sourceRows,
     revenueOpportunities:revenue?JSON.parse(revenue):[]
   };
+  if(env.KV) await env.KV.put(NEWS_INTEL_STATUS_CACHE_KEY,JSON.stringify({cachedAt:Date.now(),value:payload}),{expirationTtl:300}).catch(()=>{});
+  return payload;
 }
