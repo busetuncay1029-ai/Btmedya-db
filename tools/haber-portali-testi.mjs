@@ -166,7 +166,7 @@ assert.doesNotMatch(noCoverPage,/<img class="article-cover" src="https:\/\/btmed
 assert.match(plainPage, /@media\(max-width:680px\)\{\.article-page\{padding:30px 15px 64px\}/, 'mobil haber sayfası başlık, gövde ve dokunma alanları için ayrı düzen taşımalı');
 const workerSource=readFileSync('src/worker.js','utf8');
 assert.match(workerSource, /baskaHabereAit/, 'başka haberin kapak dosyası eşleşme hatası algılanmalı');
-assert.match(workerSource, /lower\(cover_url\) LIKE '%\/assets\/haber-kapak\/%'/, 'yönetim paneli yanlış haber kapağını sorun filtresinde göstermeli');
+assert.ok(workerSource.includes("instr(lower(cover_url),'/assets/haber-kapak/')>0"), 'yönetim paneli yanlış haber kapağını sorun filtresinde göstermeli');
 assert.match(workerSource,/HABER_AKISI_MAX_YAS_MS=14\*24\*60\*60\*1000/,'server category pages must hide stale publications');
 assert.match(workerSource,/news:category-index:v1:last-good/,'category page D1 quota fallback must use a cached last-good index');
 assert.match(workerSource,/Kapak bekliyor · genel yer tutucu/,'category pages must label unverified generic covers');
