@@ -311,7 +311,7 @@ export async function enrichNewsIntelligenceSources(env,{limit=2}={}){
     "OR (ni.research_status='failed' AND ni.research_attempted_at<=?) "+
     "OR (ni.research_status='insufficient' AND ni.research_attempted_at<=?) "+
     "OR (ni.research_status='fetching' AND ni.research_attempted_at<=?)) "+
-    "ORDER BY ni.score DESC,ni.updated_at DESC LIMIT ?";
+    "ORDER BY CASE WHEN ni.category='Yerel' OR ni.title LIKE '%Balıkesir%' OR ni.source_host IN ('cumha.com.tr','balikesir.bel.tr','balikesir.gov.tr','balikesir.edu.tr','baltus.balikesir.bel.tr') THEN 0 ELSE 1 END,ni.score DESC,ni.updated_at DESC LIMIT ?";
   const rows=(await env.DB.prepare(sql).bind(fortyEightHoursAgo,sixHoursAgo,twentyFourHoursAgo,fifteenMinutesAgo,safeLimit).all().catch(()=>({results:[]}))).results||[];
   result.queued=rows.length;
   for(const row of rows){
