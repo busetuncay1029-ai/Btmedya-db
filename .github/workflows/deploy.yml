@@ -239,8 +239,13 @@ jobs:
       - name: Wait for Cloudflare Workers Builds deployment
         run: |
           set -euo pipefail
-          # Compare against the latest deployable source change, not a later test/docs-only commit.
-          commit_epoch="$(git log -1 --format=%ct "$GITHUB_SHA" -- src public wrangler.toml wrangler.jsonc package.json package-lock.json)"
+          # Compare against runtime source/assets. Script-only package.json changes do not alter
+          # the Worker bundle; dependency changes still require a new Worker upload.
+          commit_epoch="$(git log -1 --format=%ct "$GITHUB_SHA" -- src public wrangler.toml wrangler.jsonc package-lock.json)"
+          package_runtime_changed="$(git diff "${GITHUB_SHA}^" "$GITHUB_SHA" -- package.json | grep -E '^[+-][[:space:]]*"(dependencies|devDependencies|optionalDependencies)"' || true)"
+          if [[ -n "$package_runtime_changed" ]]; then
+            commit_epoch="$(git show -s --format=%ct "$GITHUB_SHA")"
+          fi
           if [[ -z "$commit_epoch" ]]; then commit_epoch="$(git show -s --format=%ct "$GITHUB_SHA")"; fi
           deployed=0
           for attempt in $(seq 1 18); do
