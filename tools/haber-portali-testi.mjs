@@ -184,4 +184,20 @@ assert.match(betik,/Number\.isFinite\(tarih\).*tarih <= simdi \+ 5 \* 60 \* 1000
 assert.match(betik,/function sayilariYayinla\(yayinda\)[\s\S]*?yayinda\.forEach\(function \(n\) \{ if \(n\._kat === 'balikesir'\)/,'bölüm sayaçları kendi yayın kümesini kullanmalı');
 assert.match(betik,/guncel\.forEach\(function \(n\) \{\s*n\._kat = AD\[n\.kategori_anahtari\]/,'yalnız güncel haberler istemci tarafında sınıflandırılmalı');
 assert.ok(betik.includes("yukle().catch(function (e) { akisYuklenemedi();"), 'beklenmeyen hata yedek duruma geçmiyor');
+
+// Kategori sahneleri: gerçek yayın videoları ve temsili grafikler açıkça ayrılmalı.
+const categoryPage=readFileSync('public/haberler/index.html','utf8');
+const categoryCss=readFileSync('public/haberler/kategori-sahneleri.css','utf8');
+const categoryJs=readFileSync('public/haberler/kategori-sahneleri.js','utf8');
+const categoryData=JSON.parse(readFileSync('public/data/kategoriler.json','utf8'));
+assert.match(categoryPage,/data-hm-kategori-sahneleri/,'kategori sahneleri alanı sayfada bulunmalı');
+assert.match(categoryPage,/kategori-sahneleri\.css/,'kategori sahneleri CSS yüklenmeli');
+assert.match(categoryPage,/kategori-sahneleri\.js/,'kategori sahneleri JS yüklenmeli');
+assert.equal(categoryData.kategoriler.length,11,'tüm 11 haber kategorisi gösterilmeli');
+assert.match(categoryJs,/GERÇEK VİDEO · YAYINLANMIŞ/,'gerçek video etiketi açıkça belirtilmeli');
+assert.match(categoryJs,/TEMSİLİ ÖNİZLEME · HAREKETLİ GRAFİK/,'temsili grafik gerçek video gibi sunulmamalı');
+assert.match(categoryJs,/IntersectionObserver/,'video yalnız görünür kartlarda yüklenmeli');
+assert.match(categoryJs,/prefers-reduced-motion/,'hareket azaltma tercihi gözetilmeli');
+assert.match(categoryCss,/@media\(max-width:600px\)/,'mobil kategori düzeni bulunmalı');
+assert.match(categoryCss,/@media\(prefers-reduced-motion:reduce\)/,'hareket azaltma CSS kuralı bulunmalı');
 console.log('HABER PORTALI TESTI GECTI');
