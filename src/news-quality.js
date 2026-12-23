@@ -1,0 +1,91 @@
+const DATE_TR = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
+const DATE_WORD_TR = /^(\d{1,2})\s+(ocak|subat|şubat|mart|nisan|mayis|mayıs|haziran|temmuz|agustos|ağustos|eylul|eylül|ekim|kasim|kasım|aralik|aralık)\s+(\d{4})$/i;
+const MONTHS = new Map([
+  ["ocak",1],["subat",2],["şubat",2],["mart",3],["nisan",4],["mayis",5],["mayıs",5],
+  ["haziran",6],["temmuz",7],["agustos",8],["ağustos",8],["eylul",9],["eylül",9],
+  ["ekim",10],["kasim",11],["kasım",11],["aralik",12],["aralık",12]
+]);
+
+export function parseNewsDate(value) {
+  if (value instanceof Date) {
+    const time = value.getTime();
+    return Number.isFinite(time) ? time : NaN;
+  }
+  if (typeof value === "number" && Number.isFinite(value)) {
+    const time = value < 1e12 ? value * 1000 : value;
+    return Number.isFinite(time) ? time : NaN;
+  }
+  const raw = String(value ?? "").trim();
+  if (!raw) return NaN;
+  const parsed = Date.parse(raw);
+  if (Number.isFinite(parsed)) return parsed;
+  const numeric = raw.match(DATE_TR);
+  if (numeric) {
+    const [, day, month, year, hour="12", minute="0", second="0"] = numeric;
+    return Date.UTC(Number(year), Number(month)-1, Number(day), Number(hour), Number(minute), Number(second));
+  }
+  const words = raw.toLocaleLowerCase("tr-TR").match(DATE_WORD_TR);
+  if (words) {
+    const [, day, monthName, year] = words;
+    const month = MONTHS.get(monthName);
+    return Date.UTC(Number(year), month-1, Number(day), 12);
+  }
+  return NaN;
+}
+
+/** The source/original date wins over CMS edit and scheduling timestamps. */
+export function sourcePublicationTime(record={}) {
+  const candidates = [
+    ["original_date", record.original_date],
+    ["source_published_at", record.source_published_at],
+    ["published_at", record.published_at]
+  ];
+  for (const [field, value] of candidates) {
+    const timestamp = parseNewsDate(value);
+    if (Number.isFinite(timestamp)) return { timestamp, field };
+  }
+  return { timestamp: NaN, field: "" };
+}
+
+export function newsFreshness(record={}, {now=Date.now(), maxAgeHours=48, futureToleranceMinutes=5}={}) {
+  const source = sourcePublicationTime(record);
+  if (!Number.isFinite(source.timestamp)) {
+    return {ok:false, reason:"Yayın/kaynak tarihi bulunamadı; otomatik yayın güvenli değil.", ageHours:null, sourceAt:null, sourceField:""};
+  }
+  const ageHours = (now - source.timestamp) / 3600000;
+  if (ageHours < -(futureToleranceMinutes/60)) {
+    return {ok:false, reason:"Kaynak yayın tarihi gelecekte görünüyor; otomatik yayın durduruldu.", ageHours, sourceAt:new Date(source.timestamp).toISOString(), sourceField:source.field};
+  }
+  if (ageHours > maxAgeHours) {
+    return {ok:false, reason:`Haber ${Math.floor(ageHours)} saatlik; ${maxAgeHours} saat sınırını aşıyor.`, ageHours, sourceAt:new Date(source.timestamp).toISOString(), sourceField:source.field};
+  }
+  return {ok:true, reason:"Güncel haber", ageHours:Math.max(0,ageHours), sourceAt:new Date(source.timestamp).toISOString(), sourceField:source.field};
+}
+
+const IMAGE_STOP_WORDS = new Set([
+  "haber","haberi","haberler","gundem","son","dakika","turkiye","balikesir","icin","ile","gore",
+  "olarak","bir","ve","da","de","mi","mu","bu","su","olan","genel","mudurlugu","mudurluk",
+  "isletmesi","merkezi","baskanligi","bakanligi","kurumu","kurulus","sirket","sirketler",
+  "tarafindan","yeni","yapti","yapacak","yapildi","oldu","olacak","acildi","aciyor","basladi",
+  "devam","ediyor","aciklama","duyurdu","duyuruldu","sonrasi","icin"
+]);
+
+export function storyImageTokens(value) {
+  return new Set(String(value ?? "")
+    .toLocaleLowerCase("tr-TR")
+    .replace(/ı/g,"i").replace(/İ/g,"i").replace(/ğ/g,"g").replace(/ü/g,"u").replace(/ş/g,"s").replace(/ö/g,"o").replace(/ç/g,"c")
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g,"")
+    .replace(/[^a-z0-9]+/g," ")
+    .trim().split(/\s+/)
+    .filter(token=>token.length>=3 && !IMAGE_STOP_WORDS.has(token)));
+}
+
+/** Reject broad/category/stock images unless their description names the story. */
+export function storyImageMatchesText(imageDescription, storyTitle, {minOverlap=2}={}) {
+  const image = storyImageTokens(imageDescription);
+  const story = storyImageTokens(storyTitle);
+  if (image.size < minOverlap || story.size < minOverlap) return false;
+  let overlap = 0;
+  for (const token of story) if (image.has(token)) overlap++;
+  return overlap >= minOverlap;
+}
