@@ -496,6 +496,16 @@ export async function queueAutopilotSocial(env,{
   const cleanTitle=clean(title,240);
   const cleanBody=clean(body,63206);
   const source=clean(sourceSlug,240);
+  // Yalnız otomatik kuyruk: 48 saatten eski veya yayın tarihi doğrulanamayan haberleri reddet.
+  // Kaydı bulunamayan slug da güvenli tarafta kalmak için otomatik paylaşılmaz.
+  if(source){
+    const haber=await env.DB.prepare("SELECT published_at,updated_at FROM news WHERE slug=? LIMIT 1").bind(source).first().catch(()=>null);
+    const tarih=Date.parse(haber?.published_at||haber?.updated_at||"");
+    const yasSaat=(Date.now()-tarih)/3600000;
+    if(!Number.isFinite(tarih) || yasSaat<0 || yasSaat>48)
+      return {ok:true,connected:true,duplicate:true,stale:true,queued:0,reason:"Haberin yayın tarihi doğrulanamadı veya haber 48 saatten eski; otomatik paylaşıma alınmadı"};
+  }
+
   const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode([source,cleanTitle,cleanBody,key].join("\n")));
   const hash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
   const fresh=[];
