@@ -1,0 +1,89 @@
+name: BTMEDYA Worker Production Deploy
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "public/**"
+      - "wrangler.toml"
+      - "wrangler.jsonc"
+      - "package.json"
+      - ".github/actions/cf-token-sec/**"
+      - ".github/workflows/worker-production-deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: btmedya-db-production-deploy
+  cancel-in-progress: false
+
+env:
+  CLOUDFLARE_ACCOUNT_ID: b239acae17aebe894ea76309fe32cdce
+
+jobs:
+  deploy:
+    name: Deploy Worker and Static Assets
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main source
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Select Cloudflare token with Worker access
+        uses: ./.github/actions/cf-token-sec
+        with:
+          gerek: workers
+          zorunlu: "true"
+          cloudflare_deploy_token: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
+          cloudflare_api_token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          btmedya_db1: ${{ secrets.BTMEDYA_DB1 }}
+          btmedya_d1: ${{ secrets.BTMEDYA_D1 }}
+          cloudflare_d1_api_token: ${{ secrets.CLOUDFLARE_D1_API_TOKEN }}
+
+      - name: Install pinned Wrangler
+        run: npm install --no-save --no-package-lock wrangler@4.142.0
+
+      - name: Run code and news-quality checks
+        run: npm run ci:verify
+
+      - name: Deploy from canonical Wrangler configuration
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ env.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy --config wrangler.toml --keep-vars
+
+      - name: Verify the new production version is serving
+        shell: bash
+        run: |
+          set -euo pipefail
+          commit_epoch="$(git show -s --format=%ct "$GITHUB_SHA")"
+          deployed=0
+          for attempt in $(seq 1 18); do
+            health="$(curl -fsS --max-time 20 "https://btmedya.com.tr/api/health?deploy=$GITHUB_SHA" || true)"
+            version_id="$(node -e 'try { const x=JSON.parse(process.argv[1]||"{}"); console.log(x?.surum?.id||"") } catch { console.log("") }' "$health")"
+            version_epoch="$(node -e 'try { const x=JSON.parse(process.argv[1]||"{}"); const t=Date.parse(x?.surum?.yuklendi||""); console.log(Number.isFinite(t)?Math.floor(t/1000):0) } catch { console.log(0) }' "$health")"
+            if [[ "$health" == *'"ok":true'* ]] &&
+               [[ "$health" == *'"cms":true'* ]] &&
+               [[ "$health" == *'"r2":true'* ]] &&
+               [[ -n "$version_id" ]] &&
+               [[ "$version_epoch" -ge "$commit_epoch" ]]; then
+              echo "Production Worker version verified: $version_id"
+              echo "Worker upload timestamp: $version_epoch; commit timestamp: $commit_epoch"
+              printf '%s\n' "$health"
+              deployed=1
+              break
+            fi
+            echo "Waiting for deployed Worker version (attempt $attempt/18)"
+            echo "Worker version timestamp: $version_epoch; expected at least: $commit_epoch"
+            echo "Health response: ${health:0:600}"
+            sleep 10
+          done
+          test "$deployed" = "1"
