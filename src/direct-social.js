@@ -496,6 +496,13 @@ export async function queueAutopilotSocial(env,{
   const cleanTitle=clean(title,240);
   const cleanBody=clean(body,63206);
   const source=clean(sourceSlug,240);
+  // Haber yaşı kaynak yayın tarihinden hesaplanır; kuyruk tarihi süreyi yenilemez.
+  if(source){
+    const haber=await env.DB.prepare("SELECT published_at,original_date FROM news WHERE slug=? LIMIT 1").bind(source).first().catch(()=>null);
+    const haberTarihi=Date.parse(haber?.published_at||haber?.original_date||"");
+    if(!Number.isFinite(haberTarihi) || Date.now()-haberTarihi>48*60*60*1000)
+      return {ok:true,connected:true,duplicate:true,stale:true,queued:0,reason:"Haber 48 saatten eski veya yayın tarihi doğrulanamadı; otomatik paylaşım engellendi."};
+  }
   const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode([source,cleanTitle,cleanBody,key].join("\n")));
   const hash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
   const fresh=[];
@@ -538,6 +545,12 @@ async function apiSchedule(request,env){
   const ids=Array.isArray(b.connection_ids)?[...new Set(b.connection_ids.map(x=>clean(x,120)).filter(Boolean))]:[];
   if(!ids.length)return j({ok:false,error:"En az bir hesap seçin"},400);
   const title=clean(b.title,240),body=clean(b.body||title,63206),mediaKey=clean(b.media_key,500),sourceSlug=clean(b.source_slug,240),contentHash=clean(b.content_hash,128),kind=clean(b.kind||"manual",40),taxonomyPath=clean(b.taxonomy_path,60);
+  if(kind!=="manual" && sourceSlug){
+    const haber=await env.DB.prepare("SELECT published_at,original_date FROM news WHERE slug=? LIMIT 1").bind(sourceSlug).first().catch(()=>null);
+    const haberTarihi=Date.parse(haber?.published_at||haber?.original_date||"");
+    if(!Number.isFinite(haberTarihi) || Date.now()-haberTarihi>48*60*60*1000)
+      return j({ok:false,stale:true,error:"48 saatten eski veya tarihi doğrulanamayan haber otomatik sosyal paylaşıma alınamaz."},409);
+  }
   const mediaRights=normalizeMediaRights(b.media_rights),mediaSourceUrl=clean(b.media_source_url,500),mediaCredit=clean(b.media_credit,240),mediaNote=clean(b.media_note,1000);
   if(kind==="manual" && mediaKey && (!mediaRights || (!mediaCredit && !mediaNote) || (["licensed","cc_by","cc_by_sa"].includes(mediaRights)&&!/^https?:\/\//i.test(mediaSourceUrl))))
     return j({ok:false,error:mediaProvenanceError({kind,media_key:mediaKey,media_rights:mediaRights,media_source_url:mediaSourceUrl,media_credit:mediaCredit,media_note:mediaNote})},400);

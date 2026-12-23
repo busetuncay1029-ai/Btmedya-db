@@ -221,6 +221,19 @@ export async function processMetricoolQueue(env,limit=10){
 
   for(const row of rows){
     result.processed++;
+    // Dış yayın hattında da haberin kendi ilk yayın tarihi yeniden denetlenir.
+    const haber=String(row.source_slug||"").trim()
+      ? await env.DB.prepare("SELECT published_at,original_date FROM news WHERE slug=? LIMIT 1").bind(String(row.source_slug)).first().catch(()=>null)
+      : null;
+    const haberTarihi=Date.parse(haber?.published_at||haber?.original_date||"");
+    if(String(row.source_slug||"").trim() && (!Number.isFinite(haberTarihi) || Date.now()-haberTarihi>48*60*60*1000)){
+      const reason="Haber 48 saatten eski veya yayın tarihi doğrulanamadı; otomatik Metricool paylaşımı engellendi.";
+      await yaz(row.id,"","hata",reason,Number(row.metricool_attempts||0),0).run();
+      await env.DB.prepare("UPDATE social_posts SET status='onayda',updated_at=? WHERE id=? AND status='planlandi'").bind(new Date().toISOString(),row.id).run();
+      result.skipped++;
+      result.items.push({id:row.id,status:"stale",error:reason});
+      continue;
+    }
     const previous=Number(row.metricool_attempts||0);
     const attempts=previous+1;
     if(row.metricool_durum==="gonderiliyor" && row.metricool_updated_at && new Date(row.metricool_updated_at).getTime() > Date.now()-10*60*1000){
