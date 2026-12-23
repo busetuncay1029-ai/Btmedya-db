@@ -50,8 +50,17 @@
   const render=items=>{
     const valid=(Array.isArray(items)?items:[]).filter(k=>k&&k.anahtar&&k.ad&&k.adres);
     root.innerHTML=valid.map(kart).join('');
+    const originals=[...root.querySelectorAll('.hm-kategori-kart')];
+    // Şerit kesintisiz döner; kopya kartlar erişilebilirlik ağacına ve klavye sırasına girmez.
+    originals.forEach(card=>{
+      const copy=card.cloneNode(true);
+      copy.setAttribute('aria-hidden','true');
+      copy.inert=true;
+      copy.querySelectorAll('a,button').forEach(el=>el.setAttribute('tabindex','-1'));
+      root.appendChild(copy);
+    });
     root.setAttribute('aria-busy','false');
-    const cards=[...root.querySelectorAll('.hm-kategori-kart')];
+    const cards=originals;
     cards.forEach(card=>{
       const button=card.querySelector('.hm-kategori-durdur');
       button.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();card.classList.contains('is-paused')?play(card):pause(card);});
@@ -69,6 +78,14 @@
       }
     });
     if(reduce)return;
+    const durdur=()=>root.classList.add('is-akis-duraklatildi');
+    const surdur=()=>root.classList.remove('is-akis-duraklatildi');
+    root.addEventListener('pointerenter',durdur);
+    root.addEventListener('pointerleave',surdur);
+    root.addEventListener('touchstart',durdur,{passive:true});
+    root.addEventListener('touchend',surdur,{passive:true});
+    root.addEventListener('focusin',durdur);
+    root.addEventListener('focusout',e=>{if(!root.contains(e.relatedTarget))surdur();});
     const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{
       if(entry.isIntersecting)play(entry.target);else{const v=entry.target.querySelector('video');if(v)v.pause();}
     }),{rootMargin:'100px 0px',threshold:.12});
