@@ -1,3 +1,12 @@
+import { newsFreshness } from "./news-quality.js";
+
+function homepageFreshData(data,now=Date.now()){
+  const news=(Array.isArray(data?.news)?data.news:[]).filter(item=>newsFreshness(item,{now,maxAgeHours:48}).ok);
+  const stories=(Array.isArray(data?.stories)?data.stories:[]).filter(item=>newsFreshness(item,{now,maxAgeHours:48}).ok);
+  const radar=(Array.isArray(data?.radar)?data.radar:[]).filter(item=>newsFreshness({source_published_at:item.source_published_at},{now,maxAgeHours:168}).ok);
+  return {news,stories,radar};
+}
+
 function escHtml(value){
   return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 }
@@ -77,13 +86,13 @@ export async function buildHomepageContent(env,kapaklar){
   if(env?.KV){
     try{
       const hot=await env.KV.get(HOMEPAGE_HOT_KEY,"json");
-      if(hot&&Array.isArray(hot.news)) return hot;
+      if(hot&&Array.isArray(hot.news)) return homepageFreshData(hot);
       stale=await env.KV.get(HOMEPAGE_STALE_KEY,"json");
     }catch(error){
       console.warn("[homepage-live-content] KV cache read failed:",error?.message||error);
     }
   }
-  if(!env?.DB) return stale||{news:[],stories:[],radar:[]};
+  if(!env?.DB) return homepageFreshData(stale||{news:[],stories:[],radar:[]});
   try{
     const radarSince=new Date(Date.now()-7*86400000).toISOString().slice(0,10);
     const radarUntil=new Date().toISOString();
@@ -91,8 +100,8 @@ export async function buildHomepageContent(env,kapaklar){
       env.DB.prepare("SELECT slug,title,excerpt,category,author,cover_url,published_at,original_date,updated_at,archive_note,video_url FROM news WHERE status='published' AND slug<>'' ORDER BY COALESCE(published_at,updated_at) DESC LIMIT 9").all(),
       env.DB.prepare("SELECT title,excerpt,category,source_name,source_host,source_url,source_published_at FROM news_intelligence WHERE status='new' AND risk=0 AND source_tier='official' AND source_url LIKE 'https://%' AND source_published_at IS NOT NULL AND source_published_at>=? AND source_published_at<=? ORDER BY source_published_at DESC,score DESC LIMIT 6").bind(radarSince,radarUntil).all()
     ]);
-    const news=(newsResult?.results||[]).filter(x=>x.slug&&x.title);
-    const radar=(radarResult?.results||[]).filter(x=>x.title&&x.source_url&&x.source_published_at);
+    const news=(newsResult?.results||[]).filter(x=>x.slug&&x.title&&newsFreshness(x,{now:Date.now(),maxAgeHours:48}).ok);
+    const radar=(radarResult?.results||[]).filter(x=>x.title&&x.source_url&&x.source_published_at&&newsFreshness({source_published_at:x.source_published_at},{now:Date.now(),maxAgeHours:168}).ok);
     const stories=[];
     for(const item of news){
       if(stories.length<2 && !stories.some(x=>String(x.category||"")===String(item.category||""))) stories.push(item);
@@ -112,7 +121,7 @@ export async function buildHomepageContent(env,kapaklar){
   }catch(error){
     if(stale){
       console.warn("[homepage-live-content] D1 unavailable; serving last-good homepage data:",error?.message||error);
-      return stale;
+      return homepageFreshData(stale);
     }
     throw error;
   }
