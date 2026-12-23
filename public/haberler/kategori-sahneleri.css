@@ -41,3 +41,21 @@
 @media(max-width:900px){.hm-kategori-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hm-kategori-kart:first-child{grid-column:span 2}}
 @media(max-width:600px){.hm-kategori-sahneleri{margin:20px -2px 26px;padding:14px 12px;border-radius:12px}.hm-kategori-sahne-bas{display:block}.hm-kategori-sahne-bas p{margin-top:9px}.hm-kategori-grid{grid-template-columns:1fr;gap:10px}.hm-kategori-kart:first-child{grid-column:auto}.hm-kategori-gorsel{aspect-ratio:16/9}.hm-kategori-alt{padding:0 13px 13px}.hm-kategori-alt strong{font-size:34px}.hm-kategori-aciklama{padding:0 13px 13px}.hm-kategori-durdur{width:42px;height:42px}}
 @media(prefers-reduced-motion:reduce){.hm-kategori-kart,.hm-kategori-gorsel>img,.hm-kategori-gorsel>video,.hm-kategori-isik,.hm-kategori-halka,.hm-kategori-tarama,.hm-kategori-ok{animation:none!important;transition:none!important;transform:none!important}.hm-kategori-gorsel>video{display:none}}
+
+/* Ana sayfa + Haber Merkezi: örnekteki gibi yatay, kesintisiz kategori şeridi. */
+.hm-kategori-sahneleri{--hm-cizgi:rgba(255,255,255,.14);--hm-sari:#d6a84a;--hm-soluk:#aeb8c0;overflow:hidden}
+.hm-kategori-sahne-bas .hm-kicker{color:#d6a84a}
+.hm-kategori-grid{display:flex;flex-wrap:nowrap;align-items:stretch;gap:14px;width:max-content;min-width:100%;animation:hm-kategori-serit 62s linear infinite;will-change:transform}
+.hm-kategori-grid.is-akis-duraklatildi,.hm-kategori-sahneleri:hover .hm-kategori-grid,.hm-kategori-sahneleri:focus-within .hm-kategori-grid{animation-play-state:paused}
+.hm-kategori-kart,.hm-kategori-kart:first-child{flex:0 0 clamp(250px,26vw,310px);width:clamp(250px,26vw,310px);grid-column:auto;min-height:330px}
+.hm-kategori-gorsel{aspect-ratio:4/3}
+.hm-kategori-alt{margin-top:-52px}
+@keyframes hm-kategori-serit{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.hm-kategori-rozetler{display:flex;flex-wrap:wrap;gap:10px 18px;margin:-4px 0 16px;color:#aeb8c0;font:600 10px/1.4 'JetBrains Mono',monospace;letter-spacing:.04em}
+.hm-kategori-rozetler b{color:#f5f7f8}
+.hm-kategori-not{margin:14px 0 0;color:#aeb8c0;font:500 11px/1.5 Manrope,Arial,sans-serif}
+.hm-kategori-tum{display:inline-flex;align-items:center;min-height:42px;margin-top:14px;padding:0 14px;border:1px solid rgba(255,255,255,.28);color:#fff;font:700 10px/1 'JetBrains Mono',monospace;letter-spacing:.08em}
+.hm-kategori-tum:hover{border-color:#d6a84a;color:#d6a84a}
+.hm-kategori-anasayfa{margin:28px 0 48px;padding:clamp(16px,3vw,30px);border-radius:10px;background:linear-gradient(145deg,rgba(53,214,255,.05),transparent 55%),#090c0f}
+@media(max-width:600px){.hm-kategori-kart,.hm-kategori-kart:first-child{flex-basis:78vw;width:78vw;min-height:300px}.hm-kategori-grid{gap:10px;animation-duration:52s}.hm-kategori-gorsel{aspect-ratio:4/3}.hm-kategori-anasayfa{margin:22px 0 34px;padding:14px 12px}.hm-kategori-rozetler{font-size:9px;gap:6px 12px}}
+@media(prefers-reduced-motion:reduce){.hm-kategori-grid{animation:none!important;transform:none!important;overflow-x:auto;width:100%;scrollbar-width:none}.hm-kategori-grid::-webkit-scrollbar{display:none}}
