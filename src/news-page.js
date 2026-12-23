@@ -31,10 +31,25 @@ export function youtubeId(v){
 
 const AYLAR=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
 function trTarih(iso){
-  if(!iso) return '';
-  const d=new Date(iso);
-  if(isNaN(d)) return String(iso);
-  return `${String(d.getUTCDate()).padStart(2,'0')} ${AYLAR[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  const s=String(iso||'').trim();
+  if(!s) return '';
+  // YYYY-MM-DD bir takvim tarihidir; UTC gece yarısı olarak yorumlanıp
+  // Türkiye'de ertesi güne taşınmaması için tarih bileşenlerini koru.
+  const gunOnly=s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  let d;
+  if(gunOnly){
+    d=new Date(Date.UTC(Number(gunOnly[1]),Number(gunOnly[2])-1,Number(gunOnly[3]),12));
+  }else{
+    // Kaynaklar bazen ISO tarih-saat ayırıcısı olarak boşluk kullanıyor.
+    const normalized=s.replace(/^(\d{4}-\d{2}-\d{2})\s+/, '$1T');
+    d=new Date(normalized);
+  }
+  if(isNaN(d)) return s;
+  const parts=new Intl.DateTimeFormat('tr-TR',{
+    timeZone:'Europe/Istanbul',day:'2-digit',month:'long',year:'numeric'
+  }).formatToParts(d);
+  const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));
+  return p.day+' '+p.month+' '+p.year;
 }
 function isoTarih(iso){
   if(!iso) return '';
@@ -176,8 +191,13 @@ export function renderNewsPage(n, origin, vlib, related=[]){
   const coverImageMeta=coverWidth>0&&coverHeight>0
     ? `<meta property="og:image:width" content="${coverWidth}"/><meta property="og:image:height" content="${coverHeight}"/>`
     : coverIsPublishedMedia ? '' : '<meta property="og:image:width" content="1200"/><meta property="og:image:height" content="675"/>';
-  // Sabah Masası özgün tarihi ISO yazıyor; ham görünmesin.
-  const tarihTr=(/^\d{4}-\d{2}-\d{2}T/.test(String(n.original_date||''))?trTarih(n.original_date):n.original_date)||trTarih(n.published_at);
+  // ISO tarih-saat, boşluklu ISO ve yalnız gün biçimlerini Türkçe göster.
+  // Tanınmayan özgün metinler değiştirilmeden korunur.
+  const hamTarih=String(n.original_date||'').trim();
+  const isoAdayi=/^\d{4}-\d{2}-\d{2}/.test(hamTarih)
+    ? hamTarih.replace(/^(\d{4}-\d{2}-\d{2})\s+/, '$1T')
+    : '';
+  const tarihTr=(isoAdayi?trTarih(isoAdayi):hamTarih)||trTarih(n.published_at);
   const tarihIso=isoTam(n.published_at);
   const guncelIso=isoTam(n.updated_at)||tarihIso;
   // "Arşiv fotoğrafı" kapak kredisi, haberin kendisini arşiv içerik yapmaz.
