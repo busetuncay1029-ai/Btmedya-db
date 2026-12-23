@@ -2133,9 +2133,11 @@ async function autoPrepareSocialDrafts(env, limit=3){
   try{
     const ayar=await ayarlariOku(env);
     const rows=(await env.DB.prepare(
-      `SELECT n.id,n.slug,n.title,n.excerpt,n.category,n.cover_url,n.published_at
+      `SELECT n.id,n.slug,n.title,n.excerpt,n.category,n.cover_url,n.published_at,n.updated_at
          FROM news n
         WHERE n.status='published' AND n.slug<>''
+          AND COALESCE(n.published_at,n.updated_at) IS NOT NULL
+          AND julianday('now')-julianday(COALESCE(n.published_at,n.updated_at)) BETWEEN 0 AND (48.0/24.0)
         ORDER BY COALESCE(n.published_at,n.updated_at) DESC LIMIT 20`
     ).all()).results||[];
     const take=Math.max(1,Math.min(3,Number(limit)||3));
