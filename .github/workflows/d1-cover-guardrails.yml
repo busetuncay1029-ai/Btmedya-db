@@ -7,6 +7,7 @@ on:
       - "src/homepage-live-content.js"
       - "tools/d1-read-optimization.test.mjs"
       - "tools/homepage-live-content.test.mjs"
+      - "tools/haber-portali-testi.mjs"
       - ".github/workflows/d1-cover-guardrails.yml"
   push:
     branches: [main]
@@ -36,3 +37,5 @@ jobs:
         run: node tools/d1-read-optimization.test.mjs
       - name: Test homepage cache and cover matching
         run: node tools/homepage-live-content.test.mjs
+      - name: Test public news portal cover matching
+        run: node tools/haber-portali-testi.mjs
