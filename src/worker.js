@@ -516,10 +516,10 @@ async function newsApi(request, env, url, ctx){
       const items=d1Items.slice(0,liveLimit);
       if(env.KV){
         const value=JSON.stringify({items,cached_at:new Date().toISOString()});
-        await Promise.all([
-          env.KV.put(liveHotKey,value,{expirationTtl:300}).catch(()=>{}),
-          env.KV.put('news:live-feed:v1:last-good',value,{expirationTtl:21600}).catch(()=>{})
-        ]);
+        const writes=[env.KV.put(liveHotKey,value,{expirationTtl:300}).catch(()=>{})];
+        // An empty D1 response is not a new "last good" snapshot.
+        if(items.length) writes.push(env.KV.put('news:live-feed:v1:last-good',value,{expirationTtl:21600}).catch(()=>{}));
+        await Promise.all(writes);
       }
       return listeJson({ok:true,source:'d1',items});
     }
