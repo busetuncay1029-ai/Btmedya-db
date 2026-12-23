@@ -124,7 +124,16 @@ for (const vp of viewports) {
         // The homepage intentionally hides navigation during the intro film.
         // Exercise the real user flow: wait for the film to finish and the
         // header to become interactive before testing the hamburger menu.
-        await page.waitForFunction(() => document.body.classList.contains('film-bitti') || !document.body.classList.contains('bt-clean-intro-active'), {timeout:30000});
+        // Simulate the visitor's skip gesture, then verify the complete homepage
+        // is restored rather than leaving the intro-only shell active.
+        await page.evaluate(() => window.dispatchEvent(new WheelEvent('wheel',{deltaY:120,bubbles:true})));
+        await page.waitForFunction(() => document.body.classList.contains('film-bitti'), {timeout:8000});
+        const homeLayers=await page.evaluate(() => {
+          const visible=selector=>{const el=document.querySelector(selector);if(!el)return false;const cs=getComputedStyle(el);const r=el.getBoundingClientRect();return cs.display!=='none'&&cs.visibility!=='hidden'&&r.width>0&&r.height>0;};
+          return {news:visible('#newsGrid'),stories:visible('#storyCards'),services:visible('#medya'),footer:visible('body>footer'),quickNav:visible('.mobile-quick-nav'),introOnly:document.body.classList.contains('ana-sade')};
+        });
+        if(!homeLayers.news||!homeLayers.stories||!homeLayers.services||!homeLayers.footer||!homeLayers.quickNav||homeLayers.introOnly)
+          failures.push('homepage content remains hidden after intro '+JSON.stringify(homeLayers));
         await toggle.waitFor({state:'visible',timeout:5000});
         await toggle.click();
         await page.waitForTimeout(120);
