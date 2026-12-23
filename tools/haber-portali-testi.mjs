@@ -172,7 +172,7 @@ assert.match(workerSource,/news:category-index:v1:last-good/,'category page D1 q
 assert.match(workerSource,/Kapak bekliyor · genel yer tutucu/,'category pages must label unverified generic covers');
 
 // API hata/boş sonuç halinde manşet yer tutucuları kalıcı olmamalı; RSS ve arşiv erişilebilir kalmalı.
-assert.ok(betik.includes('function akisYuklenemedi()'), 'akış yedek fonksiyonu eksik');
+assert.match(betik, /function akisYuklenemedi\(/, 'akış yedek fonksiyonu eksik');
 assert.ok(betik.includes('href="/rss.xml"'), 'RSS yedek bağlantısı eksik');
 assert.ok(betik.includes('if (!cevap.ok) { akisYuklenemedi(); return; }'), 'API hatası yedek duruma geçmiyor');
 assert.ok(betik.includes('if (!guncel.length) { akisYuklenemedi(true); return; }'), 'güncel haber yoksa açıklayıcı boş durum gösterilmeli');
