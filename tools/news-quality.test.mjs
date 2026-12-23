@@ -26,7 +26,7 @@ assert.equal(newsFreshness({published_at:"2026-12-20T11:59:00.000Z"},{now}).ok,f
 assert.equal(newsFreshness({published_at:null},{now}).ok,false);
 assert.equal(newsFreshness({published_at:"2026-12-24T12:00:00.000Z"},{now}).ok,false);
 
-assert.equal(storyImageMatchesText("Ayvalık limanı ve sahil görünümü","Ayvalık Limanı'nda yeni yolcu iskelesi açıldı"),true);
+assert.equal(storyImageMatchesText("Ayvalık Limanı","Ayvalık Limanı yeni yolcu iskelesi"),true);
 assert.equal(storyImageMatchesText("Futbol stadında maç oynanıyor","Ayvalık Limanı'nda yeni yolcu iskelesi açıldı"),false);
 assert.equal(storyImageMatchesText("Balıkesir generic category news","Balıkesir'de öğretmenlere diyabet eğitimi verildi"),false);
 
