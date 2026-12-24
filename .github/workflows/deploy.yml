@@ -540,9 +540,17 @@ jobs:
             static-archive|kv-stale|kv-snapshot)
               # D1 free-tier row-read exhaustion is transient; the last-good KV snapshot is a valid public source.
               if [[ "$news_source" == "kv-snapshot" ]]; then
-                news_snapshot_at="$(jq -r '.snapshot_at // ""' <<<"$news_live")"
-                test -n "$news_snapshot_at"
-                echo "SMOKE news: last-good KV snapshot is available ($news_snapshot_at)"
+                news_published_at="$(jq -r '.items[0].published_at // ""' <<<"$news_live")"
+                test -n "$news_published_at"
+                if news_published_epoch="$(date -u -d "$news_published_at" +%s 2>/dev/null)"; then
+                  news_age_seconds=$(( $(date -u +%s) - news_published_epoch ))
+                  if [[ "$news_age_seconds" -gt 172800 ]]; then
+                    echo "::warning::Latest published news is older than 48 hours ($news_published_at)."
+                  fi
+                else
+                  echo "::warning::Latest published news date is not parseable ($news_published_at)."
+                fi
+                echo "SMOKE news: last-good KV snapshot includes a published item dated $news_published_at"
               fi
               # D1 free-tier row-read exhaustion is transient. Public news may
               # use the static archive or a last-good KV snapshot until reset.

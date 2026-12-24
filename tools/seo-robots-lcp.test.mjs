@@ -20,6 +20,8 @@ assert.match(robotsSmoke,/if grep -Eiq "Content-Signal:"/,"robots smoke must ins
 assert.match(robotsSmoke,/else[\s\S]*exit 1/,"robots smoke must reject unexpected Content-Signal values");
 assert.match(robotsSmoke,/fi[\s\S]*canonical sitemap declared/,"robots smoke block must close and validate the canonical sitemap");
 assert.ok(deploy.includes("EDGE_PRODUCTION_VERSION_VERIFIED"),"smoke must wait for the current Worker version on its pinned edge before probing");
+assert.match(deploy,/news_published_at=.*items\[0\]\.published_at/,"last-good snapshot smoke must validate the newest published story date");
+assert.match(deploy,/Latest published news is older than 48 hours/,"stale publication must surface a visible warning without blocking deployment");
 assert.ok(observe.includes('workflows: ["BTMEDYA Production Verify"]'),"Lighthouse audit must run after a successful production deployment");
 assert.ok(seoHealth.includes('workflows: ["BTMEDYA Production Verify"]'),"live SEO audit must run after a successful production deployment");
 assert.ok(observe.includes("secrets.CLOUDFLARE_OBSERVABILITY_TOKEN"),"observability must use its dedicated read-scoped token only");
