@@ -4,6 +4,9 @@
    diğer kartlar açıkça temsili grafik önizlemedir. */
 (()=> {
   const section=document.querySelector('[data-hm-kategori-sahneleri]');
+  // Telefonda kategori sayfasında önce haber listesi görünsün.
+  const liste=document.querySelector('main.kategori-modu [data-hm-katsayfa]');
+  if(section&&liste&&window.matchMedia('(max-width:900px)').matches)liste.after(section);
   const root=section?.querySelector('.hm-kategori-grid');
   if(!root)return;
   const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
