@@ -590,14 +590,6 @@ jobs:
           done
 
           test "$live_ok" = "1"
- <<<"$robots_body"; then
-              echo "SMOKE robots: unexpected Cloudflare-managed Content-Signal policy."
-              exit 1
-            fi
-            echo "SMOKE robots: expected Cloudflare-managed Content-Signal policy retained."
-          fi
-          grep -Eiq '^Sitemap:[[:space:]]*https://btmedya\.com\.tr/sitemap\.xml' <<<"$robots_body"
-          echo "SMOKE robots: canonical sitemap declared."
           check_http "sitemap" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr/sitemap.xml" "200"
           check_http "news-sitemap" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr/news-sitemap.xml" "200"
           check_http "rss" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr/rss.xml" "200"
