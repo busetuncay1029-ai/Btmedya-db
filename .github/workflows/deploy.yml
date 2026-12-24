@@ -409,6 +409,13 @@ jobs:
           check_http "haberler" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr/haberler/" "200"
           check_http "kaynak-masasi" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr/kaynak-masasi/" "301"
           check_http "robots" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr/robots.txt" "200"
+          robots_body="$(curl_url btmedya.com.tr "$HOME_IP" https://btmedya.com.tr/robots.txt)"
+          if grep -Eiq '^[[:space:]]*Content-Signal[[:space:]]*:' <<<"$robots_body"; then
+            echo "SMOKE robots: unsupported Content-Signal directive still present in live response."
+            exit 1
+          fi
+          grep -Eiq '^Sitemap:[[:space:]]*https://btmedya\.com\.tr/sitemap\.xml' <<<"$robots_body"
+          echo "SMOKE robots: no unsupported directives; canonical sitemap declared."
           check_http "sitemap" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr/sitemap.xml" "200"
           check_http "news-sitemap" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr/news-sitemap.xml" "200"
           check_http "rss" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr/rss.xml" "200"
