@@ -428,7 +428,7 @@ jobs:
           echo "$media" | grep -q '"items"'
           echo "$media" | grep -q '"generated_at"'
           echo "$media" | grep -q '"source"'
-          if echo "$media" | grep -q '"degraded":true'; then
+          if [[ "$(jq -r '.degraded // false' <<<"$media")" == "true" ]]; then
             media_source="$(jq -r '.source // ""' <<<"$media")"
             media_count="$(jq -r '.items | length' <<<"$media")"
             media_warning="$(jq -r '.warning // ""' <<<"$media")"
