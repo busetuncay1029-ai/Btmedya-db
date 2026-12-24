@@ -37,6 +37,7 @@ jobs:
 
           node --check src/worker.js
           node --check src/autopilot.js
+          node tools/autopilot-draft-quality.test.mjs
           node --check src/news-page.js
           node tools/news-page-d1-quota-fallback.test.mjs
           node tools/public-media-curation-order.test.mjs

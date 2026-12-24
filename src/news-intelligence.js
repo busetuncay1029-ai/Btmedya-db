@@ -311,7 +311,7 @@ export async function enrichNewsIntelligenceSources(env,{limit=2}={}){
     "OR (ni.research_status='failed' AND ni.research_attempted_at<=?) "+
     "OR (ni.research_status='insufficient' AND ni.research_attempted_at<=?) "+
     "OR (ni.research_status='fetching' AND ni.research_attempted_at<=?)) "+
-    "ORDER BY ni.score DESC,ni.updated_at DESC LIMIT ?";
+    "ORDER BY CASE WHEN ni.category='Yerel' OR ni.title LIKE '%Balıkesir%' OR ni.source_host IN ('cumha.com.tr','balikesir.bel.tr','balikesir.gov.tr','balikesir.edu.tr','baltus.balikesir.bel.tr') THEN 0 ELSE 1 END,ni.score DESC,ni.updated_at DESC LIMIT ?";
   const rows=(await env.DB.prepare(sql).bind(fortyEightHoursAgo,sixHoursAgo,twentyFourHoursAgo,fifteenMinutesAgo,safeLimit).all().catch(()=>({results:[]}))).results||[];
   result.queued=rows.length;
   for(const row of rows){
@@ -526,7 +526,7 @@ export async function newsIntelligenceStatus(env){
   const last=env.KV?await env.KV.get('news-intelligence:last').catch(()=>null):null;
   const lastObj=last?JSON.parse(last):null;
   const rows=(await env.DB.prepare(`SELECT id,title,excerpt,category,source_name,source_host,source_tier,score,risk,trend_signal,commercial_signal,status,first_seen_at,updated_at
-    FROM news_intelligence WHERE status='new' ORDER BY score DESC,updated_at DESC LIMIT 50`).all().catch(()=>({results:[]}))).results||[];
+    FROM news_intelligence WHERE status IN ('new','review') ORDER BY CASE WHEN status='review' THEN 0 ELSE 1 END,score DESC,updated_at DESC LIMIT 50`).all().catch(()=>({results:[]}))).results||[];
   const alerts=(await env.DB.prepare(`SELECT id,title,category,source_name,score,risk,status,first_seen_at,acknowledged_at
     FROM news_intelligence_alerts WHERE status='new' ORDER BY score DESC,first_seen_at DESC LIMIT 24`).all().catch(()=>({results:[]}))).results||[];
   const categoryRows=(await env.DB.prepare(`SELECT category,COUNT(*) AS total,SUM(CASE WHEN score>=65 AND risk=0 THEN 1 ELSE 0 END) AS hot,SUM(CASE WHEN risk=1 THEN 1 ELSE 0 END) AS risk

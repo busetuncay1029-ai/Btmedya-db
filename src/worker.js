@@ -2575,7 +2575,7 @@ export default { async scheduled(controller, env, ctx){
       // Trusted-source article research is a dedicated maintenance lane.
       // Run a small bounded batch on every 5-minute cron event so fresh leads
       // do not wait for the social/autopilot rotation to reach its final slot.
-      const research=await enrichNewsIntelligenceSources(env,{limit:2});
+      const research=await enrichNewsIntelligenceSources(env,{limit:3});
       if(research.attempted) console.log("[btmedya] source research queue",JSON.stringify({attempted:research.attempted,enriched:research.enriched,insufficient:research.insufficient,errors:research.errors?.length||0}));
     }catch(e){console.error("[btmedya] scheduled lane:",e?.message||e);}
     return;
