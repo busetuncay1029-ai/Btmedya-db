@@ -25,7 +25,7 @@
         ogeler:g.items.filter(i=>{const k=i.href.split('#')[0];if(gorulen.has(i.href)||gorulen.has(k)&&!i.href.includes('#'))return false;gorulen.add(i.href);return true;})
           .map(i=>({ad:i.label,kisa:i.short||'',href:i.href}))
       })).filter(g=>g.ogeler.length);
-      return {key:p.key,no:p.number||'',ad:p.label,ozet:p.description,gruplar};
+      return {key:p.key,no:'0'+(n+1),ad:p.label,ozet:p.description,gruplar};
     });
     window.btKategoriler=BASLIKLAR;
 
