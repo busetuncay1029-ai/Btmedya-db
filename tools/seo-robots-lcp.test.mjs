@@ -5,6 +5,7 @@ const robots=fs.readFileSync("public/robots.txt","utf8");
 const worker=fs.readFileSync("src/worker.js","utf8");
 const home=fs.readFileSync("public/index.html","utf8");
 const intro=fs.readFileSync("public/giris-v5.js","utf8");
+const deploy=fs.readFileSync(".github/workflows/deploy.yml","utf8");
 const video=home.match(/<video data-slot="hero-video"[\s\S]*?>/)?.[0]||"";
 
 assert.doesNotMatch(robots,/^\s*Content-Signal\s*:/im,"robots.txt must not contain non-standard Content-Signal directives");
@@ -14,6 +15,7 @@ assert.ok(robotsRoute>=0 && adminRoute>robotsRoute,"robots.txt must be handled b
 assert.ok(worker.includes("source.split(/\\r?\\n/)"),"edge route must split robots.txt into lines");
 assert.ok(worker.includes("filter(line=>!/^\\s*Content-Signal\\s*:/i.test(line))"),"edge response must remove stale Content-Signal body directives");
 assert.match(worker,/headers\.delete\('content-signal'\)/,"robots response must not inherit a Content-Signal header");
+assert.ok(deploy.includes("jq -r '.degraded // false'"),"production smoke must inspect the top-level degraded flag, not nested media metadata");
 
 assert.ok(video.length>0,"homepage must include the entrance video");
 assert.match(video,/fetchpriority="high"/,"hero poster/video request must receive high fetch priority");
