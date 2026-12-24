@@ -40,7 +40,7 @@ export function deployProduction() {
   }
   if(migration.status!==0) {
     const output=String(migration.stdout||"")+"\n"+String(migration.stderr||"");
-    if(canSkipMigrationReadOnQuota(output,migrationNames)) {
+    if(canSkipMigrationReadOnQuota(output,migrationNames) && latestMigrationNumber(migrationNames) <= LAST_CONFIRMED_APPLIED_MIGRATION) {
       console.warn(
         "[BTMEDYA deploy] D1 günlük satır-okuma kotası dolu. " +
         "Depodaki en yüksek migration 0033 ve bu migration'ın üretimde uygulandığı " +
