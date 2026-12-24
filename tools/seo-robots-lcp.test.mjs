@@ -18,6 +18,7 @@ assert.ok(worker.includes("filter(line=>!/^\\s*Content-Signal\\s*:/i.test(line))
 assert.match(worker,/headers\.delete\('content-signal'\)/,"robots response must not inherit a Content-Signal header");
 assert.ok(deploy.includes("jq -r '.degraded // false'"),"production smoke must inspect the top-level degraded flag, not nested media metadata");
 assert.ok(deploy.includes("SMOKE robots: no unsupported directives; canonical sitemap declared."),"production smoke must reject the unsupported robots directive");
+assert.ok(deploy.includes("EDGE_PRODUCTION_VERSION_VERIFIED"),"smoke must wait for the current Worker version on its pinned edge before probing");
 assert.ok(observe.includes('workflows: ["BTMEDYA Production Verify"]'),"Lighthouse audit must run after a successful production deployment");
 assert.ok(observe.includes("secrets.CLOUDFLARE_OBSERVABILITY_TOKEN"),"observability must use its dedicated read-scoped token only");
 
