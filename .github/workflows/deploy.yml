@@ -117,6 +117,8 @@ jobs:
           node --check src/autopilot.js
           node --check src/homepage-live-content.js
           node tools/homepage-live-content.test.mjs
+          node tools/about-authority.test.mjs
+          node tools/category-archive-fallback.test.mjs
           node --check src/content-taxonomy.js
           node --check src/sales-router.js
           grep -q 'WHERE client_id=? AND id IN' src/sales-router.js
@@ -379,6 +381,25 @@ jobs:
             curl --resolve "$host:443:$ip" -sS -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' --max-time 30 "$url"
           }
 
+          # The Worker deploy job checks the public hostname from its own runner.
+          # Verify the exact edge IP used by the smoke suite also serves this
+          # commit before asserting version-specific API fields and page markers.
+          commit_epoch="$(git log -1 --format=%ct "$GITHUB_SHA" -- src public wrangler.toml wrangler.jsonc)"
+          if [[ -z "$commit_epoch" ]]; then commit_epoch="$(git show -s --format=%ct "$GITHUB_SHA")"; fi
+          edge_deployed=0
+          for attempt in $(seq 1 18); do
+            edge_health="$(curl_url btmedya.com.tr "$HOME_IP" "https://btmedya.com.tr/api/health?edge-verify=$GITHUB_SHA-$attempt" || true)"
+            edge_version_epoch="$(node -e 'try { const x=JSON.parse(process.argv[1]||"{}"); const t=Date.parse(x?.surum?.yuklendi||""); console.log(Number.isFinite(t)?Math.floor(t/1000):0) } catch { console.log(0) }' "$edge_health")"
+            if [[ "$edge_health" == *'"ok":true'* ]] && [[ "$edge_version_epoch" -ge "$commit_epoch" ]]; then
+              echo "EDGE_PRODUCTION_VERSION_VERIFIED: $edge_version_epoch >= $commit_epoch"
+              edge_deployed=1
+              break
+            fi
+            echo "Waiting for pinned edge Worker version (attempt $attempt/18; got $edge_version_epoch, expected $commit_epoch)"
+            sleep 5
+          done
+          test "$edge_deployed" = "1"
+
           check_http() {
             local label="$1"
             local host="$2"
@@ -409,6 +430,13 @@ jobs:
           check_http "haberler" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr/haberler/" "200"
           check_http "kaynak-masasi" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr/kaynak-masasi/" "301"
           check_http "robots" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr/robots.txt" "200"
+          robots_body="$(curl_url btmedya.com.tr "$HOME_IP" https://btmedya.com.tr/robots.txt)"
+          if grep -Eiq '^[[:space:]]*Content-Signal[[:space:]]*:' <<<"$robots_body"; then
+            echo "SMOKE robots: unsupported Content-Signal directive still present in live response."
+            exit 1
+          fi
+          grep -Eiq '^Sitemap:[[:space:]]*https://btmedya\.com\.tr/sitemap\.xml' <<<"$robots_body"
+          echo "SMOKE robots: no unsupported directives; canonical sitemap declared."
           check_http "sitemap" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr/sitemap.xml" "200"
           check_http "news-sitemap" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr/news-sitemap.xml" "200"
           check_http "rss" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr/rss.xml" "200"

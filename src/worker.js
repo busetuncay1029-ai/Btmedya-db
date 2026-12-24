@@ -11,7 +11,7 @@ import { recoveryPasswordValid } from "./auth-recovery.js";
 import { runAutopilot, autopilotPolicy, setAutopilotPolicy, autopilotStatus, connectionMatrix, referenceDraft, generateAutopilotImage } from "./autopilot.js";
 import { salesApi, satisOzeti } from "./sales-router.js";
 import { aramaMotoruBildir } from "./arama-motoru.js";
-import { KATEGORILER as SITE_KATEGORILERI, BALIKESIR_ILCELERI, kategoriCoz, kategoridenMi, kategoriAlanlari, kategoriNormal } from "./kategori-sistemi.js";
+import { KATEGORILER as SITE_KATEGORILERI, BALIKESIR_ILCELERI, kategoriCoz, kategoridenMi, kategoriAlanlari, kategoriNormal, haberleriGuncellikteAyir } from "./kategori-sistemi.js";
 import { agencySupervisorApi, runAgencySupervisor } from "./agency-supervisor.js";
 import { ensureBtmedyaCore, btmedyaCoreApi } from "./btmedya-core.js";
 import { siteOsApi, runSiteOsChecks } from "./site-os.js";
@@ -2853,14 +2853,8 @@ export default { async scheduled(controller, env, ctx){
   function htmlKac(s){
     return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   }
-  // Güncel kategori akışı 14 günlük yayın penceresi kullanır; tarih yoksa haber arşivde kalır, manşete çıkmaz.
-  // Public feed smoke tests accept a last-good KV snapshot while D1 quota recovers.
-  const HABER_AKISI_MAX_YAS_MS=14*24*60*60*1000;
-  const HABER_AKISI_GELECEK_TOLERANSI_MS=5*60*1000;
-  function haberAkisiGuncelMi(haber,now=Date.now()){
-    const ts=Date.parse(String(haber?.published_at||''));
-    return Number.isFinite(ts)&&ts<=now+HABER_AKISI_GELECEK_TOLERANSI_MS&&now-ts<=HABER_AKISI_MAX_YAS_MS;
-  }
+  // Güncel akış 14 gün; daha eski yayınlar açık arşiv etiketiyle gösterilir.
+  // Gelecek tarihli kayıtlar yayın saatine kadar iki listeden de dışarıda kalır.
   async function temizKategoriSayfasi(request, env, url, key, ilce=''){
     const kategoriBilgi=HABER_KATEGORILERI[key];
     if(!kategoriBilgi) return null;
@@ -2902,18 +2896,27 @@ export default { async scheduled(controller, env, ctx){
       }
     }
     const categoryNow=Date.now();
-    rows=(rows||[]).filter(haber=>haberAkisiGuncelMi(haber,categoryNow));
+    const allRows=(rows||[]).filter(haber=>haber&&haber.slug&&haber.published_at);
     const kapaklar=await uretilmisKapaklar(env).catch(()=>new Map());
-    if(rows.length){
-      const bolum=rows.map(n=>({n,c:kategoriCoz(n)})).filter(x=>kategoridenMi(x.n,key,x.c));
-      if(key==='balikesir') for(const x of bolum){
-        const metin=ilceNorm(x.n.title+' '+x.n.excerpt+' '+x.n.category);
-        for(const a of Object.keys(BALIKESIR_ILCELERI)) if(new RegExp('\\b'+a+'\\b').test(metin)) ilceSayilari[a]=(ilceSayilari[a]||0)+1;
-      }
-      items=bolum
-        .filter(x=>!ilce||new RegExp('\\b'+ilce+'\\b').test(ilceNorm(x.n.title+' '+x.n.excerpt+' '+x.n.category)))
-        .slice(0,30).map(x=>({...x.n,cover_url:kapakSec(x.n,kapaklar),_c:x.c}));
+    const bolum=allRows.map(n=>({n,c:kategoriCoz(n)})).filter(x=>kategoridenMi(x.n,key,x.c));
+    const ilceEslesir=x=>!ilce||new RegExp('\\b'+ilce+'\\b').test(ilceNorm(x.n.title+' '+x.n.excerpt+' '+x.n.category));
+    if(key==='balikesir') for(const x of bolum){
+      // İlçe bağlantıları yalnızca son 14 günle sınırlı kalmaz; geçmiş haberler
+      // de ilgili ilçe arşivini ve keşfedilebilir iç bağlantıları besler.
+      const metin=ilceNorm(x.n.title+' '+x.n.excerpt+' '+x.n.category);
+      for(const a of Object.keys(BALIKESIR_ILCELERI)) if(new RegExp('\\b'+a+'\\b').test(metin)) ilceSayilari[a]=(ilceSayilari[a]||0)+1;
     }
+    const ayrim=haberleriGuncellikteAyir(allRows,{now:categoryNow});
+    const guncelSluglar=new Set(ayrim.current.map(x=>x.slug));
+    const arsivSluglar=new Set(ayrim.archive.map(x=>x.slug));
+    const guncelBolum=bolum.filter(x=>guncelSluglar.has(x.n.slug));
+    const eskiBolum=bolum.filter(x=>arsivSluglar.has(x.n.slug));
+    items=guncelBolum.filter(ilceEslesir).slice(0,30)
+      .map(x=>({...x.n,cover_url:kapakSec(x.n,kapaklar),_c:x.c}));
+    // Son 14 günde yeni yayın yoksa kategori boş bırakılmaz: eski haberler
+    // açıkça ARŞİV etiketiyle listelenir, güncel haber gibi sunulmaz.
+    const archiveItems=eskiBolum.filter(ilceEslesir).slice(0,8)
+      .map(x=>({...x.n,cover_url:kapakSec(x.n,kapaklar),_c:x.c,_arsiv:true}));
 
     let coverMap={};
     try{
@@ -2932,7 +2935,7 @@ export default { async scheduled(controller, env, ctx){
       return '<article class="hm-kat-sunucu-kart" data-konu="'+htmlKac(konu(n))+'">'+
         '<a class="hm-kart" data-kat="'+n._c.ana+'" href="/haberler/'+encodeURIComponent(n.slug)+'">'+
         '<figure><img src="'+htmlKac(img)+'" alt="'+htmlKac(n.cover_url?n.title:'BTMEDYA genel haber yer tutucusu')+'" loading="lazy" decoding="async" width="600" height="450"><span class="hm-kaynak">'+htmlKac(gorselEtiketi(n))+'</span></figure>'+
-        '<span class="hm-ust-bilgi"><span class="hm-kat">'+etiket(n)+'</span><time class="hm-zaman" datetime="'+htmlKac(n.published_at||'')+'">'+htmlKac(tarih(n))+'</time></span>'+
+        '<span class="hm-ust-bilgi"><span class="hm-kat">'+etiket(n)+'</span>'+(n._arsiv?'<span class="hm-format">ARŞİV</span>':'')+'<time class="hm-zaman" datetime="'+htmlKac(n.published_at||'')+'">'+htmlKac(tarih(n))+'</time></span>'+
         '<h3>'+htmlKac(n.title)+'</h3><p class="hm-kat-spot">'+htmlKac(n.excerpt||'')+'</p></a></article>';
     };
     // Bölüm manşeti: en yeni haber geniş kartta, başlığı basılı tam kapakla.
@@ -2942,6 +2945,8 @@ export default { async scheduled(controller, env, ctx){
       '<div class="hm-kat-manset-metin"><span class="hm-ust-bilgi"><span class="hm-kat">'+etiket(lider)+'</span><span class="hm-format">'+htmlKac(gorselEtiketi(lider))+'</span><time class="hm-zaman" datetime="'+htmlKac(lider.published_at||'')+'">'+htmlKac(tarih(lider))+'</time></span>'+
       '<h3>'+htmlKac(lider.title)+'</h3><p>'+htmlKac(lider.excerpt||'')+'</p></div></a></article>':'';
     const cards=items.slice(1).map(kartHtml).join('');
+    const archiveCards=archiveItems.map(kartHtml).join('');
+    const archiveSection=archiveItems.length?'<section class="hm-kat-arsiv" aria-labelledby="hm-kat-arsiv-baslik"><h3 id="hm-kat-arsiv-baslik">Arşivden son haberler</h3><p>Bu haberler 14 günlük güncel yayın penceresinin dışındadır; yayın tarihleri korunarak arşiv içeriği olarak gösterilir.</p><div class="hm-izgara hm-kat-sunucu-izgara">'+archiveCards+'</div></section>':'';
 
     // Konu çipleri: Balıkesir'de haberi olan ilçeler (gerçek adresler),
     // diğer bölümlerde alt konular (sayfa içi süzgeç, ayrı adres üretmez).
@@ -2952,7 +2957,7 @@ export default { async scheduled(controller, env, ctx){
         ilceler.map(([a,s])=>'<a href="/haberler/balikesir/'+a+'/"'+(a===ilce?' aria-current="page"':'')+'>'+htmlKac(BALIKESIR_ILCELERI[a])+'<small>'+s+'</small></a>').join('')+'</nav>';
     }else{
       const say={};
-      for(const n of items){const k=konu(n); if(k) say[k]=(say[k]||0)+1;}
+      for(const n of [...items,...archiveItems]){const k=konu(n); if(k) say[k]=(say[k]||0)+1;}
       const alt=Object.entries(say).filter(([,s])=>s>0).sort((a,b)=>b[1]-a[1]).slice(0,8);
       if(alt.length) konular='<div class="hm-kat-konular" role="group" aria-label="Konuya göre süz"><button type="button" data-hm-konu="" aria-pressed="true">Tümü</button>'+
         alt.map(([k,s])=>'<button type="button" data-hm-konu="'+htmlKac(k)+'" aria-pressed="false">'+htmlKac(k)+'<small>'+s+'</small></button>').join('')+'</div>';
@@ -2966,9 +2971,9 @@ export default { async scheduled(controller, env, ctx){
     const canonical=url.origin+'/haberler/'+key+'/'+(ilce?ilce+'/':'');
     const block='<section class="hm-katsayfa" data-hm-katsayfa data-kat="'+key+'" aria-labelledby="hm-kategori-h1">'+yol+
       '<div class="hm-kat-bas"><h2 id="hm-kategori-h1" aria-label="'+htmlKac(bilgi.label)+'">'+htmlKac(bilgi.label)+'<span class="hm-golge" aria-hidden="true">'+htmlKac(bilgi.label)+'</span></h2>'+
-      '<p>'+htmlKac(bilgi.desc)+'</p><small>'+items.length+' haber · en yeniden eskiye</small></div>'+konular+
-      (lider?manset+(cards?'<div class="hm-izgara hm-kat-sunucu-izgara">'+cards+'</div>':''):'<p class="hm-bos">Bu kategoride henüz yayımlanmış haber yok.</p>')+
-      diger+
+      '<p>'+htmlKac(bilgi.desc)+'</p><small>'+items.length+' güncel haber · '+archiveItems.length+' arşiv haberi</small></div>'+konular+
+      (lider?manset+(cards?'<div class="hm-izgara hm-kat-sunucu-izgara">'+cards+'</div>':''):'<p class="hm-bos">'+(archiveItems.length?'Son 14 günde yeni haber yayımlanmadı. Önceki yayınlar arşivden listeleniyor.':'Bu kategoride henüz yayımlanmış haber yok.')+'</p>')+
+      archiveSection+diger+
       '<section class="hm-ilkeler hm-kat-kaynak" aria-label="Kategori yayın ilkeleri"><div><b>Kaynak</b><span>Haber kaynağı ve yayın tarihi kartlarda korunur.</span></div><div><b>Görsel</b><span>Gerçek çekim, arşiv, grafik veya temsili görsel açıkça etiketlenir.</span></div><div><b>Güncellik</b><span>Liste D1 yayın akışından hazırlanır ve yeni yayınlarla güncellenir.</span></div></section>'+
       '</section>';
 
@@ -2984,7 +2989,7 @@ export default { async scheduled(controller, env, ctx){
        'publisher':{'@type':'NewsMediaOrganization','@id':url.origin+'/#organization','name':'BTMEDYA','url':url.origin+'/'},
        'breadcrumb':{'@id':canonical+'#yol'},'mainEntity':{'@id':canonical+'#liste'}},
       {'@type':'BreadcrumbList','@id':canonical+'#yol','itemListElement':yolListe.map((x,i)=>({'@type':'ListItem','position':i+1,'name':x.n,'item':x.u}))},
-      {'@type':'ItemList','@id':canonical+'#liste','numberOfItems':items.length,'itemListElement':items.slice(0,20).map((n,i)=>({'@type':'ListItem','position':i+1,'url':url.origin+'/haberler/'+encodeURIComponent(n.slug),'name':n.title}))}
+      {'@type':'ItemList','@id':canonical+'#liste','numberOfItems':items.length+archiveItems.length,'itemListElement':[...items,...archiveItems].slice(0,20).map((n,i)=>({'@type':'ListItem','position':i+1,'url':url.origin+'/haberler/'+encodeURIComponent(n.slug),'name':n.title}))}
     ]};
     const ldHtml='<script type="application/ld+json">'+JSON.stringify(ld).replace(/</g,'\\u003c')+'</script>';
 
