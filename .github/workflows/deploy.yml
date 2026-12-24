@@ -513,7 +513,7 @@ jobs:
             expected_cover="/assets/haber-kapak/$cover_slug.webp"
             echo "SMOKE cover $cover_slug: $actual_cover | $actual_credit"
             test "$actual_cover" = "$expected_cover"
-            check_http "cover-$cover_slug" "https://btmedya.com.tr$actual_cover" "200"
+            check_http "cover-$cover_slug" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr$actual_cover" "200"
             [[ "$actual_credit" == *"BTMEDYA özgün editoryal grafik"* ]]
           done
           case "$news_source" in
@@ -654,7 +654,7 @@ jobs:
             expected_cover="/assets/haber-kapak/$cover_slug.webp"
             echo "SMOKE cover $cover_slug: $actual_cover | $actual_credit"
             test "$actual_cover" = "$expected_cover"
-            check_http "cover-$cover_slug" "https://btmedya.com.tr$actual_cover" "200"
+            check_http "cover-$cover_slug" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr$actual_cover" "200"
             [[ "$actual_credit" == *"BTMEDYA özgün editoryal grafik"* ]]
           done
           case "$news_source" in
