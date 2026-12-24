@@ -81,6 +81,7 @@ for (const vp of viewports) {
         }, v5?'[data-giris-v5] video':'.bt-clean-hero-video', {timeout:8000}).catch(()=>null);
         const media=await heroVideo.evaluate(v=>({
           source:v.currentSrc||v.src||'',
+          webmSupport:!!(v.canPlayType('video/webm; codecs="vp9"')||v.canPlayType('video/webm; codecs="vp8"')||v.canPlayType('video/webm')),
           poster:v.poster||'',
           hasFallbackPanel:!!document.querySelector('.bt-clean-finish-panel'),
           alanlar:[...document.querySelectorAll('.giris-v5-alan')].map(a=>({ad:a.getAttribute('aria-label')||'',href:a.getAttribute('href')||''})),
@@ -89,6 +90,9 @@ for (const vp of viewports) {
         }));
         const sourcePath=media.source ? new URL(media.source,BASE).pathname : '';
         const posterPath=media.poster ? new URL(media.poster,BASE).pathname : '';
+        console.log('SMOKE mobile intro source:',sourcePath,'WebM supported:',media.webmSupport);
+        if(v5&&media.webmSupport&&!sourcePath.endsWith('.webm'))
+          failures.push('WebM-capable browser did not select the compact mobile WebM intro source '+sourcePath);
         const beklenen=v5?['/btmedya-giris-v8-dikey.mp4','/btmedya-giris-v8-dikey-poster.jpg']:['/btmedya-ai-film.mp4','/btmedya-ai-film-poster.jpg'];
         // H.264 çözemeyen Chromium (CI) aynı mobil kurgunun WebM kopyasını
         // alır (giris-v5.js); ikisi de doğru seçimdir, geniş kurgu değildir.

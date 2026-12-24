@@ -36,6 +36,7 @@ assert.match(home,/rel="preload" as="image" href="\/assets\/media\/web\/btmedya-
 assert.match(home,/rel="preload" as="image" href="\/assets\/media\/web\/btmedya-giris-v7-ses-genis-poster\.jpg[^"]*" media="\(min-aspect-ratio:4\/5\)" fetchpriority="high"/,"desktop poster must be preloaded with high priority");
 
 assert.match(intro,/webmDestekli&&webm\?webm:mp4/,"WebM-capable browsers must receive the smaller WebM video before MP4 fallback");
+assert.match(home,/giris-v5\.js\?v=20261224-2/,"intro source-selection script must use a fresh cache key after WebM preference change");
 assert.match(home,/data-dikey-webm="\/assets\/media\/web\/btmedya-giris-v8-dikey\.webm/,"mobile intro must point to the compressed v8 WebM asset");
 const mobileWebmBytes=fs.statSync("public/assets/media/web/btmedya-giris-v8-dikey.webm").size;
 const mobileMp4Bytes=fs.statSync("public/assets/media/web/btmedya-giris-v8-dikey.mp4").size;
