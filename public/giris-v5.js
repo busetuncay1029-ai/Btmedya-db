@@ -75,6 +75,8 @@
   let p=dikeyMi()?PLAN.dikey:PLAN.genis;
   const izlendi=(()=>{try{return !ozelFilm&&sessionStorage.getItem('bt-giris-v5')==='1';}catch(e){return false;}})();
   const azHareket=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const baglanti=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+  const dusukAg=!!(baglanti&&(baglanti.saveData||/^(slow-2g|2g)$/.test(baglanti.effectiveType||'')));
   let mobilYuvaAktif=false, sesDugmesi=null;
   const sesKontroluGuncelle=()=>{
     if(!sesDugmesi)return;
@@ -229,6 +231,9 @@
     sesKontroluGuncelle();
     zaman();
   };
+  // Respect explicit data-saver and very slow 2G connections: reveal the full
+  // page without downloading the multi-megabyte intro film.
+  if(dusukAg){bitir();return;}
   // Son karta atla: kaydırma/kaydırma hareketi, Esc ya da aynı oturumda dönüş.
   const sonaAtla=()=>{
     if(bitti)return;
