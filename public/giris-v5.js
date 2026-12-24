@@ -30,10 +30,12 @@
 
   // Kare yüzdeleri: x,y sol üst; w,h genişlik/yükseklik. sonKart: filmin son
   // kartının başladığı saniye; bölüm paneli o an açılır.
-  // H.264 çözemeyen tarayıcı (codec'siz Chromium/Firefox) aynı kurgunun
-  // WebM kopyasını alır; yoksa film hata verip doğrudan son kareye düşerdi.
-  const h264=!!film.canPlayType('video/mp4; codecs="avc1.4D401F, mp4a.40.2"');
-  const kaynak=(mp4,webm)=>h264||!webm?mp4:webm;
+  // WebM dosyaları mobilde belirgin biçimde daha küçüktür (v8: 1,33 MB
+  // WebM / 5,30 MB MP4). Destekleyen tarayıcıda WebM'i seç; Safari/legacy
+  // desteği yoksa aynı filmin MP4 sürümüne güvenli geri dönüş yap.
+  const webmDestekli=!!(film.canPlayType('video/webm; codecs="vp9"')||
+    film.canPlayType('video/webm; codecs="vp8"')||film.canPlayType('video/webm'));
+  const kaynak=(mp4,webm)=>webmDestekli&&webm?webm:mp4;
   const PLAN={
     dikey:{
       src:kaynak(film.dataset.dikey,film.dataset.dikeyWebm), poster:film.dataset.dikeyPoster, en:720, boy:1560, sonKart:15.4,
