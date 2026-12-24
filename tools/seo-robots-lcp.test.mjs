@@ -16,8 +16,8 @@ assert.ok(deploy.includes("jq -r '.degraded // false'"),"production smoke must i
 assert.ok(deploy.includes("expected Cloudflare-managed Content-Signal policy retained."),"production smoke must preserve the intended Cloudflare content-signals policy");
 const robotsSmoke=deploy.slice(deploy.indexOf("robots_body="),deploy.indexOf('check_http "sitemap"'));
 assert.match(robotsSmoke,/if grep -Eiq "Content-Signal:"/,"robots smoke must inspect Cloudflare's managed policy");
-assert.match(robotsSmoke,/else[\\s\\S]*exit 1/,"robots smoke must reject unexpected Content-Signal values");
-assert.match(robotsSmoke,/fi[\\s\\S]*canonical sitemap declared/,"robots smoke block must close and validate the canonical sitemap");
+assert.match(robotsSmoke,/else[\s\S]*exit 1/,"robots smoke must reject unexpected Content-Signal values");
+assert.match(robotsSmoke,/fi[\s\S]*canonical sitemap declared/,"robots smoke block must close and validate the canonical sitemap");
 assert.ok(deploy.includes("EDGE_PRODUCTION_VERSION_VERIFIED"),"smoke must wait for the current Worker version on its pinned edge before probing");
 assert.ok(observe.includes('workflows: ["BTMEDYA Production Verify"]'),"Lighthouse audit must run after a successful production deployment");
 assert.ok(seoHealth.includes('workflows: ["BTMEDYA Production Verify"]'),"live SEO audit must run after a successful production deployment");
