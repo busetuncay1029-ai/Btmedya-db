@@ -22,6 +22,9 @@ assert.match(robotsSmoke,/fi[\s\S]*canonical sitemap declared/,"robots smoke blo
 assert.ok(deploy.includes("EDGE_PRODUCTION_VERSION_VERIFIED"),"smoke must wait for the current Worker version on its pinned edge before probing");
 assert.match(deploy,/news_published_at=.*items\[0\]\.published_at/,"last-good snapshot smoke must validate the newest published story date");
 assert.match(deploy,/Latest published news is older than 48 hours/,"stale publication must surface a visible warning without blocking deployment");
+assert.equal((deploy.match(/news_published_at=/g)||[]).length,2,"both production smoke paths must use the published story date");
+assert.doesNotMatch(deploy,/home_cover_slug/,"do not require client-rendered news cards in raw homepage HTML");
+assert.equal((deploy.match(/check_http "cover-/g)||[]).length,2,"both smoke paths must verify the actual cover image URLs");
 assert.ok(observe.includes('workflows: ["BTMEDYA Production Verify"]'),"Lighthouse audit must run after a successful production deployment");
 assert.ok(seoHealth.includes('workflows: ["BTMEDYA Production Verify"]'),"live SEO audit must run after a successful production deployment");
 assert.ok(observe.includes("secrets.CLOUDFLARE_OBSERVABILITY_TOKEN"),"observability must use its dedicated read-scoped token only");
