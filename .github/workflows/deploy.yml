@@ -513,29 +513,13 @@ jobs:
             expected_cover="/assets/haber-kapak/$cover_slug.webp"
             echo "SMOKE cover $cover_slug: $actual_cover | $actual_credit"
             test "$actual_cover" = "$expected_cover"
+            check_http "cover-$cover_slug" "https://btmedya.com.tr$actual_cover" "200"
             [[ "$actual_credit" == *"BTMEDYA özgün editoryal grafik"* ]]
           done
           case "$news_source" in
             d1|d1+static-archive|kv)
               echo "SMOKE news: live D1-backed source is available ($news_source)"
-              home="$(curl_url btmedya.com.tr "$HOME_IP" https://btmedya.com.tr/)"
-              if [[ "$home" != *"$news_slug"* ]]; then
-                echo "SMOKE homepage is missing latest D1 story slug: $news_slug"
-                exit 1
-              fi
-              for home_cover_slug in \
-                "ulastirma-aginda-kis-mesaisi-4-bin-124-personel-demir-yollarinda" \
-                "turkiye-nin-dis-hat-ucus-noktasi-sayisi-356-ya-ulasti" \
-                "turkiye-deki-havalimanlarinda-11-ayda-234-milyon-674-bin-455-yolcu-agirlandi" \
-                "istanbul-havalimani-7-52-milyon-yolcuyla-avrupa-nin-en-yogun-havalimani-oldu" \
-                "halkali-ispartakule-demir-yolu-hattinda-ilk-ray-kaynagi-yapildi"; do
-                expected_home_cover="/assets/haber-kapak/$home_cover_slug.webp"
-                if [[ "$home" != *"$expected_home_cover"* ]]; then
-                  echo "SMOKE homepage cover mismatch: $home_cover_slug expected $expected_home_cover"
-                  exit 1
-                fi
-              done
-              echo "SMOKE homepage: all five story-specific BTMEDYA covers are rendered"
+              echo "SMOKE news: homepage consumes the client-side API; record and cover assets are checked separately"
               ;;
             static-archive|kv-stale|kv-snapshot)
               # D1 free-tier row-read exhaustion is transient; the last-good KV snapshot is a valid public source.
@@ -670,36 +654,28 @@ jobs:
             expected_cover="/assets/haber-kapak/$cover_slug.webp"
             echo "SMOKE cover $cover_slug: $actual_cover | $actual_credit"
             test "$actual_cover" = "$expected_cover"
+            check_http "cover-$cover_slug" "https://btmedya.com.tr$actual_cover" "200"
             [[ "$actual_credit" == *"BTMEDYA özgün editoryal grafik"* ]]
           done
           case "$news_source" in
             d1|d1+static-archive|kv)
               echo "SMOKE news: live D1-backed source is available ($news_source)"
-              home="$(curl_url btmedya.com.tr "$HOME_IP" https://btmedya.com.tr/)"
-              if [[ "$home" != *"$news_slug"* ]]; then
-                echo "SMOKE homepage is missing latest D1 story slug: $news_slug"
-                exit 1
-              fi
-              for home_cover_slug in \
-                "ulastirma-aginda-kis-mesaisi-4-bin-124-personel-demir-yollarinda" \
-                "turkiye-nin-dis-hat-ucus-noktasi-sayisi-356-ya-ulasti" \
-                "turkiye-deki-havalimanlarinda-11-ayda-234-milyon-674-bin-455-yolcu-agirlandi" \
-                "istanbul-havalimani-7-52-milyon-yolcuyla-avrupa-nin-en-yogun-havalimani-oldu" \
-                "halkali-ispartakule-demir-yolu-hattinda-ilk-ray-kaynagi-yapildi"; do
-                expected_home_cover="/assets/haber-kapak/$home_cover_slug.webp"
-                if [[ "$home" != *"$expected_home_cover"* ]]; then
-                  echo "SMOKE homepage cover mismatch: $home_cover_slug expected $expected_home_cover"
-                  exit 1
-                fi
-              done
-              echo "SMOKE homepage: all five story-specific BTMEDYA covers are rendered"
+              echo "SMOKE news: homepage consumes the client-side API; record and cover assets are checked separately"
               ;;
             static-archive|kv-stale|kv-snapshot)
               # D1 free-tier row-read exhaustion is transient; the last-good KV snapshot is a valid public source.
               if [[ "$news_source" == "kv-snapshot" ]]; then
-                news_snapshot_at="$(jq -r '.snapshot_at // ""' <<<"$news_live")"
-                test -n "$news_snapshot_at"
-                echo "SMOKE news: last-good KV snapshot is available ($news_snapshot_at)"
+                news_published_at="$(jq -r '.items[0].published_at // ""' <<<"$news_live")"
+                test -n "$news_published_at"
+                if news_published_epoch="$(date -u -d "$news_published_at" +%s 2>/dev/null)"; then
+                  news_age_seconds=$(( $(date -u +%s) - news_published_epoch ))
+                  if [[ "$news_age_seconds" -gt 172800 ]]; then
+                    echo "::warning::Latest published news is older than 48 hours ($news_published_at)."
+                  fi
+                else
+                  echo "::warning::Latest published news date is not parseable ($news_published_at)."
+                fi
+                echo "SMOKE news: last-good KV snapshot includes a published item dated $news_published_at"
               fi
               # D1 free-tier row-read exhaustion is transient. Public news may
               # use the static archive or a last-good KV snapshot until reset.
