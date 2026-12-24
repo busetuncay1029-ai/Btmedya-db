@@ -11,7 +11,7 @@ import { recoveryPasswordValid } from "./auth-recovery.js";
 import { runAutopilot, autopilotPolicy, setAutopilotPolicy, autopilotStatus, connectionMatrix, referenceDraft, generateAutopilotImage } from "./autopilot.js";
 import { salesApi, satisOzeti } from "./sales-router.js";
 import { aramaMotoruBildir } from "./arama-motoru.js";
-import { KATEGORILER as SITE_KATEGORILERI, BALIKESIR_ILCELERI, kategoriCoz, kategoridenMi, kategoriAlanlari, kategoriNormal } from "./kategori-sistemi.js";
+import { KATEGORILER as SITE_KATEGORILERI, BALIKESIR_ILCELERI, kategoriCoz, kategoridenMi, kategoriAlanlari, kategoriNormal, haberleriGuncellikteAyir } from "./kategori-sistemi.js";
 import { agencySupervisorApi, runAgencySupervisor } from "./agency-supervisor.js";
 import { ensureBtmedyaCore, btmedyaCoreApi } from "./btmedya-core.js";
 import { siteOsApi, runSiteOsChecks } from "./site-os.js";
@@ -2853,14 +2853,8 @@ export default { async scheduled(controller, env, ctx){
   function htmlKac(s){
     return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   }
-  // Güncel kategori akışı 14 günlük yayın penceresi kullanır; tarih yoksa haber arşivde kalır, manşete çıkmaz.
-  // Public feed smoke tests accept a last-good KV snapshot while D1 quota recovers.
-  const HABER_AKISI_MAX_YAS_MS=14*24*60*60*1000;
-  const HABER_AKISI_GELECEK_TOLERANSI_MS=5*60*1000;
-  function haberAkisiGuncelMi(haber,now=Date.now()){
-    const ts=Date.parse(String(haber?.published_at||''));
-    return Number.isFinite(ts)&&ts<=now+HABER_AKISI_GELECEK_TOLERANSI_MS&&now-ts<=HABER_AKISI_MAX_YAS_MS;
-  }
+  // Güncel akış 14 gün; daha eski yayınlar açık arşiv etiketiyle gösterilir.
+  // Gelecek tarihli kayıtlar yayın saatine kadar iki listeden de dışarıda kalır.
   async function temizKategoriSayfasi(request, env, url, key, ilce=''){
     const kategoriBilgi=HABER_KATEGORILERI[key];
     if(!kategoriBilgi) return null;
@@ -2912,8 +2906,11 @@ export default { async scheduled(controller, env, ctx){
       const metin=ilceNorm(x.n.title+' '+x.n.excerpt+' '+x.n.category);
       for(const a of Object.keys(BALIKESIR_ILCELERI)) if(new RegExp('\\b'+a+'\\b').test(metin)) ilceSayilari[a]=(ilceSayilari[a]||0)+1;
     }
-    const guncelBolum=bolum.filter(x=>haberAkisiGuncelMi(x.n,categoryNow));
-    const eskiBolum=bolum.filter(x=>!haberAkisiGuncelMi(x.n,categoryNow));
+    const ayrim=haberleriGuncellikteAyir(allRows,{now:categoryNow});
+    const guncelSluglar=new Set(ayrim.current.map(x=>x.slug));
+    const arsivSluglar=new Set(ayrim.archive.map(x=>x.slug));
+    const guncelBolum=bolum.filter(x=>guncelSluglar.has(x.n.slug));
+    const eskiBolum=bolum.filter(x=>arsivSluglar.has(x.n.slug));
     items=guncelBolum.filter(ilceEslesir).slice(0,30)
       .map(x=>({...x.n,cover_url:kapakSec(x.n,kapaklar),_c:x.c}));
     // Son 14 günde yeni yayın yoksa kategori boş bırakılmaz: eski haberler
