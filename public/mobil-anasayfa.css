@@ -1,0 +1,31 @@
+/* Yalnız mobil ana sayfa. ux-discovery.css'in en başından @import ile çağrılır. */
+@media screen and (max-width:760px){
+  body.ana-sade{overflow-x:clip;padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+
+  /* Aynı üç yol mobilde defalarca tekrarlanıyordu. */
+  body.ana-sade .vitrine-status,
+  body.ana-sade .bt-world,
+  body.ana-sade .editorial-compass,
+  body.ana-sade .ticker{display:none!important}
+
+  /* Bölüm numaraları sırasızdı. */
+  body.ana-sade main .kicker{display:none!important}
+
+  body.ana-sade main .section,
+  body.ana-sade main .revenue-section,
+  body.ana-sade main .contact-section{padding:40px 18px!important}
+  body.ana-sade main .section-head{display:block!important}
+  body.ana-sade main h2.display{font-size:clamp(30px,9.5vw,44px)!important;line-height:1.05!important;overflow-wrap:anywhere}
+
+  body.ana-sade main :is(.news-grid,.service-grid,.offer-grid,.nextgen-proof-grid,.revenue-grid,.source-grid,.editorial-hub-grid,.programlar-grid,.ai-grid,.contact-links){grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+  body.ana-sade main :is(.category-directory,.canli-sayac){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  body.ana-sade main img{max-width:100%}
+
+  /* Dokunma alanları en az 44px. */
+  body.ana-sade main :is(.text-link,.offer-link,.button),
+  body.ana-sade footer nav a{display:inline-flex;align-items:center;min-height:44px}
+  body.ana-sade .mobile-category-rail a{min-height:44px;display:inline-flex;align-items:center}
+
+  /* Arama düğmesi alt menünün üstüne biniyordu. */
+  body.ana-sade .bt-ux-trigger{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+}
