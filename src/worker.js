@@ -11,6 +11,7 @@ import { merakRadariCalistir, merakRadariDurumu, ozelHaberPaketiUret } from "./m
 import { recoveryPasswordValid } from "./auth-recovery.js";
 import { runAutopilot, autopilotPolicy, setAutopilotPolicy, autopilotStatus, connectionMatrix, referenceDraft, generateAutopilotImage } from "./autopilot.js";
 import { salesApi, satisOzeti } from "./sales-router.js";
+import { clientPortalApi } from "./client-portal.js";
 import { aramaMotoruBildir } from "./arama-motoru.js";
 import { KATEGORILER as SITE_KATEGORILERI, BALIKESIR_ILCELERI, kategoriCoz, kategoridenMi, kategoriAlanlari, kategoriNormal, haberleriGuncellikteAyir } from "./kategori-sistemi.js";
 import { agencySupervisorApi, runAgencySupervisor } from "./agency-supervisor.js";
@@ -2800,6 +2801,11 @@ export default { async scheduled(controller, env, ctx){
     /* Halka açık AI İçerik Stüdyosu (/icerik-studyosu/) — oturum istemez. */
     const rStudy = await icerikStudyosuApi(request, env, url);
     if(rStudy) return rStudy;
+
+    /* Yapay Zekâ Çalışma Alanı müşteri portalı (/api/client-portal/*):
+       admin oturumu değil, müşteriye özel erişim tokenı ile çalışır. */
+    const rPortal = await clientPortalApi(request, env, url);
+    if(rPortal) return rPortal;
     const ras = await agencySupervisorApi(request, env, url);
     if(ras) return audit(ras);
 

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>BTMEDYA Yapay Zekâ Çalışma Alanı | AI Ekibiniz Kendi Altyapınızda</title>
+<meta name="description" content="BTMEDYA Yapay Zekâ Çalışma Alanı: sosyal medya, AI görünürlük, SEO ve blog, reklam, görsel-video ve yorum işlerini tek çalışma alanında yönetin. Ücretsiz — kendi altyapınızda, abonelik yok.">
+<link rel="canonical" href="https://btmedya.com.tr/yapay-zeka/"><meta name="robots" content="index,follow">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://btmedya.com.tr/assets/media/ai-lab/ai-portre-studyo.webp"><meta property="og:type" content="website"><meta property="og:site_name" content="BTMEDYA"><meta property="og:image" content="https://btmedya.com.tr/assets/media/ai-lab/ai-portre-studyo.webp"><meta property="og:title" content="BTMEDYA Yapay Zekâ Çalışma Alanı"><meta property="og:description" content="Yapay zekâ ekibiniz kendi altyapınızda: içerik planı, AI taslak, onay akışı ve yayın. Ücretsiz; abonelik yok."><meta property="og:url" content="https://btmedya.com.tr/yapay-zeka/">
+<link rel="icon" href="/assets/favicon-v5.png" type="image/png"><link rel="stylesheet" href="/assets/fonts/fonts.css"><link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/uiux-pro-max.css"><link rel="stylesheet" href="/mobile-fixes.css"><link rel="stylesheet" href="/btmedya-responsive-v2.css">
+<style>
+.yz{max-width:1440px;margin:auto;padding:0 5vw 100px;color:#f4f7f5}
+.yz-hero{padding:90px 0 56px;border-bottom:1px solid #ffffff20}
+.yz-hero h1{font-size:clamp(3.4rem,8.6vw,8.6rem);line-height:.8;letter-spacing:-.065em;margin:16px 0}
+.yz-hero h1 span{color:#8d7cff}
+.yz-lead{max-width:720px;color:#b9c2cf;font-size:1.06rem;line-height:1.8}
+.yz-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
+.yz-notlar{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px;padding:0;list-style:none}
+.yz-notlar li{border:1px solid #ffffff26;padding:8px 12px;font-size:.74rem;letter-spacing:.06em;color:#c7d0dc;background:#0b1018}
+.yz-bolum{padding:72px 0;border-bottom:1px solid #ffffff18}
+.yz-kicker{color:#8d7cff;font-size:.72rem;letter-spacing:.16em;font-weight:800;margin:0}
+.yz-head h2{font-size:clamp(2.6rem,6vw,6rem);line-height:.84;letter-spacing:-.06em;margin:8px 0}
+.yz-head p{max-width:620px;color:#9ca8b8;line-height:1.7;margin:0 0 26px}
+.yz-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.yz-kart{border:1px solid #ffffff18;background:#090d14;padding:26px;min-height:250px;display:flex;flex-direction:column;gap:8px}
+.yz-kart b.no{color:#8d7cff;font-size:.75rem;letter-spacing:.16em}
+.yz-kart h3{font-size:1.5rem;line-height:1.1;margin:4px 0 0}
+.yz-kart .yz-alt{color:#e5e9ee;font-style:italic;margin:0}
+.yz-kart p{color:#9ca8b8;line-height:1.65;margin:0}
+.yz-kart ul{margin:6px 0 0;padding-left:16px;color:#9ca8b8;line-height:1.6;font-size:.92rem}
+.yz-kart .yz-bedava{margin-top:auto;font-size:.72rem;letter-spacing:.08em;color:#8d7cff;border-top:1px solid #ffffff18;padding-top:10px}
+.yz-kart:target{border-color:#8d7cff}
+.yz-adim{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;counter-reset:adim}
+.yz-adim article{border:1px solid #ffffff18;background:#0a0f16;padding:22px}
+.yz-adim strong{display:block;margin-bottom:6px}
+.yz-adim p{color:#9ca8b8;margin:0;line-height:1.65}
+.yz-giris{border:1px solid #ffffff26;background:#090d14;padding:26px}
+.yz-giris h3{margin:0 0 6px;font-size:1.4rem}
+.yz-giris p{color:#9ca8b8;margin:0 0 16px;line-height:1.6}
+.yz-form{display:flex;gap:8px;flex-wrap:wrap}
+.yz-form input{flex:1 1 320px;min-width:0;padding:14px;border:1px solid #ffffff26;background:#05080d;color:#f4f7f5;font:inherit}
+.yz-form button{padding:14px 20px;border:1px solid #8d7cff;background:#8d7cff;color:#080b12;font-weight:800;cursor:pointer}
+.yz-msg{margin:12px 0 0;color:#73e59b}
+.yz-msg.hata{color:#ff8a80}
+.yz-ofis{margin-top:26px}
+.yz-ofis[hidden],.yz-giris[hidden]{display:none}
+.of-ustbar{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:flex-start;border:1px solid #ffffff26;background:#0a0f16;padding:20px}
+.of-ustbar h3{margin:0;font-size:1.7rem}
+.of-ustbar small{color:#9ca8b8}
+.of-ozet{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.of-ozet span{border:1px solid #ffffff20;padding:6px 10px;font-size:.76rem;color:#c7d0dc}
+.of-moduller{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.of-modul{border:1px solid #ffffff18;background:#0b1018;padding:14px}
+.of-modul b{display:block}
+.of-modul small{color:#9ca8b8;display:block;margin:4px 0 8px}
+.of-modul span{font-size:.7rem;letter-spacing:.08em;color:#73e59b}
+.of-modul.kapali{opacity:.55}
+.of-modul.kapali span{color:#ff8a80}
+.of-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:14px;margin-top:14px}
+.of-panel{border:1px solid #ffffff18;background:#090d14;padding:18px}
+.of-panel h4{margin:0 0 10px;font-size:1rem;letter-spacing:.08em;text-transform:uppercase;color:#c7d0dc}
+.of-panel textarea,.of-panel select{width:100%;box-sizing:border-box;background:#05080d;border:1px solid #ffffff26;color:#f4f7f5;padding:11px;font:inherit;margin-bottom:8px}
+.of-panel textarea{min-height:92px;resize:vertical}
+.of-btn{padding:9px 13px;border:1px solid #ffffff26;background:#0b1018;color:#f4f7f5;cursor:pointer;font:inherit}
+.of-btn.onayla{border-color:#8d7cff;background:#8d7cff;color:#080b12;font-weight:800}
+.of-kart{border:1px solid #ffffff18;background:#0b1018;padding:16px;margin-bottom:10px}
+.of-ust{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.of-tip{font-size:.68rem;letter-spacing:.1em;color:#8d7cff;text-transform:uppercase}
+.of-durum{font-size:.7rem;border:1px solid #ffffff26;padding:3px 8px;color:#c7d0dc}
+.of-durum.onay{color:#73e59b;border-color:#73e59b}
+.of-kart h3{margin:8px 0;font-size:1.15rem}
+.of-metin{color:#c7d0dc;line-height:1.65;white-space:pre-wrap;margin:0 0 8px}
+.of-cta,.of-etiket,.of-seo{color:#9ca8b8;font-size:.85rem;margin:0 0 6px;display:block}
+.of-karar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.of-bos{color:#9ca8b8}
+#ofisHesaplar ul{margin:0;padding-left:16px;color:#c7d0dc;line-height:1.8}
+@media(max-width:900px){.yz-grid,.yz-adim,.of-moduller{grid-template-columns:1fr 1fr}.of-grid{grid-template-columns:1fr}.yz-hero h1{font-size:clamp(3rem,15vw,6rem)}}
+@media(max-width:620px){.yz{padding-left:18px;padding-right:18px}.yz-grid,.yz-adim,.of-moduller{grid-template-columns:1fr}}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Service","name":"BTMEDYA Yapay Zekâ Çalışma Alanı","url":"https://btmedya.com.tr/yapay-zeka/","description":"Sosyal medya, AI görünürlük, SEO ve blog, reklam, görsel-video ve yorum işlerini tek çalışma alanında yönetin. Kendi altyapınızda, ücretsiz.","provider":{"@type":"Organization","name":"BTMEDYA","url":"https://btmedya.com.tr/"},"areaServed":"TR","isPartOf":{"@type":"WebSite","name":"BTMEDYA","url":"https://btmedya.com.tr/"}}</script>
+<link rel="stylesheet" href="/site-motion-v2.css?v=20261005-1"><link rel="stylesheet" href="/mobil-tipografi.css?v=20261006-1"><link rel="stylesheet" href="/kategori-menu.css?v=20261011-v4c"><link rel="stylesheet" href="/tipografi-v2.css?v=20261006-1"><script src="/kategori-menu.js?v=20261011-v4c" defer></script>
+</head>
+<body>
+<header class="topbar"><a class="brand" href="/"><img class="brand-logo" src="/assets/logo/btmedya-logo-v6-baslik.webp" alt="BTMEDYA" width="176" height="32"></a><div class="top-meta">BTMEDYA / YAPAY ZEKA</div><div class="topbar-right"><a class="top-cta" href="#giris">ÇALIŞMA ALANINI AÇ ↗</a></div></header>
+<main class="yz">
+<section class="yz-hero"><p class="yz-kicker">BTMEDYA / 07 · YAPAY ZEKÂ ÇALIŞMA ALANI</p><h1>YAPAY ZEKÂ<br>EKİBİNİZ.<br><span>KENDİ ALTYAPINIZDA.</span></h1><p class="yz-lead">Sosyal medya, AI görünürlük, SEO ve blog, reklam, görsel-video ve yorum işlerini tek çalışma alanında yönetin. BTMEDYA'nın kendi altyapısında (Cloudflare Worker + D1 + Workers AI) çalışır; harici abonelik ya da API anahtarı gerekmez.</p><div class="yz-actions"><a class="button button-dark" href="#giris">Çalışma alanını aç ↗</a><a class="button button-light" href="/iletisim/">Kurumsal giriş isteyin ↗</a></div><ul class="yz-notlar"><li>ÜCRETSİZ · EK ABONELİK YOK</li><li>KENDİ VERİNİZ · D1 + R2</li><li>AI ÜRETİMİ AÇIK ETİKETLİ</li><li>HER MÜŞTERİYE AYRI ALAN</li></ul></section>
+
+<section class="yz-bolum" id="giris">
+<div class="yz-head"><p class="yz-kicker">01 / GİRİŞ</p><h2>ÇALIŞMA<br>ALANINI AÇ.</h2><p>Yönetim panelinden size verilen erişim bağlantısını ya da kodu yapıştırın. Alanınızda AI ile içerik taslağı üretebilir, taslakları onaylayabilir, sosyal hesaplarınızı ve içerik özetinizi görebilirsiniz.</p></div>
+<div class="yz-giris" id="girisKart"><h3>Erişim bağlantınız</h3><p>Bu alan kişiye özeldir; bağlantıyı paylaşmayın. Süresi dolan ya da iptal edilen bağlantı yerine yönetim panelinden yeni bağlantı üretilir.</p>
+<form class="yz-form" id="portalForm" autocomplete="off"><input id="portalInput" type="text" placeholder="https://btmedya.com.tr/yapay-zeka/?t=… veya erişim kodu" aria-label="Erişim bağlantısı veya kodu"><button type="submit">Çalışma alanını aç ↗</button></form>
+<p class="yz-msg" id="portalMsg" hidden></p></div>
+
+<section class="yz-ofis" id="ofis" hidden>
+<div class="of-ustbar"><div><p class="yz-kicker">BTMEDYA / ÇALIŞMA ALANI</p><h3 id="ofisAd">Çalışma alanı</h3><small id="ofisAlt"></small><div class="of-ozet" id="ofisOzet"></div></div><button type="button" class="of-btn" id="cikisBtn">Çıkış yap</button></div>
+<div class="of-moduller" id="ofisModuller"></div>
+<div class="of-grid">
+<div class="of-panel">
+<h4>AI ile içerik üret</h4>
+<form id="uretimForm">
+<select id="uretimTip" aria-label="İçerik tipi"><option value="social">Sosyal medya gönderisi</option><option value="seo">SEO / blog yazısı</option><option value="reel">Reels / kısa video senaryosu</option><option value="ads">Reklam metni</option><option value="campaign">Kampanya fikri</option></select>
+<textarea id="uretimBrief" placeholder="Kısa bir brief yazın: ne anlatmak istiyorsunuz, kime, hangi çağrıyı?" aria-label="İçerik briefi"></textarea>
+<button type="submit" class="of-btn onayla" id="uretimBtn">✦ AI ile üret</button>
+</form>
+<p class="yz-msg" id="portalMsgOfis" hidden></p>
+</div>
+<div class="of-panel"><h4>Sosyal hesaplar</h4><div id="ofisHesaplar"></div></div>
+</div>
+<div class="of-panel" style="margin-top:14px"><h4>İçerikler</h4><div id="ofisIcerik"></div></div>
+</section>
+</section>
+
+<section class="yz-bolum" id="moduller">
+<div class="yz-head"><p class="yz-kicker">02 / ALTI UZMAN</p><h2>EKİBİN<br>TAMAMI.</h2><p>Her modül BTMEDYA altyapısında çalışır: aynı çalışma alanında üretir, sizin onayınızı bekler, yayın kaydını tutar. Bütçe ya da abonelik harcamadan kullanılır.</p></div>
+<div class="yz-grid">
+<article class="yz-kart" id="sosyal-medya"><b class="no">01</b><h3>Sosyal Medya Uzmanı</h3><p class="yz-alt">"İçerikler artık ona emanet."</p><p>Markanızın tonuna uygun gönderi metni, kreatif brief, CTA ve hashtag taslakları üretir; her taslak onayınızdan geçmeden yayına çıkmaz.</p><ul><li>AI ile içerik taslağı (Workers AI, ücretsiz katman)</li><li>İçerik kütüphanesi, onay / revizyon akışı</li><li>Sosyal hesap listesi ve paylaşım kuyruğu</li></ul><span class="yz-bedava">ÜCRETSİZ · BTMEDYA ÇALIŞMA ALANI</span></article>
+<article class="yz-kart" id="ai-gorunurluk"><b class="no">02</b><h3>AI Görünürlük Uzmanı</h3><p class="yz-alt">"Yapay zekayı müşteri havuzuna çevirir."</p><p>Markanızın ChatGPT, Gemini ve Google AI cevaplarında bulunabilmesi için site tarafını hazırlar: llms.txt, yapılandırılmış veri ve takip edilen sorgular.</p><ul><li>llms.txt · JSON-LD · haber başına Markdown</li><li>Takip edilen sorgu ve rakip listesi</li><li>AI görünürlük görünürlüğünüz için içerik önerileri</li></ul><span class="yz-bedava">ÜCRETSİZ · YAPILANDIRILMIŞ VERİ + D1</span></article>
+<article class="yz-kart" id="seo-blog"><b class="no">03</b><h3>SEO &amp; Blog Uzmanı</h3><p class="yz-alt">"Web sitesi trafiğinden sorumludur."</p><p>SEO başlığı, meta açıklama ve odak sözcükleriyle blog ve web içeriği taslakları üretir; Google Search Console'da görünen sayfaların açıklamasını önerir.</p><ul><li>SEO alanlarıyla içerik taslağı</li><li>Google Search Console bağlantısı</li><li>İçerik sütunları ve başlık önerileri</li></ul><span class="yz-bedava">ÜCRETSİZ · WORKERS AI + SEARCH CONSOLE</span></article>
+<article class="yz-kart" id="reklam"><b class="no">04</b><h3>Reklam Uzmanı</h3><p class="yz-alt">"Reklam paranı işe yarayan yere götürür."</p><p>Kampanya brifi, reklam metni ve kreatif yönünü hazırlar. Bütçeye dokunan hiçbir adım onayınız olmadan atılmaz.</p><ul><li>Kampanya ve reklam metni taslağı</li><li>Kanal bazında format önerisi</li><li>Bütçe onayı sizde kalır</li></ul><span class="yz-bedava">ÜCRETSİZ · BTMEDYA ÇALIŞMA ALANI</span></article>
+<article class="yz-kart" id="studyosu"><b class="no">05</b><h3>Görsel &amp; Video Stüdyo</h3><p class="yz-alt">"Markanın artık prodüksiyon ekibi var."</p><p>Gönderi ve kampanya için görsel brief, kısa video senaryosu ve çekim yönlendirmesi çıkarır; üretilen medya R2 medya kasasında etiketiyle saklanır.</p><ul><li>Görsel brief ve sahne listesi</li><li>Reels / Shorts senaryosu</li><li>AI üretimi ve gerçek çekim etiketleri görünür</li></ul><span class="yz-bedava">ÜCRETSİZ · R2 MEDYA KASASI</span></article>
+<article class="yz-kart" id="yorum"><b class="no">06</b><h3>Yorum Yöneticisi</h3><p class="yz-alt">"Müşterinle iletişimi o kursun."</p><p>Google ve sosyal medya yorumlarına markanızın dilinde yanıt taslakları hazırlar; siz onayladıktan sonra gönderilir.</p><ul><li>Yorum ve mesaj yanıt taslağı</li><li>Marka dili ve ton kuralları</li><li>Onaydan önce hiçbir yanıt gönderilmez</li></ul><span class="yz-bedava">ÜCRETSİZ · BTMEDYA ÇALIŞMA ALANI</span></article>
+</div>
+</section>
+
+<section class="yz-bolum">
+<div class="yz-head"><p class="yz-kicker">03 / NASIL ÇALIŞIR</p><h2>ÜÇ ADIM.</h2><p>Her müşteri için yönetim panelinde ayrı bir alan açılır; siz ve ekibiniz kadar müşteriniz de kendi alanını kullanır.</p></div>
+<div class="yz-adim">
+<article><strong>1 · Alan açılır</strong><p>Yönetim panelinde müşteri adı, sektörü, web sitesi ve marka dili girilir; hangi modüllerin açık olacağı seçilir.</p></article>
+<article><strong>2 · Bağlantı verilir</strong><p>Panelden müşteriye özel erişim bağlantısı üretilir; bağlantı yalnız o müşterinin alanına açılır, dilediğiniz an iptal edilir.</p></article>
+<article><strong>3 · Üretir ve onaylar</strong><p>Müşteri brief yazar, AI taslağı üretir, onaylar ya da revizyon ister; BTMEDYA ekibi yayın ve medya tarafını yürütür.</p></article>
+</div>
+</section>
+
+<footer class="ai-footer" style="padding-top:60px"><div><p class="yz-kicker">04 / NEXT</p><h2 style="font-size:clamp(2.8rem,7vw,7rem);line-height:.82;margin:8px 0;letter-spacing:-.06em">BİRLİKTE<br>ÇALIŞALIM.</h2></div><div><p style="max-width:520px;color:#9ca8b8;line-height:1.7">Ekibiniz için yapay zekâ çalışma alanı açalım ya da hesabınızı bağlayalım. Kapsamı ve öncelikleri birlikte netleştirelim.</p><a class="button button-dark" href="/iletisim/">İletişime geçin ↗</a></div></footer>
+</main>
+<footer><div><b>BTMEDYA.</b><span>Haber · Medya · Prodüksiyon · AI LAB</span></div><nav><a href="/">Ana sayfa</a><a href="/ai-lab/">AI LAB</a><a href="/sosyal-medya/">Sosyal Medya</a><a href="/hizmetler/">Hizmetler</a><a href="/iletisim/">İletişim</a></nav><small>© 2026 BTMEDYA</small></footer>
+<script src="/olcum.js?v=20261003-2" defer></script><script src="/site-motion-v2.js?v=20261005-2" defer></script><script src="/yapay-zeka/app.js?v=20261224-1" defer></script>
+</body></html>
