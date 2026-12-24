@@ -139,6 +139,19 @@ window.BTMEDYA_TAXONOMY = {
           ]
         },
         {
+          key: "ai-ekibi",
+          label: "YAPAY ZEKA EKİBİ",
+          adminLabel: "AI EKİBİ",
+          items: [
+            {key:"ai-sosyal-medya",label:"Sosyal Medya Uzmanı",short:"İçerik planı, AI taslak ve onay akışı",href:"/yapay-zeka/#sosyal-medya",type:"service",automation:["workers-ai","client-portal"]},
+            {key:"ai-gorunurluk",label:"AI Görünürlük Uzmanı",short:"Yapay zekâ aramalarında görünürlük",href:"/yapay-zeka/#ai-gorunurluk",type:"service",automation:["ai-visibility","llms-txt"]},
+            {key:"ai-seo-blog",label:"SEO & Blog Uzmanı",short:"Arama trafiği ve blog içerikleri",href:"/yapay-zeka/#seo-blog",type:"service",automation:["workers-ai","seo-aeo"]},
+            {key:"ai-reklam",label:"Reklam Uzmanı",short:"Kampanya brifi ve reklam metni",href:"/yapay-zeka/#reklam",type:"service",automation:["client-portal"]},
+            {key:"ai-studyosu",label:"Görsel & Video Stüdyo",short:"Kreatif brief ve video senaryosu",href:"/yapay-zeka/#studyosu",type:"service",automation:["media-vault"]},
+            {key:"ai-yorum",label:"Yorum Yöneticisi",short:"Yorum ve mesaj yanıt taslakları",href:"/yapay-zeka/#yorum",type:"service",automation:["client-portal"]}
+          ]
+        },
+        {
           key: "digital-growth",
           label: "DİJİTAL BÜYÜME",
           adminLabel: "BÜYÜME",
@@ -153,6 +166,7 @@ window.BTMEDYA_TAXONOMY = {
         {
           label:"İÇERİK",
           items:[
+            {label:"Yapay Zekâ Çalışma Alanı",href:"/admin/yapay-zeka/",note:"Müşteri başına AI alanı + erişim bağlantısı"},
             {label:"Müşteri Sosyal OS",href:"/admin/musteri-sosyal/",note:"Marka stratejisi + AI içerik"},
             {label:"BTMEDYA Social OS",href:"/admin/social-os/",note:"Native hesaplar + yerel kuyruk"},
             {label:"Medya Kasası",href:"/admin/app.html",note:"R2 medya + D1 metadata"}

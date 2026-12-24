@@ -1,6 +1,7 @@
 /* BTMEDYA Agency Desk
  * Lead + multi-client workspace + content/references. D1-backed, same admin session.
  */
+import { ensurePortalTables, yeniPortalBaglantisi, portalModulleri } from './client-portal.js';
 const stages=['new','contacted','qualified','proposal','meeting','won','lost'];
 const priorities=['low','normal','high'];
 const j=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
@@ -76,7 +77,7 @@ async function clientHubApi(request,env,url){
   if(!(await session(request,oturumAnahtari(env))))return j({ok:false,error:'Yetkisiz'},401);
   if(url.pathname==='/api/client-hub/workspaces' && request.method==='GET'){
     const q=await env.DB.prepare('SELECT * FROM client_workspaces WHERE status=\'active\' ORDER BY updated_at DESC').all();
-    return j({ok:true,items:(q.results||[]).map(x=>({...x,services:jsonArray(x.services_json)}))});
+    return j({ok:true,items:(q.results||[]).map(x=>({...x,services:jsonArray(x.services_json),modules:portalModulleri(x.modules_json)}))});
   }
   if(url.pathname==='/api/client-hub/workspaces' && request.method==='POST'){
     const b=await request.json().catch(()=>({}));
@@ -96,9 +97,33 @@ async function clientHubApi(request,env,url){
     for(const[k,n]of Object.entries(map))if(k in b){fields.push(k+'=?');vals.push(clean(b[k],n));}
     for(const[k,col]of [['automation_enabled','automation_enabled'],['social_management_enabled','social_management_enabled'],['web_management_enabled','web_management_enabled'],['ads_management_enabled','ads_management_enabled'],['reference_permission','reference_permission']])if(k in b){fields.push(col+'=?');vals.push(b[k]?1:0);}
     if(Array.isArray(b.services)){fields.push('services_json=?');vals.push(JSON.stringify(b.services.slice(0,20)));}
+    if(b.modules&&typeof b.modules==='object'&&!Array.isArray(b.modules)){await ensurePortalTables(env);fields.push('modules_json=?');vals.push(JSON.stringify(portalModulleri(b.modules)));}
     if(!fields.length)return j({ok:false,error:'Değişiklik yok'},400); fields.push('updated_at=?');vals.push(new Date().toISOString(),id);
     await env.DB.prepare('UPDATE client_workspaces SET '+fields.join(',')+' WHERE id=?').bind(...vals).run(); return j({ok:true,id});
   }
+  /* Yapay Zekâ Çalışma Alanı: müşteri başına erişim bağlantısı.
+     Bağlantı yalnız bir kez gösterilir; D1'de token özeti saklanır. */
+  const portalLink=url.pathname.match(/^\/api\/client-hub\/workspace\/([^/]+)\/portal-link$/);
+  if(portalLink){
+    const clientId=portalLink[1];
+    if(!(await requireWorkspace(clientId)))return j({ok:false,error:'Müşteri çalışma alanı bulunamadı'},404);
+    await ensurePortalTables(env);
+    if(request.method==='GET'){
+      const now=new Date().toISOString();
+      const row=await env.DB.prepare('SELECT created_at,expires_at,last_used_at FROM client_portal_tokens WHERE client_id=? AND revoked_at IS NULL AND expires_at>? ORDER BY created_at DESC LIMIT 1').bind(clientId,now).first().catch(()=>null);
+      return j({ok:true,active:Boolean(row),created_at:row?.created_at||null,expires_at:row?.expires_at||null,last_used_at:row?.last_used_at||null});
+    }
+    if(request.method==='POST'){
+      const link=await yeniPortalBaglantisi(env,clientId);
+      return j({ok:true,url:'/yapay-zeka/?t='+encodeURIComponent(link.token),expires_at:link.expires_at});
+    }
+    if(request.method==='DELETE'){
+      await env.DB.prepare('UPDATE client_portal_tokens SET revoked_at=? WHERE client_id=? AND revoked_at IS NULL').bind(new Date().toISOString(),clientId).run();
+      return j({ok:true,revoked:true});
+    }
+    return j({ok:false,error:'Method not allowed'},405,{'allow':'GET,POST,DELETE'});
+  }
+
   const wsSocial=url.pathname.match(/^\/api\/client-hub\/workspace\/([^/]+)\/social$/);
   if(wsSocial){
     const clientId=wsSocial[1];

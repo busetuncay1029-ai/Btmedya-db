@@ -1,0 +1,83 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BTMEDYA • Yapay Zekâ Çalışma Alanı</title>
+<link rel="stylesheet" href="/admin/admin-menu.css?v=20261008-5"><script src="/admin/admin-menu.js?v=20261008-5" defer></script>
+<style>
+:root{color-scheme:dark;--bg:#070909;--p:#101313;--p2:#151919;--line:#292f2d;--txt:#f4f7f5;--mut:#8d9893;--lime:#d7ff4f;--blue:#76d7ff;--ok:#73e59b;--bad:#ff7770}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#17211d 0,#070909 42%);color:var(--txt);font:14px/1.5 Inter,system-ui,sans-serif}
+.wrap{max-width:1300px;margin:auto;padding:24px}
+.head{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;margin-bottom:20px;flex-wrap:wrap}
+.eyebrow{color:var(--lime);letter-spacing:.14em;font-size:11px;font-weight:800}
+.head h1{font-size:32px;margin:5px 0}.head p{color:var(--mut);margin:0;max-width:760px}
+.btn{border:1px solid var(--line);background:var(--p2);color:var(--txt);padding:10px 14px;border-radius:12px;cursor:pointer;font:inherit}
+.btn.primary{background:var(--lime);color:#071000;border-color:var(--lime);font-weight:800}
+.btn.danger{color:var(--bad);border-color:#5a2f2d}
+.grid{display:grid;grid-template-columns:300px 1fr;gap:16px}
+.panel{background:rgba(16,19,19,.94);border:1px solid var(--line);border-radius:18px;padding:16px}
+.list{display:grid;gap:8px}
+.client{width:100%;text-align:left;border:1px solid transparent;background:#0c1010;color:var(--txt);border-radius:12px;padding:12px;cursor:pointer;font:inherit}
+.client.active{border-color:#536347;background:#171d17}
+.client small{display:block;color:var(--mut);margin-top:2px}
+.mut{color:var(--mut)}.hidden{display:none}
+.field{display:grid;gap:6px;margin-bottom:10px}
+.field label{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em}
+.field input,.field textarea{width:100%;border:1px solid var(--line);background:#090c0c;color:var(--txt);padding:10px;border-radius:10px;font:inherit}
+.moduller{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 14px}
+.modul{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:11px;padding:10px;background:#0b0f0f;cursor:pointer}
+.modul input{margin-top:3px}
+.modul b{display:block;font-size:13px}.modul small{color:var(--mut);font-size:11px}
+.kutu{border:1px solid var(--line);border-radius:14px;padding:14px;background:#0b0f0f;margin-top:12px}
+.kutu h3{margin:0 0 6px;font-size:16px}
+.link{word-break:break-all;font-family:ui-monospace,monospace;background:#050808;border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px;font-size:12px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.status{padding:8px 10px;border-radius:9px;background:#151b17;color:var(--ok);display:inline-block;font-size:12px}
+.status.bad{color:var(--bad)}
+.card{border:1px solid var(--line);border-radius:14px;padding:13px;background:#0b0f0f}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.moduller{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.wrap{padding:12px}.head h1{font-size:25px}.moduller{grid-template-columns:1fr}}
+</style></head>
+<body><main class="wrap">
+<header class="head"><div><div class="eyebrow">BTMEDYA / SOSYAL &amp; DİJİTAL / YAPAY ZEKÂ</div><h1>Yapay Zekâ Çalışma Alanı</h1><p>Her müşteri için ayrı çalışma alanı: açık modülleri seçin, müşteriye özel erişim bağlantısını üretin ve paylaşın. Bağlantıyı açan müşteri <b>/yapay-zeka/</b> sayfasında kendi alanını görür; içerik taslağı üretebilir, onaylayabilir. Siz de aynı alanları kendi markanız (BTMEDYA) için kullanın.</p></div>
+<div class="toolbar"><a class="btn" href="/admin/client-hub/">Müşteri Merkezi</a><a class="btn" href="/yapay-zeka/" target="_blank" rel="noopener">Müşteri sayfası ↗</a><button class="btn primary" id="yeniAcBtn" type="button">+ Yeni müşteri alanı</button></div></header>
+<div class="grid">
+<aside class="panel"><div class="toolbar"><strong>Müşteri alanları</strong><span class="mut" id="count"></span></div><div id="clients" class="list"><div class="mut">Yükleniyor…</div></div></aside>
+<section class="panel">
+<div id="bos" class="mut">Soldan bir müşteri seçin ya da yeni bir alan açın.</div>
+<div id="alan" class="hidden">
+<h2 id="alanAd" style="margin:0 0 2px"></h2><div class="mut" id="alanAlt"></div>
+<div class="kutu"><h3>Uzman modülleri</h3><p class="mut" style="margin:0 0 6px">Müşteri alanında hangi uzmanlar açık olsun?</p><div class="moduller" id="moduller"></div><div class="toolbar"><button class="btn primary" id="kaydetBtn" type="button">Modülleri kaydet</button><span class="status" id="kaydetDurum" style="display:none">Kaydedildi</span></div></div>
+<div class="kutu"><h3>Müşteri erişim bağlantısı</h3><p class="mut" style="margin:0">Bağlantı yalnız bir kez gösterilir, bir kez açılabilir kuralı yoktur; her açılışta geçerlidir, süresi dolunca ya da iptal edilince kapanır.</p>
+<div class="toolbar"><button class="btn primary" id="linkOlusturBtn" type="button">Bağlantı oluştur</button><button class="btn danger" id="linkIptalBtn" type="button">Bağlantıyı iptal et</button></div>
+<div id="linkDurum" class="mut"></div><div id="linkKutu" class="link hidden"></div><div class="toolbar hidden" id="linkKopyalaBar"><button class="btn" id="linkKopyalaBtn" type="button">Bağlantıyı kopyala</button><a class="btn" id="linkAc" href="#" target="_blank" rel="noopener">Aç ↗</a></div></div>
+<div class="kutu"><h3>Alan bilgisi</h3><div class="field"><label>Müşteri adı</label><input id="mAd"></div><div class="field"><label>Sektör</label><input id="mSektor"></div><div class="field"><label>Web sitesi</label><input id="mWeb"></div><div class="field"><label>Marka dili</label><textarea id="mDil" rows="3"></textarea></div><div class="toolbar"><button class="btn" id="bilgiKaydetBtn" type="button">Bilgiyi kaydet</button></div></div>
+</div>
+</section></div>
+</main>
+<script>
+(function(){
+  var $=function(s){return document.querySelector(s)};
+  var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+  var MODULLER=[['social','Sosyal Medya Uzmanı','İçerik planı, AI taslak, onay'],['visibility','AI Görünürlük Uzmanı','llms.txt, yapılandırılmış veri'],['seo','SEO & Blog Uzmanı','Blog ve SEO taslakları'],['ads','Reklam Uzmanı','Kampanya ve reklam metni'],['studio','Görsel & Video Stüdyo','Kreatif ve video briefi'],['comments','Yorum Yöneticisi','Yorum yanıt taslakları']];
+  var workspaces=[],secili=null,modulDurum={};
+  function api(url,opts){return fetch(url,opts).then(function(r){return r.json().catch(function(){return {ok:false,error:'Yanıt okunamadı'}}).then(function(d){if(r.status===401){location='/admin/';throw Error('Oturum gerekli')}if(!r.ok||d.ok===false)throw Error(d.error||'İşlem başarısız');return d})})}
+  function yaz(hata){var s=$('#kaydetDurum');if(!s)return;s.style.display=hata?'none':'inline-block'}
+  function modulYaz(modules){modulDurum=modules||{};$('#moduller').innerHTML=MODULLER.map(function(m){var acik=modulDurum[m[0]]!==false;return '<label class="modul"><input type="checkbox" data-modul="'+m[0]+'"'+(acik?' checked':'')+'><span><b>'+esc(m[1])+'</b><small>'+esc(m[2])+'</small></span></label>'}).join('')}
+  function modulTopla(){var out={};document.querySelectorAll('#moduller input[data-modul]').forEach(function(i){out[i.getAttribute('data-modul')]=i.checked});return out}
+  function listYaz(){var root=$('#clients');$('#count').textContent=workspaces.length+' alan';root.innerHTML=workspaces.map(function(w){return '<button type="button" class="client'+(secili&&secili.id===w.id?' active':'')+'" data-id="'+esc(w.id)+'"><b>'+esc(w.name||'İsimsiz')+'</b><small>'+esc([w.sector,w.website_url].filter(Boolean).join(' · ')||'Çalışma alanı')+'</small></button>'}).join('')||'<div class="mut">Henüz müşteri alanı yok. "+ Yeni müşteri alanı" ile açın.</div>'}
+  function alanGoster(w){secili=w;$('#bos').classList.add('hidden');$('#alan').classList.remove('hidden');$('#alanAd').textContent=w.name||'İsimsiz';$('#alanAlt').textContent=[w.sector,w.website_url].filter(Boolean).join(' · ')||'Çalışma alanı';$('#mAd').value=w.name||'';$('#mSektor').value=w.sector||'';$('#mWeb').value=w.website_url||'';$('#mDil').value=w.brand_voice||'';modulYaz(w.modules||{});$('#linkKutu').classList.add('hidden');$('#linkKopyalaBar').classList.add('hidden');$('#linkKutu').textContent='';linkDurumu()}
+  function linkDurumu(){if(!secili)return;$('#linkDurum').textContent='Kontrol ediliyor…';api('/api/client-hub/workspace/'+encodeURIComponent(secili.id)+'/portal-link').then(function(d){if(d.active){$('#linkDurum').textContent='Etkin bağlantı var. Son geçerlilik: '+new Date(d.expires_at).toLocaleString('tr-TR')+(d.last_used_at?' · Son açılış: '+new Date(d.last_used_at).toLocaleString('tr-TR'):'')}else{$('#linkDurum').textContent='Henüz etkin erişim bağlantısı yok.'}}).catch(function(e){$('#linkDurum').textContent=e.message})}
+  function yukle(){api('/api/client-hub/workspaces').then(function(d){workspaces=d.items||[];listYaz();if(secili){var w=workspaces.filter(function(x){return x.id===secili.id})[0];if(w){alanGoster(w)}}}).catch(function(e){$('#clients').innerHTML='<div class="mut">'+esc(e.message)+'</div>'})}
+  document.addEventListener('click',function(ev){
+    var b=ev.target.closest('[data-id].client');if(b){var w=workspaces.filter(function(x){return x.id===b.getAttribute('data-id')})[0];if(w){listYaz();b.classList.add('active');alanGoster(w)}return}
+  });
+  document.getElementById('yeniAcBtn').addEventListener('click',function(){
+    var ad=prompt('Müşteri / marka adı:');if(!ad)return;var sektor=prompt('Sektör (opsiyonel):')||'';var web=prompt('Web sitesi (opsiyonel):')||'';
+    api('/api/client-hub/workspaces',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:ad,sector:sektor,website_url:web})}).then(function(){return api('/api/client-hub/workspaces')}).then(function(d){workspaces=d.items||[];var w=workspaces.filter(function(x){return x.name===ad})[0];listYaz();if(w)alanGoster(w)}).catch(function(e){alert(e.message)})
+  });
+  document.getElementById('kaydetBtn').addEventListener('click',function(){if(!secili)return;api('/api/client-hub/workspace/'+encodeURIComponent(secili.id),{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({modules:modulTopla()})}).then(function(){secili.modules=modulTopla();yaz(false);setTimeout(function(){yaz(true)},1800)}).catch(function(e){alert(e.message)})});
+  document.getElementById('bilgiKaydetBtn').addEventListener('click',function(){if(!secili)return;api('/api/client-hub/workspace/'+encodeURIComponent(secili.id),{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({name:$('#mAd').value,sector:$('#mSektor').value,website_url:$('#mWeb').value,brand_voice:$('#mDil').value})}).then(function(){return api('/api/client-hub/workspaces')}).then(function(d){workspaces=d.items||[];listYaz();var w=workspaces.filter(function(x){return x.id===secili.id})[0];if(w)alanGoster(w)}).catch(function(e){alert(e.message)})});
+  document.getElementById('linkOlusturBtn').addEventListener('click',function(){if(!secili)return;api('/api/client-hub/workspace/'+encodeURIComponent(secili.id)+'/portal-link',{method:'POST'}).then(function(d){var tam=location.origin+d.url;$('#linkKutu').textContent=tam;$('#linkKutu').classList.remove('hidden');$('#linkKopyalaBar').classList.remove('hidden');$('#linkAc').href=tam;$('#linkKutu').dataset.link=tam;$('#linkDurum').textContent='Yeni bağlantı üretildi; önceki bağlantılar iptal edildi. Son geçerlilik: '+new Date(d.expires_at).toLocaleString('tr-TR')}).catch(function(e){alert(e.message)})});
+  document.getElementById('linkKopyalaBtn').addEventListener('click',function(){var t=$('#linkKutu').textContent;if(navigator.clipboard&&t){navigator.clipboard.writeText(t).then(function(){$('#linkKopyalaBtn').textContent='Kopyalandı ✓';setTimeout(function(){$('#linkKopyalaBtn').textContent='Bağlantıyı kopyala'},1800)}).catch(function(){alert(t)})}else if(t){prompt('Bağlantıyı kopyalayın:',t)}});
+  document.getElementById('linkIptalBtn').addEventListener('click',function(){if(!secili)return;if(!confirm('Bu müşterinin etkin erişim bağlantısı iptal edilsin mi?'))return;api('/api/client-hub/workspace/'+encodeURIComponent(secili.id)+'/portal-link',{method:'DELETE'}).then(function(){$('#linkKutu').classList.add('hidden');$('#linkKopyalaBar').classList.add('hidden');$('#linkDurum').textContent='Bağlantı iptal edildi.'}).catch(function(e){alert(e.message)})});
+  yukle();
+})();
+</script>
+</body></html>
