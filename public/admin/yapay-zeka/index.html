@@ -66,7 +66,7 @@
   function linkDurumu(){if(!secili)return;$('#linkDurum').textContent='Kontrol ediliyor…';api('/api/client-hub/workspace/'+encodeURIComponent(secili.id)+'/portal-link').then(function(d){if(d.active){$('#linkDurum').textContent='Etkin bağlantı var. Son geçerlilik: '+new Date(d.expires_at).toLocaleString('tr-TR')+(d.last_used_at?' · Son açılış: '+new Date(d.last_used_at).toLocaleString('tr-TR'):'')}else{$('#linkDurum').textContent='Henüz etkin erişim bağlantısı yok.'}}).catch(function(e){$('#linkDurum').textContent=e.message})}
   function yukle(){api('/api/client-hub/workspaces').then(function(d){workspaces=d.items||[];listYaz();if(secili){var w=workspaces.filter(function(x){return x.id===secili.id})[0];if(w){alanGoster(w)}}}).catch(function(e){$('#clients').innerHTML='<div class="mut">'+esc(e.message)+'</div>'})}
   document.addEventListener('click',function(ev){
-    var b=ev.target.closest('[data-id].client');if(b){var w=workspaces.filter(function(x){return x.id===b.getAttribute('data-id')})[0];if(w){listYaz();b.classList.add('active');alanGoster(w)}return}
+    var b=ev.target.closest('.client[data-id]');if(b){var w=workspaces.filter(function(x){return x.id===b.getAttribute('data-id')})[0];if(w){secili=w;listYaz();alanGoster(w)}return}
   });
   document.getElementById('yeniAcBtn').addEventListener('click',function(){
     var ad=prompt('Müşteri / marka adı:');if(!ad)return;var sektor=prompt('Sektör (opsiyonel):')||'';var web=prompt('Web sitesi (opsiyonel):')||'';
