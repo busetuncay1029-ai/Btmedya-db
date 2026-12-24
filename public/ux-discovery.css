@@ -1,6 +1,12 @@
 @import url("/mobil-anasayfa.css") screen and (max-width:760px);
 /* Kayan kartlar 11 kategorinin tamamını gösterir; Türkiye ve Dünya'yı atlayan ikinci dizin kafa karıştırıyordu. */
 body.ana-sade main .category-directory{display:none!important}
+body.ana-sade .editorial-compass,body.ana-sade .story-lab,body.ana-sade .vitrine-status{display:none!important}
+body.ana-sade .ug-nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:720px;margin:24px auto;padding:0 14px}
+body.ana-sade .ug-nav a{display:flex;align-items:center;justify-content:center;min-height:52px;border:1px solid rgba(214,168,74,.6);border-radius:10px;color:#f4f1ea;background:#101215;font-weight:800;font-size:14px;text-align:center;text-decoration:none}
+body.ana-sade .ug-bas{padding:44px 18px 12px;border-top:2px solid #d6a84a;text-align:center;scroll-margin-top:80px}
+body.ana-sade .ug-bas h2{margin:0;color:#f4f1ea;font-size:clamp(34px,8vw,64px);line-height:1.1;text-transform:none}
+body.ana-sade .ug-bas p{margin:8px 0 0;color:#aeb8c0;font-size:15px}
 body.ana-sade .hm-kategori-anasayfa .mk-ozet{display:flex;flex-direction:column;gap:6px;padding:0 14px 16px}
 body.ana-sade .hm-kategori-anasayfa .mk-ozet b{color:var(--hm-kat-renk);font-size:12px;letter-spacing:.08em}
 body.ana-sade .hm-kategori-anasayfa .mk-ozet span{font-size:14px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
