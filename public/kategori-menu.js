@@ -17,7 +17,8 @@
     const kac=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
     // Aynı adres bir başlık içinde ikinci kez görünmez; boş kalan grup düşer.
-    const BASLIKLAR=T.paths.map(p=>{
+    const SIRA=['haber','tanitim','sosyal'];
+    const BASLIKLAR=[...T.paths].sort((a,b)=>SIRA.indexOf(a.key)-SIRA.indexOf(b.key)).map((p,n)=>{
       const gorulen=new Set();
       const gruplar=p.groups.map(g=>({
         key:g.key,ad:g.label,
