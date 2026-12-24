@@ -25,6 +25,8 @@ assert.ok(seoTargets.every(x => x === 70), `editör kategori hedefleri yalnızca
 assert.doesNotMatch(editor, /seo:8[0258]/, 'editörde eski 80/82/85/88 SEO eşiği kalmamalı');
 
 const autopilot = readFileSync(new URL('../src/autopilot.js', import.meta.url), 'utf8');
-assert.match(autopilot, /Video sosyal dağıtım için yeterli olabilir/);
-assert.match(autopilot, /media_rights:\"btmedya\"/);
+// Konuyla eşleşmeyen görsel kapak yapılmaz (#29); kategori grafiği yedeği kaldırıldı.
+assert.match(autopilot, /if\(!relevant\.length\) return null;/);
+assert.match(autopilot, /if\(!image && !video\) return null;/);
+assert.match(autopilot, /startsWith\("static\/"\) \? "btmedya" : ""/);
 console.log('EDITORIAL GUARDRAIL TESTLERİ GEÇTİ');
