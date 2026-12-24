@@ -2621,7 +2621,7 @@ export default { async scheduled(controller, env, ctx){
     const asset=await env.ASSETS.fetch(new Request(new URL('/robots.txt',url.origin)));
     if(!asset.ok) return new Response('robots.txt unavailable',{status:503,headers:{'content-type':'text/plain; charset=utf-8','cache-control':'no-store'}});
     const source=await asset.text();
-    const safe=source.split(/\\r?\\n/).filter(line=>!/^\\s*Content-Signal\\s*:/i.test(line)).join('\\n').replace(/\\n*$/,'\\n');
+    const safe=source.split(/\r?\n/).filter(line=>!/^\s*Content-Signal\s*:/i.test(line)).join('\n').replace(/\n*$/,'\n');
     const headers=new Headers(asset.headers);
     headers.delete('content-signal');
     headers.delete('content-length');
