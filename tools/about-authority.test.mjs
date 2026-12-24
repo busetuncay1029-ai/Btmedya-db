@@ -6,6 +6,7 @@ const principles=fs.readFileSync("public/yayin-ilkeleri/index.html","utf8");
 assert.match(about,/<title>Hakkımızda \| BTMEDYA Balıkesir Haber ve Medya Ajansı<\/title>/);
 assert.match(about,/"@type":"Person"/);
 assert.match(about,/"jobTitle":"Gazeteci, yapımcı ve genel yayın yönetmeni"/);
+assert.doesNotMatch(about,/busetuncay74@gmail\\.com/,"personal work email must not be exposed in public structured data");
 assert.match(about,/"alumniOf":\[\{"@type":"CollegeOrUniversity","name":"Gümüşhane Üniversitesi"/);
 assert.match(about,/<span class="kariyer-yil">2017<\/span>[\s\S]*?<h3>Balıkesir TV<\/h3>/);
 assert.match(about,/<span class="kariyer-yil">2018<\/span>[\s\S]*?<h3>Posta Gazetesi<\/h3>/);
