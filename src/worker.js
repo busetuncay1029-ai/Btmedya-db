@@ -3,6 +3,7 @@ import { BtmedyaWorkflow } from "./btmedya-workflow.js";
 import { WorkflowStatusDO } from "./workflow-status-do.js";
 import { renderNewsPage } from "./news-page.js";
 import { renderLiveHomepage } from "./homepage-live-content.js";
+import { icerikStudyosuApi } from "./icerik-studyosu.js";
 import { socialProviderStatus, metricoolConnectedNetworks } from "./social-platforms.js";
 import { ensureContentTaxonomy, normalizeContentTaxonomy, saveContentTaxonomy } from "./content-taxonomy.js";
 import { runNewsIntelligence, newsIntelligenceStatus, enrichNewsIntelligenceSources } from "./news-intelligence.js";
@@ -2554,11 +2555,21 @@ export default { async scheduled(controller, env, ctx){
         const x=await runNewsIntelligence(env,{limit:8});
         console.log("[btmedya] haber istihbarati",JSON.stringify({scanned:x.scanned,added:x.added,hot:x.hot,errors:x.errors?.length||0}));
       }else if(slot===3){
-        const x=await runAutopilot(env,{force:false,limit:2,skipRecentIntelligence:true});
-        console.log("[btmedya] autopilot",JSON.stringify({ok:x.ok,scanned:x.scanned,candidates:x.candidates,news:x.created_news,published:x.published_news,social:x.social_created,blocked:x.blocked,errors:x.error_count}));
-        // Autopilot otomatik yayınladıklarını IndexNow'a bildir.
-        const apSluglar=(x.items||[]).filter(it=>it.status==="published"&&it.slug).map(it=>it.slug);
-        if(apSluglar.length){ aramaMotoruBildir(ctx,"https://btmedya.com.tr",apSluglar); console.log("[btmedya] indexnow autopilot",apSluglar.length,"adres"); }
+        /* Workers AI'nın ücretsiz günlük nöron kotası 00:00 UTC'de yenilenir.
+           Sabah Masası 05:00 UTC'de çalışır. Gece kuşağında (00:00-05:00 UTC)
+           autopilot'un AI çağrıları bu taze kotayı tüketirse Sabah Masası hiç
+           içerik üretemiyor ve günün haberleri "ai-kota-bekleniyor"da kalıyor
+           (9 Aralık'tan beri görülen durum). Bu yüzden gece kuşağında autopilot
+           atlanır; günün AI bütçesi önce sabah masasına kalır. */
+        if(hour<5){
+          console.log("[btmedya] autopilot atlandı: sabah masası için AI bütçesi korunuyor");
+        }else{
+          const x=await runAutopilot(env,{force:false,limit:2,skipRecentIntelligence:true});
+          console.log("[btmedya] autopilot",JSON.stringify({ok:x.ok,scanned:x.scanned,candidates:x.candidates,news:x.created_news,published:x.published_news,social:x.social_created,blocked:x.blocked,errors:x.error_count}));
+          // Autopilot otomatik yayınladıklarını IndexNow'a bildir.
+          const apSluglar=(x.items||[]).filter(it=>it.status==="published"&&it.slug).map(it=>it.slug);
+          if(apSluglar.length){ aramaMotoruBildir(ctx,"https://btmedya.com.tr",apSluglar); console.log("[btmedya] indexnow autopilot",apSluglar.length,"adres"); }
+        }
       }else if(slot===4){
         const x=await autoPrepareSocialDrafts(env,3);
         if(x?.created) console.log("[btmedya] social drafts",x.created,"hazırlandı");
@@ -2786,6 +2797,9 @@ export default { async scheduled(controller, env, ctx){
     if(rDirectSocial) return rDirectSocial;
     const rSales = await salesApi(request, env, url, ctx);
     if(rSales) return audit(rSales);
+    /* Halka açık AI İçerik Stüdyosu (/icerik-studyosu/) — oturum istemez. */
+    const rStudy = await icerikStudyosuApi(request, env, url);
+    if(rStudy) return rStudy;
     const ras = await agencySupervisorApi(request, env, url);
     if(ras) return audit(ras);
 
