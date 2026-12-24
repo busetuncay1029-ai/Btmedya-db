@@ -2934,8 +2934,8 @@ export default { async scheduled(controller, env, ctx){
       const img=kare(n.cover_url || '/assets/paylasim/haberler.webp');
       return '<article class="hm-kat-sunucu-kart" data-konu="'+htmlKac(konu(n))+'">'+
         '<a class="hm-kart" data-kat="'+n._c.ana+'" href="/haberler/'+encodeURIComponent(n.slug)+'">'+
-        '<figure><img src="'+htmlKac(img)+'" alt="'+htmlKac(n.cover_url?n.title:'BTMEDYA genel haber yer tutucusu')+'" loading="lazy" decoding="async" width="600" height="450"><span class="hm-kaynak">'+htmlKac((n._arsiv?'Arşiv · ':'')+gorselEtiketi(n))+'</span></figure>'+
-        '<span class="hm-ust-bilgi"><span class="hm-kat">'+etiket(n)+'</span><time class="hm-zaman" datetime="'+htmlKac(n.published_at||'')+'">'+htmlKac(tarih(n))+'</time></span>'+
+        '<figure><img src="'+htmlKac(img)+'" alt="'+htmlKac(n.cover_url?n.title:'BTMEDYA genel haber yer tutucusu')+'" loading="lazy" decoding="async" width="600" height="450"><span class="hm-kaynak">'+htmlKac(gorselEtiketi(n))+'</span></figure>'+
+        '<span class="hm-ust-bilgi"><span class="hm-kat">'+etiket(n)+'</span>'+(n._arsiv?'<span class="hm-format">ARŞİV</span>':'')+'<time class="hm-zaman" datetime="'+htmlKac(n.published_at||'')+'">'+htmlKac(tarih(n))+'</time></span>'+
         '<h3>'+htmlKac(n.title)+'</h3><p class="hm-kat-spot">'+htmlKac(n.excerpt||'')+'</p></a></article>';
     };
     // Bölüm manşeti: en yeni haber geniş kartta, başlığı basılı tam kapakla.
