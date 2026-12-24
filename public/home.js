@@ -216,7 +216,7 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
   // Tek siniflandirma kurali: BTMEDYA_RELEVANCE (dosyanin sonunda tanimli,
   // sayfa yuklenirken esit zamanli calisir; haberler geldiginde hazirdir).
   const sinif = n => (window.BTMEDYA_RELEVANCE ? window.BTMEDYA_RELEVANCE.category(n) : 'diger');
-  const catMatch = (n, wanted) => wanted === 'all' || sinif(n) === wanted;
+  const catMatch = (n, wanted) => wanted === 'all' || (n.kategori_anahtari ? n.kategori_anahtari === wanted || (n.kategori_ikincil || []).includes(wanted) : sinif(n) === wanted);
 
   const staticReference = {
     'balikesir-in-en-kalabalik-pazari':'https://gazetemerhaba.com/balikesirin-en-kalabalik-pazari',
@@ -1288,7 +1288,7 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
  // hatta uymazsa baslik/spot metnine bakilir. Onceki surum tum metinde
  // alt dizi ariyordu: "Balikesir" gecen 61/80 haber BALIKESIR'e, "raporu"
  // icindeki "spor" yuzunden bir yapay zeka haberi SPOR'a dusuyordu.
- const CATS=[['balikesir','BALIKESİR',/\b(yerel|balikesir|altieylul|karesi|bandirma|edremit|ayvalik|burhaniye|gonen|susurluk|pazar|altyapi)\b/],['gundem','GÜNDEM',/\b(gundem|asayis|yangin|afet|guvenlik|trafik)\b/],['ekonomi','EKONOMİ',/\b(ekonomi|emlak|esnaf|tarim|ticaret|fiyat)\b/],['kultur','KÜLTÜR',/\b(kultur|zanaat|sanat|gastronomi|turizm|insan hikayesi|yasam|moda|etkinlik)\b/],['egitim','EĞİTİM',/\b(egitim|universite|okul|sinav)\b/],['saglik','SAĞLIK',/\b(saglik|beslenme|bakim|hastane)\b/],['spor','SPOR',/\b(spor|futbol|basketbol|turnuva)\b/],['teknoloji','TEKNOLOJİ / AI',/\b(yapay zeka|teknoloji|yazilim|dijital|ai)\b/]];
+ const CATS=[['balikesir','BALIKESİR',/\b(yerel|balikesir|altieylul|karesi|bandirma|edremit|ayvalik|burhaniye|gonen|susurluk|pazar|altyapi)\b/],['turkiye','TÜRKİYE',/(?!)/],['dunya','DÜNYA',/(?!)/],['gundem','GÜNDEM',/\b(gundem|asayis|yangin|afet|guvenlik|trafik)\b/],['ekonomi','EKONOMİ',/\b(ekonomi|emlak|esnaf|tarim|ticaret|fiyat)\b/],['kultur','KÜLTÜR',/\b(kultur|zanaat|sanat|gastronomi|turizm|insan hikayesi|yasam|moda|etkinlik)\b/],['yasam','YAŞAM',/(?!)/],['egitim','EĞİTİM',/\b(egitim|universite|okul|sinav)\b/],['saglik','SAĞLIK',/\b(saglik|beslenme|bakim|hastane)\b/],['spor','SPOR',/\b(spor|futbol|basketbol|turnuva)\b/],['teknoloji','TEKNOLOJİ / AI',/\b(yapay zeka|teknoloji|yazilim|dijital|ai)\b/]];
  const bul=t=>(CATS.find(x=>x[2].test(t))||[null])[0];
  // Dünya ve Yaşam yalnız editoryal kategori alanından (worker ile aynı kural).
  const cat=n=>{const k=String(n&&n.category||''),e=norm(k.split('·')[0]).trim();if(e==='dunya'||e==='yasam')return e;return bul(norm(k.split('·')[0]))||bul(norm(k))||bul(norm([n&&n.title,n&&n.excerpt].join(' ')))||'diger'};
