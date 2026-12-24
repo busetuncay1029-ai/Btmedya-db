@@ -381,6 +381,25 @@ jobs:
             curl --resolve "$host:443:$ip" -sS -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' --max-time 30 "$url"
           }
 
+          # The Worker deploy job checks the public hostname from its own runner.
+          # Verify the exact edge IP used by the smoke suite also serves this
+          # commit before asserting version-specific API fields and page markers.
+          commit_epoch="$(git log -1 --format=%ct "$GITHUB_SHA" -- src public wrangler.toml wrangler.jsonc)"
+          if [[ -z "$commit_epoch" ]]; then commit_epoch="$(git show -s --format=%ct "$GITHUB_SHA")"; fi
+          edge_deployed=0
+          for attempt in $(seq 1 18); do
+            edge_health="$(curl_url btmedya.com.tr "$HOME_IP" "https://btmedya.com.tr/api/health?edge-verify=$GITHUB_SHA-$attempt" || true)"
+            edge_version_epoch="$(node -e 'try { const x=JSON.parse(process.argv[1]||"{}"); const t=Date.parse(x?.surum?.yuklendi||""); console.log(Number.isFinite(t)?Math.floor(t/1000):0) } catch { console.log(0) }' "$edge_health")"
+            if [[ "$edge_health" == *'"ok":true'* ]] && [[ "$edge_version_epoch" -ge "$commit_epoch" ]]; then
+              echo "EDGE_PRODUCTION_VERSION_VERIFIED: $edge_version_epoch >= $commit_epoch"
+              edge_deployed=1
+              break
+            fi
+            echo "Waiting for pinned edge Worker version (attempt $attempt/18; got $edge_version_epoch, expected $commit_epoch)"
+            sleep 5
+          done
+          test "$edge_deployed" = "1"
+
           check_http() {
             local label="$1"
             local host="$2"
