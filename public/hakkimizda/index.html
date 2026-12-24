@@ -26,13 +26,25 @@
   "url":"https://btmedya.com.tr/hakkimizda/",
   "mainEntity":{
     "@type":"Organization",
+    "@id":"https://btmedya.com.tr/#organization",
     "name":"BTMEDYA",
     "url":"https://btmedya.com.tr/",
     "logo":"https://btmedya.com.tr/assets/logo/btmedya-logo-v6.png",
     "description":"Balıkesir merkezli haber, medya prodüksiyon ve yapay zekâ ajansı.",
     "areaServed":{"@type":"City","name":"Balıkesir","addressCountry":"TR"},
     "sameAs":["https://www.instagram.com/btmedyajans/","https://www.youtube.com/@BTmedyaAjans","https://www.tiktok.com/@btmedya1010"],
-    "founder":{"@type":"Person","name":"Buse Tuncay","url":"https://btmedya.com.tr/portfoy/buse-tuncay/","sameAs":["https://tr.linkedin.com/in/buse-tuncay-6b217623","https://www.instagram.com/busetuncayy10/","https://www.youtube.com/@BTmedyaAjans"]}
+    "founder":{
+      "@type":"Person",
+      "@id":"https://btmedya.com.tr/portfoy/buse-tuncay/#person",
+      "name":"Buse Tuncay",
+      "url":"https://btmedya.com.tr/portfoy/buse-tuncay/",
+      "image":"https://btmedya.com.tr/assets/media/portfoy/buse-tuncay-saha-roportaj.webp",
+      "jobTitle":"Gazeteci, yapımcı ve genel yayın yönetmeni",
+      "worksFor":{"@id":"https://btmedya.com.tr/#organization"},
+      "alumniOf":[{"@type":"CollegeOrUniversity","name":"Gümüşhane Üniversitesi"},{"@type":"CollegeOrUniversity","name":"Anadolu Üniversitesi"}],
+      "knowsAbout":["Gazetecilik","Haber yazımı ve editörlüğü","Video kurgu","Motion graphics","SEO","Sosyal medya yönetimi","Yapay zekâ destekli medya üretimi"],
+      "sameAs":["https://tr.linkedin.com/in/buse-tuncay-6b217623","https://www.instagram.com/busetuncayy10/","https://www.youtube.com/@BTmedyaAjans"]
+    }
   }
 }
 </script>
@@ -132,8 +144,12 @@
     <p class="kariyer-giris">BTMEDYA'nın kurucusu. Haber yazarlığı, grafik tasarım, sosyal medya yöneticiliği ve kameramanlık; ajansın bugün tek çatı altında yaptığı işlerin her biri önce sahada öğrenildi.</p>
     <ol class="kariyer-liste">
       <li>
-        <span class="kariyer-yil">2022</span>
-        <div><h3>Balıkesir TV</h3><small>HABER YAZARI · GRAFİK TASARIMCI</small></div>
+        <span class="kariyer-yil">2017</span>
+        <div><h3>Balıkesir TV</h3><small>MUHABİR · HABER YAZARI</small></div>
+      </li>
+      <li>
+        <span class="kariyer-yil">2018</span>
+        <div><h3>Posta Gazetesi</h3><small>GAZETECİLİK · HABER ÜRETİMİ</small></div>
       </li>
       <li>
         <span class="kariyer-yil">2021</span>
@@ -146,6 +162,14 @@
       <li>
         <span class="kariyer-yil">EĞİTİM</span>
         <div><h3>Gümüşhane Üniversitesi</h3><small>RADYO, TELEVİZYON VE SİNEMA</small></div>
+      </li>
+      <li>
+        <span class="kariyer-yil">MESLEKİ DENEYİM</span>
+        <div><h3>Medya TV</h3><small>HABER VE MEDYA ÇALIŞMALARI</small></div>
+      </li>
+      <li>
+        <span class="kariyer-yil">2024</span>
+        <div><h3>Merhaba Gazetesi</h3><small>MUHABİR · EDİTÖR</small></div>
       </li>
       <li>
         <span class="kariyer-yil">EĞİTİM</span>
@@ -163,7 +187,7 @@
 
   <!-- EKİP -->
   <div class="about-team">
-    <h2>Ekibimizi <span>tanıyın.</span></h2>
+    <h2>Üretim <span>alanlarımız.</span></h2>
     <div class="about-team-grid">
       <div class="about-team-card">
         <div class="avatar">BT</div>
@@ -173,7 +197,7 @@
       </div>
       <div class="about-team-card">
         <div class="avatar">AI</div>
-        <h3>AI Prodüksiyon Ekibi</h3>
+        <h3>AI Prodüksiyon</h3>
         <small>YAPAY ZEKÂ LAB</small>
         <p>Yapay zekâ destekli video, görsel ve içerik üretimi. Konsept geliştirmeden yayına kadar AI iş akışlarını yönetiyor.</p>
       </div>
@@ -187,6 +211,13 @@
   </div>
 
 </div>
+<section class="about-values" aria-labelledby="about-transparency-title">
+  <div class="about-value">
+    <h2 id="about-transparency-title">Yayın ve üretim ilkelerimiz</h2>
+    <p>Haberlerde kaynak, yayın tarihi ve iddia-olgu ayrımı korunur. Yapay zekâ ile üretilen görsel ve videolar gerçek çekim gibi sunulmaz; görselin niteliği açıkça etiketlenir. Düzeltme, cevap hakkı ve kaynak bildirimi talepleri editoryal kanaldan değerlendirilir.</p>
+    <p><a href="/yayin-ilkeleri/">Yayın ilkeleri ve düzeltme politikası</a> · <a href="/kunye/">Yayın künyesi</a> · <a href="/iletisim/">İletişim ve haber bildirimi</a></p>
+  </div>
+</section>
 <section class="teklif-cta-blok" aria-label="Teklif al" style="max-width:1100px;margin:56px auto;padding:28px 5vw;border-top:1px solid #2a2a2a"><p style="font-size:11px;letter-spacing:.14em;opacity:.65;margin:0 0 10px">TEKLİF</p><p style="font-size:clamp(20px,3vw,28px);line-height:1.3;margin:0 0 18px">Birlikte çalışmak için projenizi anlatın.</p><a href="/teklif-al/?kaynak=/hakkimizda/" style="display:inline-flex;align-items:center;min-height:48px;padding:0 22px;background:#d9ff3f;color:#050505;font-weight:800;text-decoration:none">TEKLİF AL ↗</a></section></main>
 <footer class="final-footer">
   <div class="footer-brand">
