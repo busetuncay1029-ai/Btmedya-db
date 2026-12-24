@@ -4,14 +4,10 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "17 5 * * *"
-  push:
+  workflow_run:
+    workflows: ["BTMEDYA Production Verify"]
+    types: [completed]
     branches: [main]
-    paths:
-      - "public/**"
-      - "src/**"
-      - "wrangler.toml"
-      - "tools/seo-health.mjs"
-      - ".github/workflows/seo-health.yml"
 
 permissions:
   contents: read
@@ -22,6 +18,7 @@ concurrency:
 
 jobs:
   live-seo-smoke:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     name: Check live SEO surfaces
     runs-on: ubuntu-latest
     timeout-minutes: 5
