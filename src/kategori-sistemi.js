@@ -115,6 +115,27 @@ export function kategoriNormal(s) {
     .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
 }
 
+/** Separate genuinely current articles from historical archive entries.
+ * Future-dated records are excluded from both lists until their publish time.
+ */
+export function haberleriGuncellikteAyir(haberler, {
+  now = Date.now(),
+  maxAgeMs = 14 * 24 * 60 * 60 * 1000,
+  futureToleranceMs = 5 * 60 * 1000
+} = {}) {
+  const current = [];
+  const archive = [];
+  const future = [];
+  for (const haber of Array.isArray(haberler) ? haberler : []) {
+    const ts = Date.parse(String(haber?.published_at || ""));
+    if (!Number.isFinite(ts)) continue;
+    if (ts > now + futureToleranceMs) future.push(haber);
+    else if (now - ts <= maxAgeMs) current.push(haber);
+    else archive.push(haber);
+  }
+  return { current, archive, future };
+}
+
 export function kategoriBul(anahtar) {
   return KATEGORI_MAP[anahtar] || null;
 }
