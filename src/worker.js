@@ -2614,25 +2614,6 @@ export default { async scheduled(controller, env, ctx){
     return Response.redirect(url.toString(), 301);
   }
 
-  // Robots directives must never contain the non-standard Content-Signal line.
-  // Sanitize the static asset at the edge as a last-resort guard against stale
-  // deployments or an accidental directive reappearing in the build output.
-  if(url.pathname==='/robots.txt' && (request.method==='GET'||request.method==='HEAD')){
-    const asset=await env.ASSETS.fetch(new Request(new URL('/robots.txt',url.origin)));
-    if(!asset.ok) return new Response('robots.txt unavailable',{status:503,headers:{'content-type':'text/plain; charset=utf-8','cache-control':'no-store'}});
-    const source=await asset.text();
-    const safe=source.split(/\r?\n/).filter(line=>!/^\s*Content-Signal\s*:/i.test(line)).join('\n').replace(/\n*$/,'\n');
-    const headers=new Headers(asset.headers);
-    headers.delete('content-signal');
-    headers.delete('content-length');
-    headers.delete('etag');
-    headers.delete('last-modified');
-    headers.set('content-type','text/plain; charset=utf-8');
-    headers.set('cache-control','public, max-age=300, s-maxage=300');
-    for(const [key,value] of Object.entries(guvenlikBasliklari('/robots.txt'))) headers.set(key,value);
-    return new Response(request.method==='HEAD'?null:safe,{status:200,headers});
-  }
-
   // Admin alt sayfaları doğrudan URL ile erişilebilir olmamalı. Giriş ekranı
   // (/admin/) açık kalır; gerçek yönetim alt yolları imzalı oturum olmadan
   // giriş ekranına döner. API'ler ayrıca kendi session kontrollerini uygular.

@@ -432,11 +432,164 @@ jobs:
           check_http "robots" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr/robots.txt" "200"
           robots_body="$(curl_url btmedya.com.tr "$HOME_IP" https://btmedya.com.tr/robots.txt)"
           if grep -Eiq '^[[:space:]]*Content-Signal[[:space:]]*:' <<<"$robots_body"; then
-            echo "SMOKE robots: unsupported Content-Signal directive still present in live response."
-            exit 1
+            if ! grep -Eiq '^[[:space:]]*Content-Signal:[[:space:]]*search=yes,[[:space:]]*ai-train=no,[[:space:]]*use=reference[[:space:]]*
+          check_http "sitemap" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr/sitemap.xml" "200"
+          check_http "news-sitemap" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr/news-sitemap.xml" "200"
+          check_http "rss" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr/rss.xml" "200"
+          check_http "security" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr/.well-known/security.txt" "200"
+
+          health="$(curl_url btmedya.com.tr "$HOME_IP" https://btmedya.com.tr/api/health)"
+          echo "SMOKE health: $health"
+          echo "$health" | grep -q '"ok":true'
+          echo "$health" | grep -q '"cms":true'
+          echo "$health" | grep -q '"r2":true'
+          # D1 schema probing is intentionally deferred from health to the
+          # read-only control-plane audit to protect the free D1 quota.
+          echo "$health" | grep -q '"mediaSchema":{"ok":null'
+
+          media="$(curl_url btmedya.com.tr "$HOME_IP" https://btmedya.com.tr/api/public/media)"
+          echo "SMOKE media: ${media:0:700}"
+          echo "$media" | grep -q '"items"'
+          echo "$media" | grep -q '"generated_at"'
+          echo "$media" | grep -q '"source"'
+          if [[ "$(jq -r '.degraded // false' <<<"$media")" == "true" ]]; then
+            media_source="$(jq -r '.source // ""' <<<"$media")"
+            media_count="$(jq -r '.items | length' <<<"$media")"
+            media_warning="$(jq -r '.warning // ""' <<<"$media")"
+            # D1 free-tier 7500 kotası dolduğunda endpoint gerçek R2 nesneleri
+            # + GitHub statik manifest ile kontrollü salt-okur fallback sunar.
+            # Fallback boşsa veya başka bir hata varsa smoke kırmızı kalır.
+            if [[ "$media_source" == *"r2"* || "$media_source" == "github-static" ]] &&
+               [[ "$media_count" -gt 0 ]] &&
+               [[ "$media_warning" == *"D1 medya metadata katmanı okunamadı"* ]]; then
+              echo "SMOKE media: D1 metadata kota nedeniyle geçici olarak okunamıyor; $media_count doğrulanmış R2/statik öğe sunuluyor."
+            else
+              echo "SMOKE media: degraded fallback is empty or not the expected D1 read-quota fallback."
+              exit 1
+            fi
+          fi
+
+          social="$(curl_url btmedya.com.tr "$HOME_IP" https://btmedya.com.tr/api/public/social-feed)"
+          echo "SMOKE social: ${social:0:700}"
+          echo "$social" | grep -q '"items"'
+          echo "$social" | grep -q '"profiles"'
+          echo "$social" | grep -q '"live_connections"'
+
+          admin_api="$(curl --resolve "btmedya.com.tr:443:$HOME_IP" -sS -o /dev/null -w "%{http_code}" --max-time 30 https://btmedya.com.tr/api/admin/control-center)"
+          echo "SMOKE admin API without session: HTTP $admin_api (expected 401)"
+          test "$admin_api" = "401"
+
+          www_status="$(curl --resolve "www.btmedya.com.tr:443:$WWW_IP" -sS -o /dev/null -w "%{http_code}" --max-time 30 https://www.btmedya.com.tr/)"
+          echo "SMOKE www: HTTP $www_status (expected 301)"
+          test "$www_status" = "301"
+
+          news_live="$(curl_url btmedya.com.tr "$HOME_IP" 'https://btmedya.com.tr/api/news?limit=1')"
+          echo "SMOKE news API: ${news_live:0:700}"
+          news_source="$(jq -r '.source // ""' <<<"$news_live")"
+          news_slug="$(jq -r '.items[0].slug // empty' <<<"$news_live")"
+          news_cover="$(jq -r '.items[0].cover_url // ""' <<<"$news_live")"
+          news_cover_credit="$(jq -r '.items[0].cover_credit // ""' <<<"$news_live")"
+          echo "SMOKE news cover: $news_cover | $news_cover_credit"
+          test -n "$news_slug"
+          news_covers="$(curl_url btmedya.com.tr "$HOME_IP" 'https://btmedya.com.tr/api/news?limit=20')"
+          for cover_slug in \
+            "ulastirma-aginda-kis-mesaisi-4-bin-124-personel-demir-yollarinda" \
+            "turkiye-nin-dis-hat-ucus-noktasi-sayisi-356-ya-ulasti" \
+            "turkiye-deki-havalimanlarinda-11-ayda-234-milyon-674-bin-455-yolcu-agirlandi" \
+            "istanbul-havalimani-7-52-milyon-yolcuyla-avrupa-nin-en-yogun-havalimani-oldu" \
+            "halkali-ispartakule-demir-yolu-hattinda-ilk-ray-kaynagi-yapildi"; do
+            cover_row="$(jq -c --arg slug "$cover_slug" '.items[] | select(.slug==$slug)' <<<"$news_covers")"
+            test -n "$cover_row"
+            actual_cover="$(jq -r '.cover_url // ""' <<<"$cover_row")"
+            actual_credit="$(jq -r '.cover_credit // ""' <<<"$cover_row")"
+            expected_cover="/assets/haber-kapak/$cover_slug.webp"
+            echo "SMOKE cover $cover_slug: $actual_cover | $actual_credit"
+            test "$actual_cover" = "$expected_cover"
+            [[ "$actual_credit" == *"BTMEDYA özgün editoryal grafik"* ]]
+          done
+          case "$news_source" in
+            d1|d1+static-archive|kv)
+              echo "SMOKE news: live D1-backed source is available ($news_source)"
+              home="$(curl_url btmedya.com.tr "$HOME_IP" https://btmedya.com.tr/)"
+              if [[ "$home" != *"$news_slug"* ]]; then
+                echo "SMOKE homepage is missing latest D1 story slug: $news_slug"
+                exit 1
+              fi
+              for home_cover_slug in \
+                "ulastirma-aginda-kis-mesaisi-4-bin-124-personel-demir-yollarinda" \
+                "turkiye-nin-dis-hat-ucus-noktasi-sayisi-356-ya-ulasti" \
+                "turkiye-deki-havalimanlarinda-11-ayda-234-milyon-674-bin-455-yolcu-agirlandi" \
+                "istanbul-havalimani-7-52-milyon-yolcuyla-avrupa-nin-en-yogun-havalimani-oldu" \
+                "halkali-ispartakule-demir-yolu-hattinda-ilk-ray-kaynagi-yapildi"; do
+                expected_home_cover="/assets/haber-kapak/$home_cover_slug.webp"
+                if [[ "$home" != *"$expected_home_cover"* ]]; then
+                  echo "SMOKE homepage cover mismatch: $home_cover_slug expected $expected_home_cover"
+                  exit 1
+                fi
+              done
+              echo "SMOKE homepage: all five story-specific BTMEDYA covers are rendered"
+              ;;
+            static-archive|kv-stale|kv-snapshot)
+              # D1 free-tier row-read exhaustion is transient; the last-good KV snapshot is a valid public source.
+              if [[ "$news_source" == "kv-snapshot" ]]; then
+                news_snapshot_at="$(jq -r '.snapshot_at // ""' <<<"$news_live")"
+                test -n "$news_snapshot_at"
+                echo "SMOKE news: last-good KV snapshot is available ($news_snapshot_at)"
+              fi
+              # D1 free-tier row-read exhaustion is transient. Public news may
+              # use the static archive or a last-good KV snapshot until reset.
+              echo "SMOKE news: D1 quota fallback is active ($news_source); last-good story returned $news_slug"
+              ;;
+            *)
+              echo "SMOKE news: unexpected source '$news_source'"
+              exit 1
+              ;;
+          esac
+          home_type="$(curl --resolve "btmedya.com.tr:443:$HOME_IP" -sS -o /dev/null -w "%{content_type}" --max-time 30 https://btmedya.com.tr/)"
+          echo "SMOKE home content-type: $home_type"
+          echo "$home_type" | grep -qi "^text/html"
+          # Verify stable newsroom/navigation markers rather than a dated
+          # revision string, a specific video cache-buster, or social profile URLs.
+          # The Worker deployment is completed before verification; the
+          # retry loop allows the edge cache to converge without hiding a bad page.
+          live_markers=(
+            'Bölümünü seç'
+            'HABER'
+            'SOSYAL MEDYA'
+            'PRODÜKSİYON'
+            'href="/haberler/"'
+            'href="/sosyal-medya/"'
+            'href="/video-produksiyon/"'
+          )
+
+          live_ok=0
+          for attempt in $(seq 1 8); do
+            home="$(curl_url btmedya.com.tr "$HOME_IP" https://btmedya.com.tr/)"
+            missing=0
+            for marker in "${live_markers[@]}"; do
+              if [[ "$home" != *"$marker"* ]]; then
+                missing=1
+                echo "SMOKE home marker pending (attempt $attempt): $marker"
+              else
+                echo "SMOKE home marker OK: $marker"
+              fi
+            done
+            if [ "$missing" -eq 0 ]; then
+              live_ok=1
+              break
+            fi
+            sleep 15
+          done
+
+          test "$live_ok" = "1"
+ <<<"$robots_body"; then
+              echo "SMOKE robots: unexpected Cloudflare-managed Content-Signal policy."
+              exit 1
+            fi
+            echo "SMOKE robots: expected Cloudflare-managed Content-Signal policy retained."
           fi
           grep -Eiq '^Sitemap:[[:space:]]*https://btmedya\.com\.tr/sitemap\.xml' <<<"$robots_body"
-          echo "SMOKE robots: no unsupported directives; canonical sitemap declared."
+          echo "SMOKE robots: canonical sitemap declared."
           check_http "sitemap" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr/sitemap.xml" "200"
           check_http "news-sitemap" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr/news-sitemap.xml" "200"
           check_http "rss" "btmedya.com.tr" "$HOME_IP" "https://btmedya.com.tr/rss.xml" "200"
