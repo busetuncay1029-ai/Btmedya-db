@@ -37,5 +37,5 @@
   betik.onload = function () {
     if (window.beTracker) window.beTracker.t({ hash: 'c8e19cd28971fcef340713b1f1b81555' });
   };
-  document.head.appendChild(betik);
+  /* Metricool devre dışı (24 Aralık 2026): betik sayfaya eklenmiyor. */
 })();

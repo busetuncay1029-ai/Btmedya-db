@@ -1,7 +1,6 @@
 /* Yalnız telefonda: kayan kategori kartlarına yayımdaki haber sayısı ve son başlık eklenir.
    Veri gelmezse kartlar olduğu gibi kalır. */
 (()=>{
-  if(!matchMedia('(max-width:760px)').matches)return;
   const root=document.querySelector('.hm-kategori-anasayfa .hm-kategori-grid');
   if(!root)return;
   const zaman=n=>Date.parse(n.original_date||n.published_at||'')||0;

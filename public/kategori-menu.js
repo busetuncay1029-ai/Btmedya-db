@@ -17,14 +17,15 @@
     const kac=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
     // Aynı adres bir başlık içinde ikinci kez görünmez; boş kalan grup düşer.
-    const BASLIKLAR=T.paths.map(p=>{
+    const SIRA=['haber','tanitim','sosyal'];
+    const BASLIKLAR=[...T.paths].sort((a,b)=>SIRA.indexOf(a.key)-SIRA.indexOf(b.key)).map((p,n)=>{
       const gorulen=new Set();
       const gruplar=p.groups.map(g=>({
         key:g.key,ad:g.label,
         ogeler:g.items.filter(i=>{const k=i.href.split('#')[0];if(gorulen.has(i.href)||gorulen.has(k)&&!i.href.includes('#'))return false;gorulen.add(i.href);return true;})
           .map(i=>({ad:i.label,kisa:i.short||'',href:i.href}))
       })).filter(g=>g.ogeler.length);
-      return {key:p.key,no:p.number||'',ad:p.label,ozet:p.description,gruplar};
+      return {key:p.key,no:'0'+(n+1),ad:p.label,ozet:p.description,gruplar};
     });
     window.btKategoriler=BASLIKLAR;
 
@@ -235,7 +236,7 @@
 
   if(window.BTMEDYA_TAXONOMY) boot();
   else{
-    const s=document.createElement('script');s.src='/data/btmedya-taxonomy.js?v=20261011-2';
+    const s=document.createElement('script');s.src='/data/btmedya-taxonomy.js?v=20261224-1';
     s.onload=boot;s.onerror=()=>console.error('BTMEDYA taxonomy yüklenemedi');document.head.appendChild(s);
   }
 })();

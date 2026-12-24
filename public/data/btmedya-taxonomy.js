@@ -45,18 +45,11 @@ window.BTMEDYA_TAXONOMY = {
         },
         {
           key: "haber-bul",
-          label: "HABERİ BUL",
+          label: "KONULAR",
           adminLabel: "EDİTORYAL",
           items: [
             {key:"turkiye",label:"Türkiye",short:"Ulusal gündem",href:"/haberler/turkiye/",type:"news",automation:["news-intelligence","seo-aeo"]},
-            {key:"dunya",label:"Dünya",short:"Uluslararası gelişmeler",href:"/haberler/dunya/",type:"news",automation:["news-intelligence","seo-aeo"]}
-          ]
-        },
-        {
-          key: "topic",
-          label: "KONU",
-          adminLabel: "KONU",
-          items: [
+            {key:"dunya",label:"Dünya",short:"Uluslararası gelişmeler",href:"/haberler/dunya/",type:"news",automation:["news-intelligence","seo-aeo"]},
             {key:"gundem",label:"Gündem",short:"Güncel olaylar ve kamu",href:"/haberler/gundem/",type:"news",automation:["news-intelligence","source-desk","seo-aeo"]},
             {key:"ekonomi",label:"Ekonomi",short:"Para, piyasa ve iş dünyası",href:"/haberler/ekonomi/",type:"news",automation:["news-intelligence","source-desk","seo-aeo"]},
             {key:"egitim",label:"Eğitim",short:"Okul, üniversite ve sınav",href:"/haberler/egitim/",type:"news",automation:["source-desk","seo-aeo"]},
@@ -69,7 +62,7 @@ window.BTMEDYA_TAXONOMY = {
         },
         {
           key: "derinles",
-          label: "DERİNLEŞTİR",
+          label: "PROGRAM VE DOSYALAR",
           adminLabel: "ÖZEL ÜRETİM",
           items: [
             {key:"roportaj",label:"Röportaj",short:"Soru-cevap ve saha görüşmesi",href:"/halk-roportaji/",type:"editorial",automation:["source-desk","ai-editor","seo-aeo"]},
