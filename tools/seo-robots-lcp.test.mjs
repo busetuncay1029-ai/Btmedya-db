@@ -15,6 +15,7 @@ assert.doesNotMatch(worker,/if\(url\.pathname===['"]\/robots\.txt['"]/,"do not o
 assert.ok(deploy.includes("jq -r '.degraded // false'"),"production smoke must inspect the top-level degraded flag, not nested media metadata");
 assert.ok(deploy.includes("expected Cloudflare-managed Content-Signal policy retained."),"production smoke must preserve the intended Cloudflare content-signals policy");
 const robotsSmoke=deploy.slice(deploy.indexOf("robots_body="),deploy.indexOf('check_http "sitemap"'));
+assert.doesNotMatch(deploy,/^\s+<<<"\$robots_body"; then/m,"no orphaned robots shell continuation may escape the run block");
 assert.match(robotsSmoke,/if grep -Eiq "Content-Signal:"/,"robots smoke must inspect Cloudflare's managed policy");
 assert.match(robotsSmoke,/else[\s\S]*exit 1/,"robots smoke must reject unexpected Content-Signal values");
 assert.match(robotsSmoke,/fi[\s\S]*canonical sitemap declared/,"robots smoke block must close and validate the canonical sitemap");
