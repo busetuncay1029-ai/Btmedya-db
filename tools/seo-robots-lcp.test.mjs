@@ -28,6 +28,11 @@ assert.doesNotMatch(video,/\sposter=/,"avoid downloading the desktop poster befo
 assert.match(home,/rel="preload" as="image" href="\/assets\/media\/web\/btmedya-giris-v8-dikey-poster\.jpg[^"]*" media="\(max-aspect-ratio:4\/5\)" fetchpriority="high"/,"mobile poster must be preloaded with high priority");
 assert.match(home,/rel="preload" as="image" href="\/assets\/media\/web\/btmedya-giris-v7-ses-genis-poster\.jpg[^"]*" media="\(min-aspect-ratio:4\/5\)" fetchpriority="high"/,"desktop poster must be preloaded with high priority");
 
+assert.match(intro,/webmDestekli&&webm\?webm:mp4/,"WebM-capable browsers must receive the smaller WebM video before MP4 fallback");
+assert.match(home,/data-dikey-webm="\/assets\/media\/web\/btmedya-giris-v8-dikey\.webm/,"mobile intro must point to the compressed v8 WebM asset");
+const mobileWebmBytes=fs.statSync("public/assets/media/web/btmedya-giris-v8-dikey.webm").size;
+const mobileMp4Bytes=fs.statSync("public/assets/media/web/btmedya-giris-v8-dikey.mp4").size;
+assert.ok(mobileWebmBytes<mobileMp4Bytes*0.5,"mobile WebM should be at least 50% smaller than MP4");
 assert.match(intro,/baglanti\.saveData/,"intro must respect the browser data-saver preference");
 assert.match(intro,/slow-2g\|2g/,"intro must avoid multi-megabyte downloads on 2G");
 const skipAt=intro.indexOf("if(dusukAg){bitir();return;}");
