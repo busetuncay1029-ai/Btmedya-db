@@ -12,6 +12,7 @@
   const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const videos={
     balikesir:{src:'/assets/sosyal/balikesir-in-en-kalabalik-pazari-dikey.mp4',label:'GERÇEK VİDEO · YAYINLANMIŞ'},
+    yasam:{src:'/assets/sosyal/balikesir-pazarinda-canli-helva-sovu-dikey.mp4',label:'GERÇEK VİDEO · YAYINLANMIŞ'},
     kultur:{src:'/assets/sosyal/el-emegi-yorganlar-artik-isitmiyor-dikey.mp4',label:'GERÇEK VİDEO · YAYINLANMIŞ'}
   };
   const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
