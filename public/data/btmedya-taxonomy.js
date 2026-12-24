@@ -62,7 +62,7 @@ window.BTMEDYA_TAXONOMY = {
         },
         {
           key: "derinles",
-          label: "DERİNLEŞTİR",
+          label: "PROGRAM VE DOSYALAR",
           adminLabel: "ÖZEL ÜRETİM",
           items: [
             {key:"roportaj",label:"Röportaj",short:"Soru-cevap ve saha görüşmesi",href:"/halk-roportaji/",type:"editorial",automation:["source-desk","ai-editor","seo-aeo"]},
