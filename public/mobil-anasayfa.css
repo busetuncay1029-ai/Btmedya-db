@@ -26,6 +26,13 @@
   body.ana-sade footer nav a{display:inline-flex;align-items:center;min-height:44px}
   body.ana-sade .mobile-category-rail a{min-height:44px;display:inline-flex;align-items:center}
 
+  /* Kayan kategori kartları: taslaktaki sayı, son başlık ve tarih. */
+  body.ana-sade .hm-kategori-anasayfa .hm-kategori-aciklama{display:none}
+  body.ana-sade .hm-kategori-anasayfa .mk-ozet{display:flex;flex-direction:column;gap:6px;padding:0 14px 16px}
+  body.ana-sade .hm-kategori-anasayfa .mk-ozet b{color:var(--hm-kat-renk);font-size:12px;letter-spacing:.08em}
+  body.ana-sade .hm-kategori-anasayfa .mk-ozet span{font-size:14px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  body.ana-sade .hm-kategori-anasayfa .mk-ozet small{opacity:.65}
+
   /* Arama düğmesi alt menünün üstüne biniyordu. */
   body.ana-sade .bt-ux-trigger{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 }
