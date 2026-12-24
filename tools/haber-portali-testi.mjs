@@ -177,7 +177,7 @@ const workerSource=readFileSync('src/worker.js','utf8');
 assert.match(workerSource, /baskaHabereAit/, 'başka haberin kapak dosyası eşleşme hatası algılanmalı');
 assert.ok(workerSource.includes("instr(lower(cover_url),'/assets/haber-kapak/')>0"), 'yönetim paneli yanlış haber kapağını sorun filtresinde göstermeli');
 const taxonomySource=readFileSync('src/kategori-sistemi.js','utf8');
-assert.match(taxonomySource,/maxAgeMs = 14 \\* 24 \\* 60 \\* 60 \\* 1000/,'shared category classifier must preserve the 14-day current-news window');
+assert.match(taxonomySource,/maxAgeMs = 14 \* 24 \* 60 \* 60 \* 1000/,'shared category classifier must preserve the 14-day current-news window');
 assert.match(workerSource,/haberleriGuncellikteAyir/,'server category pages must use the shared current/archive classifier');
 assert.match(workerSource,/news:category-index:v1:last-good/,'category page D1 quota fallback must use a cached last-good index');
 assert.match(workerSource,/Kapak bekliyor · genel yer tutucu/,'category pages must label unverified generic covers');
