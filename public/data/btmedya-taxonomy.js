@@ -45,7 +45,7 @@ window.BTMEDYA_TAXONOMY = {
         },
         {
           key: "haber-bul",
-          label: "HABERİ BUL",
+          label: "KONULAR",
           adminLabel: "EDİTORYAL",
           items: [
             {key:"turkiye",label:"Türkiye",short:"Ulusal gündem",href:"/haberler/turkiye/",type:"news",automation:["news-intelligence","seo-aeo"]},
