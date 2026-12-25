@@ -11,6 +11,10 @@ import { ensureNewsSourcePublicationSchema } from "./news-quality.js";
  */
 // Balıkesir yerel keşif hattı: resmî kaynaklar ayrı, bağımsız yerel yayınlar competitor olarak sınıflandırılır.
 const FEEDS = [
+  // Resmî kurum akışları: RSS/sitemap vermeyen Balıkesir kurumlarının habersayfaları
+  // güvenli HTML liste olarak taranır; tarih ve metin makale sayfasından doğrulanır.
+  {id:'balikesir-belediye', name:'Balıkesir Büyükşehir Belediyesi', url:'https://balikesir.bel.tr/haberler', type:'html', pathPrefix:'/haberler/', category:'Yerel', tier:'official'},
+  {id:'balikesir-universite', name:'Balıkesir Üniversitesi', url:'https://balikesir.edu.tr/', type:'html', pathPrefix:'/haberler/', category:'Eğitim', tier:'official'},
   {id:'google-balikesir', name:'Google News / Balıkesir', url:'https://news.google.com/rss/search?q=Bal%C4%B1kesir&hl=tr&gl=TR&ceid=TR:tr', category:'Yerel', tier:'discovery'},
   {id:'balikesir-haber-tv', name:'Balıkesir Haber TV / Tüm Haberler', url:'https://www.balikesirhabertv.com/rss/', category:'Yerel', tier:'competitor'},
   {id:'google-balikesir-ilceleri', name:'Google News / Balıkesir ilçeleri', url:'https://news.google.com/rss/search?q=Bal%C4%B1kesir%20OR%20Burhaniye%20OR%20Band%C4%B1rma%20OR%20Edremit%20OR%20Ayval%C4%B1k%20OR%20Karesi%20OR%20Alt%C4%B1eyl%C3%BCl%20OR%20S%C4%B1nd%C4%B1rg%C4%B1%20OR%20Susurluk%20OR%20G%C3%B6nen%20OR%20Manyas%20OR%20Erdek%20OR%20G%C3%B6me%C3%A7%20OR%20Havran%20OR%20%C4%B0vrindi%20OR%20Bigadi%C3%A7%20OR%20Balya%20OR%20Dursunbey%20OR%20Kepsut%20OR%20Marmara&hl=tr&gl=TR&ceid=TR:tr', category:'Yerel', tier:'discovery'},
@@ -29,11 +33,7 @@ const FEEDS = [
   {id:'trt-ekonomi', name:'TRT Haber / Ekonomi', url:'https://www.trthaber.com/ekonomi_articles.rss', category:'Ekonomi', tier:'publisher'},
   {id:'trt-teknoloji', name:'TRT Haber / Bilim Teknoloji', url:'https://www.trthaber.com/bilim_teknoloji_articles.rss', category:'Yapay Zekâ', tier:'publisher'},
   {id:'aa-ekonomi', name:'AA / Ekonomi', url:'https://www.aa.com.tr/tr/rss/default?cat=ekonomi', category:'Ekonomi', tier:'publisher'},
-  {id:'aa-teknoloji', name:'AA / Bilim Teknoloji', url:'https://www.aa.com.tr/tr/rss/default?cat=bilim-teknoloji', category:'Yapay Zekâ', tier:'publisher'},
-  // Resmî kurum akışları: RSS/sitemap vermeyen Balıkesir kurumlarının habersayfaları
-  // güvenli HTML liste olarak taranır; tarih ve metin makale sayfasından doğrulanır.
-  {id:'balikesir-belediye', name:'Balıkesir Büyükşehir Belediyesi', url:'https://balikesir.bel.tr/haberler', type:'html', pathPrefix:'/haberler/', category:'Yerel', tier:'official'},
-  {id:'balikesir-universite', name:'Balıkesir Üniversitesi', url:'https://balikesir.edu.tr/', type:'html', pathPrefix:'/haberler/', category:'Eğitim', tier:'official'}
+  {id:'aa-teknoloji', name:'AA / Bilim Teknoloji', url:'https://www.aa.com.tr/tr/rss/default?cat=bilim-teknoloji', category:'Yapay Zekâ', tier:'publisher'}
 ];
 
 const HASSAS = /\b(siyaset|secim|milletvekili|parti|tutuklan\w*|gozalti\w*|sorusturma\w*|iddianame|sanik|cinayet|oldur\w*|silahli|taciz|istismar|intihar|teror\w*|casus\w*|olu|olum|yarali|yaralan\w*)\b/i;
