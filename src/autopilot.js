@@ -582,9 +582,14 @@ async function createSocialDraft(env,news,media,policy,runId){
     const direct=await queueAutopilotSocial(env,{
       title:String(news.title||"").slice(0,240),body,mediaKey,
       sourceSlug:String(news.slug||""),networks:directNetworks,
-      // Haber otomasyonu kişisel/kurumsal BTMEDYA hesabına değil, doğrulanmış
-      // haber yayın hesaplarına (Facebook BThaber + Instagram bthaber10) gider.
-      workspace_type:"agency",workspace_id:"btmedya-haber"
+      // Kullanıcının önceki açık hedef düzeltmesi: BThaber değil BTMEDYA.
+      // Facebook BTmedya sayfası ve doğrulanmış busetuncayy10 Instagram bağlantısı
+      // dışındaki BThaber/kişisel bağlantılar bu otomatik haber hattına dahil edilmez.
+      workspace_type:"agency",
+      targetConnections:[
+        {provider:"facebook",external_id:"575215109000565",workspace_id:"btmedya"},
+        {provider:"instagram",external_id:"17841408084433281",workspace_id:"buse-tuncay"}
+      ]
     }).catch(e=>({ok:false,connected:false,queued:0,reason:String(e?.message||e).slice(0,300)}));
     if(direct?.created&&direct.queued){
       await log(env,runId,"social-create",direct.items?.[0]?.id||news.slug,"planlandi","Cloudflare doğrudan yayın kuyruğu",{

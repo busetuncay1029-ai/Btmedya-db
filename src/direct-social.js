@@ -22,6 +22,21 @@ const BTMEDYA_SOCIAL_PROVIDERS={
   whatsapp:{label:"WhatsApp",mode:"cloud",connect:"meta-whatsapp",requirement:"Meta Business + WhatsApp Business Account",publishing:false}
 };
 
+export function buildDirectSocialTargetFilter(targetConnections=[]){
+  const targets=(Array.isArray(targetConnections)?targetConnections:[])
+    .map(x=>({
+      provider:String(x?.provider||"").toLowerCase(),
+      external_id:String(x?.external_id||"").trim(),
+      workspace_id:String(x?.workspace_id||"").trim()
+    }))
+    .filter(x=>providers.has(x.provider)&&x.external_id&&x.workspace_id);
+  if(!targets.length)return {sql:"",params:[]};
+  return {
+    sql:" AND ("+targets.map(()=>"(c.provider=? AND c.external_id=? AND c.workspace_id=?)").join(" OR ")+")",
+    params:targets.flatMap(x=>[x.provider,x.external_id,x.workspace_id])
+  };
+}
+
 const j=(d,s=200,h={})=>new Response(JSON.stringify(d),{
   status:s,
   headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store",...h}
@@ -511,7 +526,7 @@ async function sonrakiDogruYuva(env, simdi=Date.now()){
 
 export async function queueAutopilotSocial(env,{
   title="",body="",mediaKey="",sourceSlug="",networks=[],
-  workspace_type="agency",workspace_id="btmedya-haber"
+  workspace_type="agency",workspace_id="btmedya-haber",targetConnections=[]
 }={}){
   if(!env.DB) return {ok:false,connected:false,queued:0,reason:"D1 bağlantısı yok"};
   await ensureNewsSourcePublicationSchema(env);
@@ -520,8 +535,15 @@ export async function queueAutopilotSocial(env,{
   const allowed=new Set(["facebook","instagram","tiktok","youtube","x"]);
   const selected=[...new Set((Array.isArray(networks)?networks:[]).map(x=>String(x||"").toLowerCase()).filter(x=>allowed.has(x)))];
   if(!selected.length) return {ok:false,connected:false,queued:0,reason:"Yayın platformu seçilmedi"};
+  const targets=Array.isArray(targetConnections)?targetConnections:[];
+  const targetFilter=buildDirectSocialTargetFilter(targets);
+  const workspaceIds=targets.length
+    ? [...new Set(targets.map(x=>String(x?.workspace_id||"").trim()).filter(Boolean))]
+    : [workspace_id];
+  const workspaceSlots=workspaceIds.map(()=>"?").join(",");
   const slots=selected.map(()=>"?").join(",");
-  const q=await env.DB.prepare("SELECT id,provider,external_id,account_name,page_id,ig_user_id FROM social_direct_connections WHERE workspace_type=? AND workspace_id=? AND status='active' AND provider IN ("+slots+") ORDER BY provider,account_name").bind(workspace_type,workspace_id,...selected).all();
+  const q=await env.DB.prepare("SELECT c.id,c.provider,c.external_id,c.account_name,c.page_id,c.ig_user_id FROM social_direct_connections c WHERE c.workspace_type=? AND c.workspace_id IN ("+workspaceSlots+") AND c.status='active' AND c.provider IN ("+slots+")"+targetFilter.sql+" ORDER BY c.provider,c.account_name")
+    .bind(workspace_type,...workspaceIds,...selected,...targetFilter.params).all();
   const connections=q.results||[];
   if(!connections.length) return {ok:false,connected:false,queued:0,reason:"Doğrudan bağlı sosyal hesap bulunamadı"};
   const key=clean(mediaKey,500);
