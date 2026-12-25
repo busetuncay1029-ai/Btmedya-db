@@ -40,7 +40,7 @@ function duz(s){
     .normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 }
 function strip(s){ return String(s||'').replace(/<[^>]*>/g,' ').replace(/<!\[CDATA\[|\]\]>/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/\s+/g,' ').trim(); }
-function rssItems(xml){
+export function rssItems(xml){
   const out=[];
   for(const b of (String(xml||'').match(/<(?:item|entry)\b[\s\S]*?<\/(?:item|entry)>/gi)||[])){
     const pick=tag=>{const m=b.match(new RegExp('<'+tag+'(?:\\s[^>]*)?>([\\s\\S]*?)<\\/'+tag+'>','i'));return m?strip(m[1]):''};
@@ -55,14 +55,14 @@ function rssItems(xml){
       .map(value=>safeText(value,6000))
       .filter(Boolean)
       .sort((a,b)=>b.length-a.length)[0]||'';
-    const publishedDate=pick('pubDate')||pick('published');
+    const publishedDate=pick('pubDate')||pick('published')||pick('dc:date');
     const updatedDate=pick('updated');
-    const date=publishedDate||updatedDate;
+    const date=publishedDate;
     if(title&&/^https?:\/\//.test(link)) out.push({title:title.slice(0,240),link:link.slice(0,2000),description:description.slice(0,1800),date,publishedDate,updatedDate});
   }
   return out;
 }
-function sitemapItems(xml){
+export function sitemapItems(xml){
   const out=[];
   for(const b of (String(xml||'').match(/<url\b[\s\S]*?<\/url>/gi)||[])){
     const pick=tag=>{const m=b.match(new RegExp('<'+tag+'(?:\s[^>]*)?>([\s\S]*?)<\/'+tag+'>','i'));return m?strip(m[1]):''};
@@ -89,7 +89,8 @@ function trendWords(items){
   return w;
 }
 export function isRecentSourceItem(item,now=Date.now(),maxAgeHours=72){
-  const raw=item?.publishedDate||item?.date||item?.updatedDate;
+  // updated/lastmod timestamps describe edits, not the original publication.
+  const raw=item?.publishedDate||item?.date;
   const timestamp=Date.parse(String(raw||''));
   if(!Number.isFinite(timestamp)) return false;
   const age=now-timestamp;
@@ -98,7 +99,7 @@ export function isRecentSourceItem(item,now=Date.now(),maxAgeHours=72){
 function score(item,feed,trendMap,now=Date.now()){
   if(!isRecentSourceItem(item,now,72)) return 0;
   const title=duz(item.title+' '+item.description);
-  const age=Date.parse(item.publishedDate||item.date||item.updatedDate);
+  const age=Date.parse(item.publishedDate||item.date);
   const hours=Math.max(0,(now-age)/3600000);
   let s=0;
   if(hours<=2) s+=35; else if(hours<=6) s+=28; else if(hours<=24) s+=20; else if(hours<=72) s+=8;
@@ -287,10 +288,21 @@ async function fetchTrustedArticle(row){
  */
 const NEWS_INTEL_RESEARCH_COOLDOWN_KEY='news-intelligence:source-research:next-at';
 const NEWS_INTEL_STATUS_CACHE_KEY='news-intelligence:status:v1';
+const NEWS_INTEL_PUBLICATION_SCHEMA_KEY='schema:news-intelligence-source-publication:v1';
+
+async function ensurePublicationDateSchema(env){
+  if(env.KV && await env.KV.get(NEWS_INTEL_PUBLICATION_SCHEMA_KEY).catch(()=>null)) return;
+  const columns=(await env.DB.prepare("PRAGMA table_info(news_intelligence)").all().catch(()=>({results:[]}))).results||[];
+  if(columns.length && !columns.some(column=>String(column.name)==="source_date_kind")){
+    await env.DB.prepare("ALTER TABLE news_intelligence ADD COLUMN source_date_kind TEXT NOT NULL DEFAULT 'unknown'").run();
+  }
+  if(env.KV) await env.KV.put(NEWS_INTEL_PUBLICATION_SCHEMA_KEY,"1",{expirationTtl:86400}).catch(()=>{});
+}
 
 export async function enrichNewsIntelligenceSources(env,{limit=2}={}){
   const result={attempted:0,enriched:0,insufficient:0,skipped:0,evidenceSaved:0,errors:[]};
   if(!env.DB) return {...result,ok:false,error:'D1 not configured'};
+  await ensurePublicationDateSchema(env);
   if(env.KV){
     const nextAt=Number(await env.KV.get(NEWS_INTEL_RESEARCH_COOLDOWN_KEY).catch(()=>0));
     if(nextAt>Date.now()) return {...result,ok:true,skipped:true,nextAt};
@@ -301,7 +313,7 @@ export async function enrichNewsIntelligenceSources(env,{limit=2}={}){
   const twentyFourHoursAgo=new Date(Date.now()-24*60*60*1000).toISOString();
   const fifteenMinutesAgo=new Date(Date.now()-15*60*1000).toISOString();
   const fortyEightHoursAgo=new Date(Date.now()-48*60*60*1000).toISOString();
-  const sql="SELECT ni.id,ni.source_url,ni.source_host,ni.source_name,ni.source_tier,ni.source_published_at,ni.research_status,ni.research_attempted_at "+
+  const sql="SELECT ni.id,ni.source_url,ni.source_host,ni.source_name,ni.source_tier,ni.source_published_at,ni.source_date_kind,ni.research_status,ni.research_attempted_at "+
     "FROM news_intelligence ni LEFT JOIN news n ON n.source_url=ni.source_url "+
     "WHERE n.id IS NULL AND ni.status='new' AND ni.risk=0 "+
     "AND ni.source_tier IN ('official','publisher') "+
@@ -322,7 +334,8 @@ export async function enrichNewsIntelligenceSources(env,{limit=2}={}){
     result.attempted++;
     try{
       const article=await fetchTrustedArticle(row);
-      const publishedAt=article.publishedAt||normalizeSourceDate(row.source_published_at);
+      const publishedAt=article.publishedAt||(row.source_date_kind==='published'?normalizeSourceDate(row.source_published_at):null);
+      const sourceDateKind=publishedAt?'published':'unknown';
       const sourceHost=String(row.source_host||'').trim()||(()=>{try{return new URL(row.source_url).hostname}catch{return ''}})();
       // Keep the original image evidence in persistent KV so a D1 column
       // migration is not a prerequisite for source-first cover selection.
@@ -347,15 +360,15 @@ export async function enrichNewsIntelligenceSources(env,{limit=2}={}){
         }
       }
       if(article.articleText.length<600){
-        await env.DB.prepare("UPDATE news_intelligence SET research_status='insufficient',research_attempted_at=?,article_canonical_url=CASE WHEN ?<>'' THEN ? ELSE article_canonical_url END,source_published_at=COALESCE(source_published_at,?) WHERE id=?")
-          .bind(attemptedAt,article.canonicalUrl,article.canonicalUrl,publishedAt,row.id).run();
+        await env.DB.prepare("UPDATE news_intelligence SET research_status='insufficient',research_attempted_at=?,article_canonical_url=CASE WHEN ?<>'' THEN ? ELSE article_canonical_url END,source_published_at=?,source_date_kind=? WHERE id=?")
+          .bind(attemptedAt,article.canonicalUrl,article.canonicalUrl,publishedAt,sourceDateKind,row.id).run();
         result.insufficient++;
         continue;
       }
       // Use only columns present in the already-deployed schema. Image evidence
       // is stored in KV; no new D1 columns or migration are required.
-      await env.DB.prepare("UPDATE news_intelligence SET article_text=?,article_canonical_url=?,source_published_at=COALESCE(source_published_at,?),research_status='complete',research_attempted_at=? WHERE id=? AND status='new'")
-        .bind(article.articleText,article.canonicalUrl||article.finalUrl,publishedAt,attemptedAt,row.id).run();
+      await env.DB.prepare("UPDATE news_intelligence SET article_text=?,article_canonical_url=?,source_published_at=?,source_date_kind=?,research_status='complete',research_attempted_at=? WHERE id=? AND status='new'")
+        .bind(article.articleText,article.canonicalUrl||article.finalUrl,publishedAt,sourceDateKind,attemptedAt,row.id).run();
       result.enriched++;
     }catch(error){
       const message=String(error?.message||error).slice(0,140);
@@ -390,6 +403,7 @@ export async function runNewsIntelligence(env,{limit=8}={}){
     first_seen_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     source_published_at TEXT DEFAULT NULL,
+    source_date_kind TEXT NOT NULL DEFAULT 'unknown',
     source_updated_at TEXT DEFAULT NULL,
     article_text TEXT DEFAULT '',
     article_canonical_url TEXT DEFAULT '',
@@ -401,6 +415,7 @@ export async function runNewsIntelligence(env,{limit=8}={}){
     research_status TEXT DEFAULT 'pending',
     research_attempted_at TEXT DEFAULT ''
   )`).run();
+  await ensurePublicationDateSchema(env);
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS news_intelligence_alerts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     source_url TEXT NOT NULL UNIQUE,
@@ -467,22 +482,24 @@ export async function runNewsIntelligence(env,{limit=8}={}){
         status:'review'
       });
       const sourcePublishedAt=normalizeSourceDate(c.publishedDate||c.date);
+      const sourceDateKind=sourcePublishedAt?'published':'unknown';
       const sourceUpdatedAt=normalizeSourceDate(c.updatedDate);
       await env.DB.prepare(`INSERT INTO news_intelligence
-        (source_url,title,excerpt,category,source_name,source_host,source_tier,score,risk,trend_signal,commercial_signal,status,first_seen_at,updated_at,source_published_at,source_updated_at,article_text,article_canonical_url,corroboration_count,research_status,research_attempted_at)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        (source_url,title,excerpt,category,source_name,source_host,source_tier,score,risk,trend_signal,commercial_signal,status,first_seen_at,updated_at,source_published_at,source_date_kind,source_updated_at,article_text,article_canonical_url,corroboration_count,research_status,research_attempted_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(source_url) DO UPDATE SET
           title=excluded.title,excerpt=excluded.excerpt,category=excluded.category,
           source_name=excluded.source_name,source_host=excluded.source_host,source_tier=excluded.source_tier,
           score=excluded.score,risk=excluded.risk,trend_signal=excluded.trend_signal,
           commercial_signal=excluded.commercial_signal,updated_at=excluded.updated_at,
-          source_published_at=COALESCE(excluded.source_published_at,news_intelligence.source_published_at),
+          source_published_at=CASE WHEN excluded.source_date_kind='published' THEN excluded.source_published_at WHEN news_intelligence.source_date_kind='published' THEN news_intelligence.source_published_at ELSE NULL END,
+          source_date_kind=CASE WHEN excluded.source_date_kind='published' THEN 'published' WHEN news_intelligence.source_date_kind='published' THEN 'published' ELSE excluded.source_date_kind END,
           source_updated_at=COALESCE(excluded.source_updated_at,news_intelligence.source_updated_at),
           article_text=CASE WHEN length(trim(COALESCE(news_intelligence.article_text,'')))>=600 THEN news_intelligence.article_text ELSE COALESCE(NULLIF(excluded.article_text,''),news_intelligence.article_text) END,
           article_canonical_url=CASE WHEN COALESCE(excluded.article_canonical_url,'')<>'' THEN excluded.article_canonical_url ELSE news_intelligence.article_canonical_url END,
           research_status=CASE WHEN length(trim(COALESCE(news_intelligence.article_text,'')))>=600 THEN news_intelligence.research_status ELSE 'pending' END,
           research_attempted_at=CASE WHEN length(trim(COALESCE(news_intelligence.article_text,'')))>=600 THEN news_intelligence.research_attempted_at ELSE '' END`)
-        .bind(c.link,safeText(c.title,240),safeText(c.description,1800),c.feed.category,c.feed.name,host(c.link),c.feed.tier,c.score,c.risk,c.trend,c.commercial,'new',now,now,sourcePublishedAt,sourceUpdatedAt,'',c.link,1,'pending','').run();
+        .bind(c.link,safeText(c.title,240),safeText(c.description,1800),c.feed.category,c.feed.name,host(c.link),c.feed.tier,c.score,c.risk,c.trend,c.commercial,'new',now,now,sourcePublishedAt,sourceDateKind,sourceUpdatedAt,'',c.link,1,'pending','').run();
       if(source?.id){
         await kaynakBagla(env,{sourceId:source.id,entityType:'news-intelligence',entityId:String(c.link),role:'discovery'}).catch(()=>{});
       }
