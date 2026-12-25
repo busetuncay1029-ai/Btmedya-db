@@ -338,7 +338,13 @@ export async function autopilotDraftInference(env,payload,{geminiRequest=geminiI
     try{
       const result=await geminiRequest(env,env.GEMINI_MODEL_ID||"gemini-3.8-flash",payload);
       return {...result,provider:"gemini"};
-    }catch(error){geminiError=error;}
+    }catch(error){
+      geminiError=error;
+      if(/503|UNAVAILABLE|overloaded/i.test(String(error?.message||error))){
+        await new Promise(r=>setTimeout(r,2500));
+        try{return {...await geminiRequest(env,env.GEMINI_MODEL_ID||"gemini-3.8-flash",payload),provider:"gemini"};}catch(again){geminiError=again;}
+      }
+    }
   }
   if(!env.AI) throw geminiError||new Error("Gemini API anahtarı ve Workers AI bağlaması yapılandırılmamış");
   const heldUntil=Number(await env.KV?.get(AUTOPILOT_WORKERS_AI_QUOTA_KEY).catch(()=>0)||0);
@@ -566,7 +572,7 @@ async function createSocialDraft(env,news,media,policy,runId){
   const socialCopy=String(news.social_caption||news.excerpt||news.title||"").trim();
   const body=socialCopy+"\n\nHaber: https://btmedya.com.tr/haberler/"+news.slug;
   const mediaKey=String(media?.social_key||media?.key||"");
-  const genericCover=/^(?:static\/kategori-kapak\/|static\/paylasim\/)/i.test(mediaKey);
+  const genericCover=/^static\/paylasim\//i.test(mediaKey);
   const storyMediaReady=Boolean(mediaKey) && !genericCover;
   const isVideo=/\.(?:mp4|mov|m4v|webm)$/i.test(mediaKey);
   const isJpeg=/\.jpe?g$/i.test(mediaKey);
@@ -1022,6 +1028,8 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
       candidate.score>=policy.autoPublishMinScore &&
       policy.autoPublishCategories.includes(category) &&
       policy.autoPublishSourceTiers.includes(tier) &&
+      // Telif riski: otomatik yayın yalnız resmî kurum ve üniversite kaynaklarından; diğerleri editör onayında kalır.
+      tier==="official" &&
       !policy.approvalRequiredCategories.includes(category) &&
       !sensitive;
     if(policy.neverAutoPublishSensitive && sensitive) auto=false;
@@ -1081,6 +1089,12 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
     }
     let media=await fetchLicensedSourceCover(env,{...candidate,...sourceImageEvidence,story_title:candidate.title,title:draft.title});
     let coverFallback=null;
+    // Lisanslı kaynak görseli yoksa BTMEDYA kategori kapağı kullanılır: ücretsiz AI kotası haber metnine kalır.
+    if(!media?.cover_url){
+      const kapak={"Balıkesir":"balikesir","Yerel":"balikesir","Türkiye":"turkiye","Dünya":"dunya","Eğitim":"egitim","Ekonomi":"ekonomi","Kültür":"kultur","Sağlık":"saglik","Spor":"spor","Yaşam":"yasam","Teknoloji":"teknoloji","Yapay Zekâ":"teknoloji"}[category]||"gundem";
+      const yol="assets/kategori-kapak/"+kapak+"-sosyal.jpg";
+      media={cover_url:"/"+yol,key:"static/kategori-kapak/"+kapak+"-sosyal.jpg",mime:"image/jpeg",media_rights:"btmedya",alt_text:"BTMEDYA "+category+" kapağı"};
+    }
     // No reusable source image? Create an original story-specific editorial
     // illustration. Do not fall back to an unrelated archive/category photo.
     if(!media?.cover_url && policy.allowAiMedia && env.AI && env.MEDIA){
