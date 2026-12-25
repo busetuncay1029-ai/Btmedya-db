@@ -727,7 +727,7 @@ export async function newsIntelligenceStatus(env){
   const revenue=env.KV?await env.KV.get('news-intelligence:revenue-opportunities').catch(()=>null):null;
   const payload={
     enabled:true,
-    heartbeat:{alive:true,lastScan:lastObj?.at||null,nextScan:lastObj?.at?new Date(new Date(lastObj.at).getTime()+15*60000).toISOString():null},
+    heartbeat:{alive:true,lastScan:lastObj?.at||null,nextScan:lastObj?.at?new Date(new Date(lastObj.at).getTime()+60*60000).toISOString():null},
     last:lastObj,
     items:rows,
     alerts,
