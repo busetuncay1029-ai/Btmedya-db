@@ -20,6 +20,7 @@ yetkili() {
     workers) y="$(istek "$1" "/accounts/$HESAP/workers/scripts")"; [[ "$(basari "$y")" == true ]] ;;
     d1)      y="$(istek "$1" "/accounts/$HESAP/d1/database?per_page=1")"; [[ "$(basari "$y")" == true ]] ;;
     r2)      y="$(istek "$1" "/accounts/$HESAP/r2/buckets")"; [[ "$(basari "$y")" == true ]] ;;
+    observability) y="$(istek "$1" "/accounts/$HESAP/workers/observability/issues/summary?service=btmedya-db")"; [[ "$(basari "$y")" == true ]] ;;
     any)     return 0 ;;
     *)       echo "::error::Bilinmeyen gerek: $GEREK"; return 1 ;;
   esac
@@ -31,7 +32,7 @@ secilen=""
   echo "| Secret | Durum |"
   echo "|---|---|"
 } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
-for ad in CLOUDFLARE_DEPLOY_TOKEN CLOUDFLARE_API_TOKEN BTMEDYA_DB1 BTMEDYA_D1 CLOUDFLARE_D1_API_TOKEN; do
+for ad in CLOUDFLARE_OBSERVABILITY_TOKEN CLOUDFLARE_DEPLOY_TOKEN CLOUDFLARE_API_TOKEN BTMEDYA_DB1 BTMEDYA_D1 CLOUDFLARE_D1_API_TOKEN; do
   degisken="ADAY_$ad"; tok="${!degisken:-}"
   if [[ -z "$tok" ]]; then durum="tanımlı değil"
   elif ! gecerli "$tok"; then durum="❌ geçersiz ya da iptal edilmiş (GitHub'dan silin)"
