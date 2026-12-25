@@ -6,12 +6,13 @@ description: >
   9109 "Invalid access token") arkadaki geçerli token'lar hiç denenmiyordu.
 inputs:
   gerek:
-    description: "Gereken yetki: zone | workers | d1 | r2 | any"
+    description: "Gereken yetki: zone | workers | d1 | r2 | observability | any"
     required: true
   zorunlu:
     description: "true ise uygun token yoksa adım başarısız olur; false ise CF_TOKEN_YOK=1 yazılır."
     required: false
     default: "true"
+  cloudflare_observability_token: {required: false, default: ""}
   cloudflare_deploy_token: {required: false, default: ""}
   cloudflare_api_token: {required: false, default: ""}
   btmedya_db1: {required: false, default: ""}
@@ -24,6 +25,7 @@ runs:
       env:
         GEREK: ${{ inputs.gerek }}
         ZORUNLU: ${{ inputs.zorunlu }}
+        ADAY_CLOUDFLARE_OBSERVABILITY_TOKEN: ${{ inputs.cloudflare_observability_token }}
         ADAY_CLOUDFLARE_DEPLOY_TOKEN: ${{ inputs.cloudflare_deploy_token }}
         ADAY_CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare_api_token }}
         ADAY_BTMEDYA_DB1: ${{ inputs.btmedya_db1 }}

@@ -24,6 +24,9 @@ const browser = await chromium.launch({headless:true});
 const failures=[];
 for (const vp of viewports) {
   const page=await browser.newPage({viewport:{width:vp.width,height:vp.height},deviceScaleFactor:1});
+  // This smoke checks the hero source/markup, not media transport. Abort the background movie
+  // locally before it reaches the Worker so page navigation cannot create a false disconnect issue.
+  await page.route('**/assets/giris/**',route=>route.abort('blockedbyclient'));
   page.on('pageerror', e => failures.push(vp.name+' '+(page.url()||'page')+' pageerror: '+e.message));
   for (const item of pages) {
     const url=BASE+item.path;

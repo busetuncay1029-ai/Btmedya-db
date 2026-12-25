@@ -20,6 +20,7 @@ yetkili() {
     workers) y="$(istek "$1" "/accounts/$HESAP/workers/scripts")"; [[ "$(basari "$y")" == true ]] ;;
     d1)      y="$(istek "$1" "/accounts/$HESAP/d1/database?per_page=1")"; [[ "$(basari "$y")" == true ]] ;;
     r2)      y="$(istek "$1" "/accounts/$HESAP/r2/buckets")"; [[ "$(basari "$y")" == true ]] ;;
+    observability) y="$(istek "$1" "/accounts/$HESAP/workers/observability/issues/summary?service=btmedya-db")"; [[ "$(basari "$y")" == true ]] ;;
     any)     return 0 ;;
     *)       echo "::error::Bilinmeyen gerek: $GEREK"; return 1 ;;
   esac
@@ -31,7 +32,7 @@ secilen=""
   echo "| Secret | Durum |"
   echo "|---|---|"
 } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
-for ad in CLOUDFLARE_DEPLOY_TOKEN CLOUDFLARE_API_TOKEN BTMEDYA_DB1 BTMEDYA_D1 CLOUDFLARE_D1_API_TOKEN; do
+for ad in CLOUDFLARE_OBSERVABILITY_TOKEN CLOUDFLARE_DEPLOY_TOKEN CLOUDFLARE_API_TOKEN BTMEDYA_DB1 BTMEDYA_D1 CLOUDFLARE_D1_API_TOKEN; do
   degisken="ADAY_$ad"; tok="${!degisken:-}"
   if [[ -z "$tok" ]]; then durum="tanımlı değil"
   elif ! gecerli "$tok"; then durum="❌ geçersiz ya da iptal edilmiş (GitHub'dan silin)"
@@ -46,7 +47,11 @@ done
 
 if [[ -z "$secilen" ]]; then
   echo "CF_TOKEN_YOK=1" >> "$GITHUB_ENV"
-  mesaj="Uygun Cloudflare token yok (gereken: $GEREK). Cloudflare > My Profile > API Tokens'ta bu yetkiyle bir token oluşturup GitHub Secrets'a CLOUDFLARE_API_TOKEN olarak ekleyin; geçersiz görünen secret'ları silin."
+  if [[ "$GEREK" == observability ]]; then
+    mesaj="Workers Observability okuma yetkili token yok. Cloudflare API Tokens'ta Observability Read izni verip GitHub Secrets'a CLOUDFLARE_OBSERVABILITY_TOKEN olarak ekleyin; mevcut CLOUDFLARE_API_TOKEN ve diğer adaylar otomatik sınanır."
+  else
+    mesaj="Uygun Cloudflare token yok (gereken: $GEREK). Cloudflare > My Profile > API Tokens'ta bu yetkiyle bir token oluşturup GitHub Secrets'a CLOUDFLARE_API_TOKEN olarak ekleyin; geçersiz görünen secret'ları silin."
+  fi
   if [[ "${ZORUNLU:-true}" == true ]]; then echo "::error::$mesaj"; exit 1; fi
   echo "::warning::$mesaj"
 fi
