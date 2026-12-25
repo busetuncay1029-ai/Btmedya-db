@@ -1,6 +1,12 @@
 name: BTMEDYA Worker observability and live performance
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/worker-observability.mjs"
+      - "tools/security-probe-policy.mjs"
+      - ".github/workflows/worker-observability.yml"
   schedule:
     - cron: "35 5 * * *"
   workflow_dispatch:
