@@ -539,7 +539,7 @@ export async function queueAutopilotSocial(env,{
   const source=clean(sourceSlug,240);
   // Source date is authoritative; updated_at must never revive an archive story.
   if(!source) return {ok:true,connected:true,duplicate:true,stale:true,queued:0,reason:"Otomatik paylaşım için haber kaynağı/slug gerekli"};
-  const news=await env.DB.prepare("SELECT status,original_date,published_at FROM news WHERE slug=? LIMIT 1").bind(source).first().catch(()=>null);
+  const news=await env.DB.prepare("SELECT status,original_date,published_at,source_date_kind FROM news WHERE slug=? LIMIT 1").bind(source).first().catch(()=>null);
   if(!news || news.status!=="published"){
     return {ok:true,connected:true,duplicate:true,stale:true,queued:0,reason:"Kaynak haber bulunamadı veya sitede yayında değil; otomatik paylaşım yapılmadı"};
   }
