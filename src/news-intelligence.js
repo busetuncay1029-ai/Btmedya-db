@@ -398,6 +398,7 @@ async function ensureNewsSourceDateRecoveryTable(env){
   await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_news_source_date_recovery_status ON news_source_date_recovery(status,attempted_at)").run();
 }
 
+const NEWS_CMS_CREDIT_GUARD_SQL = "EXISTS (SELECT 1 FROM news_cover_credits c WHERE c.slug=n.slug AND c.cover_url=n.cover_url AND lower(c.photo_type) IN ('source','archive','place-archive','photograph','official-open-license') AND trim(COALESCE(c.creator,''))<>'' AND trim(COALESCE(c.license,''))<>'' AND lower(trim(COALESCE(c.license_url,''))) LIKE 'https://%' AND lower(trim(COALESCE(c.source_url,''))) LIKE 'https://%' AND lower(trim(COALESCE(n.source_url,''))) LIKE 'https://%' AND (lower(n.cover_url) LIKE '/gorsel/%' OR lower(n.cover_url) LIKE '/pub/%') AND (lower(n.cover_url) LIKE '%.jpg' OR lower(n.cover_url) LIKE '%.jpeg' OR lower(n.cover_url) LIKE '%.png' OR lower(n.cover_url) LIKE '%.webp'))";
 const NEWS_DATE_RETRY_SQL="(r.source_url IS NULL OR (r.status='failed' AND r.attempts<3 AND r.attempted_at<=?) OR (r.status='no_publication_date' AND r.attempts<2 AND r.attempted_at<=?) OR (r.status='fetching' AND r.attempted_at<=?))";
 const NEWS_TRUSTED_PUBLISHER_SQL="(lower(n.source_url) LIKE 'https://%.trthaber.com/%' OR lower(n.source_url) LIKE 'https://trthaber.com/%' OR lower(n.source_url) LIKE 'https://%.aa.com.tr/%' OR lower(n.source_url) LIKE 'https://aa.com.tr/%' OR lower(n.source_url) LIKE 'https://%.cumha.com.tr/%' OR lower(n.source_url) LIKE 'https://cumha.com.tr/%' OR lower(n.source_url) LIKE 'https://%.hurriyet.com.tr/%' OR lower(n.source_url) LIKE 'https://hurriyet.com.tr/%' OR lower(n.source_url) LIKE 'https://%.sabah.com.tr/%' OR lower(n.source_url) LIKE 'https://sabah.com.tr/%' OR lower(n.source_url) LIKE 'https://%.milliyet.com.tr/%' OR lower(n.source_url) LIKE 'https://milliyet.com.tr/%' OR lower(n.source_url) LIKE 'https://%.dha.com.tr/%' OR lower(n.source_url) LIKE 'https://dha.com.tr/%' OR lower(n.source_url) LIKE 'https://%.iha.com.tr/%' OR lower(n.source_url) LIKE 'https://iha.com.tr/%' OR lower(n.source_url) LIKE 'https://%.trtavaz.com.tr/%' OR lower(n.source_url) LIKE 'https://trtavaz.com.tr/%' OR lower(n.source_url) LIKE 'https://%.tr.euronews.com/%' OR lower(n.source_url) LIKE 'https://tr.euronews.com/%' OR lower(n.source_url) LIKE 'https://%.bbc.com/%' OR lower(n.source_url) LIKE 'https://bbc.com/%' OR lower(n.source_url) LIKE 'https://%.gazeteoksijen.com/%' OR lower(n.source_url) LIKE 'https://gazeteoksijen.com/%')";
 
@@ -441,6 +442,7 @@ export async function verifyNewsSourceDates(env,{limit=3}={}){
     "LEFT JOIN news_source_date_recovery r ON r.source_url=n.source_url "+
     "WHERE n.status='published' AND COALESCE(n.source_date_kind,'unknown')<>'published' AND COALESCE(n.source_url,'')<>'' "+
     "AND (ni.source_tier IN ('publisher','official') OR (COALESCE(ni.source_tier,'')='' AND ("+NEWS_TRUSTED_PUBLISHER_SQL+" OR lower(n.source_url) LIKE 'https://%.gov.tr/%' OR lower(n.source_url) LIKE 'https://%.bel.tr/%' OR lower(n.source_url) LIKE 'https://%.edu.tr/%'))) "+
+    "AND "+NEWS_CMS_CREDIT_GUARD_SQL+" "+
     "AND "+retry+" "+
     "ORDER BY CASE WHEN n.category='Yerel' OR n.title LIKE '%Balıkesir%' OR lower(n.source_url) LIKE '%balikesir.%' THEN 0 ELSE 1 END,COALESCE(n.published_at,n.created_at) DESC LIMIT ?"
   ).bind(sixHoursAgo,sevenDaysAgo,fifteenMinutesAgo,remaining).all().catch(()=>({results:[]}))).results||[]:[];
@@ -489,7 +491,8 @@ export async function verifyNewsSourceDates(env,{limit=3}={}){
       result.verifiedIntelligence+=Number(intelWrite&&intelWrite.meta&&intelWrite.meta.changes||0);
     }catch(error){
       const message=String(error&&error.message||error).slice(0,140);
-      const status=attempts>=3?'manual_review':'failed';
+      const editorialGuard=/Haber yayımlanamaz: doğrulanmış kaynak tarihi, lisanslı gerçek fotoğraf ve eksiksiz atıf gerekli/i.test(message);
+      const status=editorialGuard||attempts>=3?'manual_review':'failed';
       await env.DB.prepare("UPDATE news_source_date_recovery SET status=?,attempts=?,attempted_at=?,last_error=? WHERE source_url=?")
         .bind(status,attempts,attemptedAt,message,row.source_url).run().catch(()=>{});
       result.failed++;
