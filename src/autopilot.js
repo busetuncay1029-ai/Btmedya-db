@@ -22,6 +22,7 @@ import { publicationGuard, appendMediaRightsNote } from "./editorial-guardrails.
 import { newsFreshness, storyImageMatchesText, ensureNewsSourcePublicationSchema } from "./news-quality.js";
 import { ensureSocialPostKind } from "./metricool-scheduler.js";
 import { geminiIstek } from "./sabah-masasi.js";
+import { enqueueHaberHavuzuIntake } from "./haber-havuzu.js";
 
 const KV_KEY = "autopilot:policy";
 
@@ -365,6 +366,7 @@ async function aiDraft(env,candidate){
   const sourceExcerpt=String(candidate.excerpt||sourceMaterial).trim();
   const source=String(candidate.source_url||candidate.link||"").trim();
   let lastQuality=null;
+  let provider="";
   if((env.GEMINI_API_KEY||env.AI) && sourceMaterial.length>=600){
     for(let attempt=0;attempt<2;attempt++){
       try{
@@ -388,6 +390,7 @@ async function aiDraft(env,candidate){
           {role:"system",content:"Kaynak dışı bilgi ekleme. JSON dışında açıklama yazma. En az 120 kelime ve 3 paragraf koşulunu sağla."},
           {role:"user",content:prompt}
         ],max_tokens:1200,temperature:0.1});
+        provider=String(r?.provider||"").trim();
         const raw=String(r?.response||r?.output_text||r?.choices?.[0]?.message?.content||"").trim();
         const m=raw.match(/\{[\s\S]*\}/);
         if(!m) throw new Error("JSON taslak yanıtı bulunamadı");
@@ -399,7 +402,7 @@ async function aiDraft(env,candidate){
           social_caption:String(j.social_caption||j.excerpt||sourceExcerpt).trim().slice(0,1800)
         };
         const quality=draftBodyQuality(draft,sourceMaterial);
-        if(quality.ok) return {...draft,quality};
+        if(quality.ok) return {...draft,quality,provider};
         lastQuality=quality;
       }catch(error){
         if(error?.code==="BTMEDYA_AI_QUOTA_WAIT"||workersAiQuotaError(error)){
@@ -425,7 +428,7 @@ async function aiDraft(env,candidate){
     social_caption:sourceExcerpt.slice(0,1200)
   };
   const quality=draftBodyQuality(fallback,sourceMaterial);
-  return {...fallback,quality:{...quality,ok:false,quotaWait:Boolean(lastQuality?.quotaWait),retryAt:lastQuality?.retryAt||null,missing:[...(quality.missing||[]),...(lastQuality?.missing||["AI özgün haber metni üretilemedi"]), "Kaynak metin haber gövdesine kopyalanmadı; editörün özgün metin oluşturması gerekli"]}};
+  return {...fallback,provider,quality:{...quality,ok:false,quotaWait:Boolean(lastQuality?.quotaWait),retryAt:lastQuality?.retryAt||null,missing:[...(quality.missing||[]),...(lastQuality?.missing||["AI özgün haber metni üretilemedi"]), "Kaynak metin haber gövdesine kopyalanmadı; editörün özgün metin oluşturması gerekli"]}};
 }
 
 const MEDIA_MATCH_STOP_WORDS = new Set([
@@ -521,7 +524,8 @@ async function chooseMedia(env,category,policy,storyTitle="",sourceUrl=""){
 }
 
 async function createOrUpdateNews(env,candidate,draft,publish,media){
-  if(!env.DB) return null;
+  if(!env.DB) return {ok:false,reason:"D1 bağlantısı bulunamadı"};
+  if(!publish) return {ok:false,reason:"Otomatik yayın politikası bu haberi editör incelemesine ayırdı"};
   await ensureNewsSourcePublicationSchema(env);
   const sourceDateKind=candidate.source_date_kind==="published" && Boolean(candidate.source_published_at) ? "published" : "unknown";
   const originalDate=sourceDateKind==="published" ? String(candidate.source_published_at).slice(0,64) : "";
@@ -537,10 +541,10 @@ async function createOrUpdateNews(env,candidate,draft,publish,media){
   const baseNote="BTMEDYA Autopilot · kaynak korundu · ";
   const draftQuality=draftBodyQuality(safeDraft,sourceText);
   const qualityNote=draftQuality.ok?"":" · taslak kalite kontrolü başarısız: "+draftQuality.missing.join("; ");
-  const initialNote=appendMediaRightsNote(baseNote+(publish?"otomatik yayın kararı":"editör onayı gerekli")+qualityNote,mediaRights);
+  const initialNote=appendMediaRightsNote(baseNote+"otomatik yayın kararı"+qualityNote,mediaRights);
   const guard=publicationGuard({slug,title:safeDraft.title,excerpt:safeDraft.excerpt,body:safeDraft.body,source_url:candidate.source_url||candidate.link,cover_url:cover,archive_note:initialNote,media_rights:mediaRights});
-  if(publish && !guard.ok) publish=false;
-  const finalNote=appendMediaRightsNote(baseNote+(publish?"otomatik yayın kararı":"yayın kapısı geçilmedi; editör/medya hakkı incelemesi gerekli")+qualityNote+(media?.attribution_note?" · "+media.attribution_note:""),mediaRights);
+  if(!guard.ok) return {ok:false,reason:guard.reason||guard.errors?.join("; ")||"Yayın kalite kapısı geçilemedi",guard};
+  const finalNote=appendMediaRightsNote(baseNote+"otomatik yayın kararı"+qualityNote+(media?.attribution_note?" · "+media.attribution_note:""),mediaRights);
   await env.DB.prepare(`INSERT INTO news(slug,title,excerpt,body,category,author,cover_url,video_url,status,published_at,source_url,original_date,source_date_kind,archive_note,updated_at)
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT(slug) DO UPDATE SET
@@ -551,13 +555,13 @@ async function createOrUpdateNews(env,candidate,draft,publish,media){
       original_date=CASE WHEN excluded.source_date_kind='published' THEN excluded.original_date WHEN COALESCE(news.original_date,'')<>'' THEN news.original_date ELSE excluded.original_date END,
       source_date_kind=CASE WHEN excluded.source_date_kind='published' THEN 'published' WHEN news.source_date_kind='published' THEN 'published' ELSE 'unknown' END,
       archive_note=excluded.archive_note,updated_at=excluded.updated_at`)
-    .bind(slug,safeDraft.title,safeDraft.excerpt,safeDraft.body,category,"BTMEDYA Otomatik Editör",cover,video,publish?"published":"draft",publish?now:null,
+    .bind(slug,safeDraft.title,safeDraft.excerpt,safeDraft.body,category,"BTMEDYA Otomatik Editör",cover,video,"published",now,
           String(candidate.source_url||candidate.link||"").slice(0,2000),originalDate,sourceDateKind,
           finalNote,now).run();
   await saveContentTaxonomy(env,'news',slug,taxonomy);
   const sourceUrl=String(candidate.source_url||candidate.link||'').trim();
   if(sourceUrl) await kaynakBaglaHaber(env,sourceUrl,slug).catch(()=>{});
-  return {slug,status:publish?"published":"draft",cover_url:cover,video_url:video,guard,media_rights:mediaRights};
+  return {ok:true,slug,status:"published",cover_url:cover,video_url:video,guard,media_rights:mediaRights};
 }
 
 async function createSocialDraft(env,news,media,policy,runId){
@@ -1003,8 +1007,8 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
   let i=0;
   // Bound per-run D1 writes and AI work so a single scheduled invocation
   // stays inside the Workers Free CPU/subrequest budget.
-  // A fallback cycle intentionally produces one review draft, preventing a
-  // large catch-up burst when the normal high-score lane has no fresh stories.
+  // A fallback cycle intentionally processes one candidate into the editorial queue,
+  // preventing a large catch-up burst when the normal high-score lane has no fresh stories.
   const processLimit=result.discoveryFallback
     ? 1
     : Math.max(1,Math.min(12,Number(limit)||policy.maxItemsPerRun));
@@ -1028,7 +1032,6 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
 
     const needsApproval=sensitive || policy.approvalRequiredCategories.includes(category) || !auto;
     if(policy.neverAutoPublishSensitive && sensitive) {
-      result.blocked++;
       await log(env,runId,"candidate",candidate.source_url,"blocked","hassas içerik otomatik yayın dışı",{
         category,score:candidate.score
       });
@@ -1049,15 +1052,21 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
     }
     if(!draft.quality?.ok){
       const reasons=Array.isArray(draft.quality?.missing)?draft.quality.missing:["Özgün haber metni kalite kontrolünü geçemedi"];
+      const reason="Özgün haber metni kalite kontrolünü geçemedi: "+reasons.join("; ");
+      const queued=await enqueueHaberHavuzuIntake(env,{
+        provider:"autopilot",external_id:candidate.source_url||candidate.link,
+        title:candidate.title,excerpt:candidate.excerpt||"",body:"",
+        category,source_url:candidate.source_url||candidate.link,
+        source_name:candidate.source_name||candidate.source_host||tier,
+        original_date:candidate.source_date_kind==="published"?candidate.source_published_at:"",
+        editorial_reason:reason,ai_provider:draft.provider||""
+      }).catch(error=>({ok:false,error:String(error?.message||error)}));
       result.blocked++;
-      result.quality_rejected.push({title:candidate.title,source_url:candidate.source_url,reason:reasons});
-      await log(env,runId,"candidate",candidate.source_url,"review","Özgün metin üretilemedi; kaynak kaydı editör incelemesine alındı",{
+      result.quality_rejected.push({title:candidate.title,source_url:candidate.source_url,reason:reasons,intake_id:queued.item?.id||null});
+      await log(env,runId,"candidate",candidate.source_url,"review",reason,{
         category,score:candidate.score,words:draft.quality?.words||0,paragraphs:draft.quality?.paragraphs||0,
-        copyRatio:draft.quality?.copyRatio||0,missing:reasons
+        copyRatio:draft.quality?.copyRatio||0,missing:reasons,intake_id:queued.item?.id||null
       });
-      // Keep the source and research evidence in news_intelligence, but do not
-      // create an empty or copied story in the public news table. Review status
-      // also prevents the same failed lead from consuming AI budget every run.
       if(candidate.id){
         await env.DB.prepare("UPDATE news_intelligence SET status='review',updated_at=? WHERE id=? AND status='new'")
           .bind(nowIso(),candidate.id).run().catch(()=>{});
@@ -1101,12 +1110,53 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
       auto=false;
       await log(env,runId,"candidate",candidate.source_url,"blocked","Otomatik yayın için haberle eşleşen veya özgün üretilmiş kapak bulunamadı",{category});
     }
-    const news=await createOrUpdateNews(env,candidate,draft,auto,media);
-    if(!news) continue;
+    const reviewReason=sensitive
+      ? "Hassas içerik: zorunlu editör onayı"
+      : policy.approvalRequiredCategories.includes(category)
+        ? "Bu kategori için editör onayı zorunlu"
+        : Number(candidate.score||0)<Number(policy.autoPublishMinScore||0)
+          ? "Otomatik yayın için haber puanı eşik altında"
+          : !policy.autoPublishCategories.includes(category)
+            ? "Kategori otomatik yayın izin listesinde değil"
+            : !policy.autoPublishSourceTiers.includes(tier)
+              ? "Kaynak seviyesi otomatik yayın için doğrulanmış listede değil"
+              : "Otomatik yayın politikası bu kaydı onaylamadı";
+    const enqueueReview=async(reason)=>{
+      const queued=await enqueueHaberHavuzuIntake(env,{
+        provider:"autopilot",external_id:candidate.source_url||candidate.link,
+        title:draft.title||candidate.title,excerpt:draft.excerpt||candidate.excerpt||"",
+        body:draft.body||"",category,source_url:candidate.source_url||candidate.link,
+        source_name:candidate.source_name||candidate.source_host||tier,
+        cover_url:media?.cover_url||"",
+        original_date:candidate.source_date_kind==="published"?candidate.source_published_at:"",
+        archive_note:media?.attribution_note||"",
+        media_rights:media?.media_rights||"",
+        editorial_reason:reason,ai_provider:draft.provider||""
+      }).catch(error=>({ok:false,error:String(error?.message||error)}));
+      if(candidate.id){
+        await env.DB.prepare("UPDATE news_intelligence SET status='review',updated_at=? WHERE id=? AND status='new'")
+          .bind(nowIso(),candidate.id).run().catch(()=>{});
+      }
+      if(env.KV) await env.KV.delete("news-intelligence:status:v1").catch(()=>{});
+      result.blocked++;
+      result.items.push({intake_id:queued.item?.id||null,source_url:candidate.source_url,title:draft.title||candidate.title,category,score:Number(candidate.score||0),status:"review",needsApproval:true,reason,ai_provider:draft.provider||""});
+      await log(env,runId,"candidate",candidate.source_url,"review",reason,{
+        category,score:candidate.score,intake_id:queued.item?.id||null,ai_provider:draft.provider||"",
+        cover:media?.cover_url||"",media_rights:media?.media_rights||"",queue_error:queued.error||""
+      });
+    };
+    if(!auto){
+      await enqueueReview(reviewReason);
+      continue;
+    }
+    const news=await createOrUpdateNews(env,candidate,draft,true,media);
+    if(!news?.ok){
+      await enqueueReview(news?.reason||"Yayın kalite kapısı geçilemedi");
+      continue;
+    }
     result.created_news++;
-    const actuallyPublished=news.status==="published";
-    if(actuallyPublished) result.published_news++;
-    const finalNeedsApproval=!actuallyPublished;
+    result.published_news++;
+    const finalNeedsApproval=false;
 
     let social=null;
     if(news.status==="published" && result.social_created < policy.maxSocialPerRun){
@@ -1118,11 +1168,11 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
       slug:news.slug,
       source_url:candidate.source_url,title:draft.title,category,
       score:Number(candidate.score||0),risk:Number(candidate.risk||0),
-      status:news.status,needsApproval:finalNeedsApproval,media:media?{key:media.key,ai_generated:media.ai_generated,rights:media.media_rights||""}:null,
+      status:news.status,needsApproval:finalNeedsApproval,ai_provider:draft.provider||"",media:media?{key:media.key,ai_generated:media.ai_generated,rights:media.media_rights||""}:null,
       social
     });
     await log(env,runId,"news",news.slug,news.status,actuallyPublished?"kriterler sağlandı":"yayın kapısı geçilmedi; editör onayı gerekiyor",{
-      source:candidate.source_url,score:candidate.score,category,media:media?.key||"",seo:news.guard?.seo?.score||0,media_rights:news.media_rights||""
+      source:candidate.source_url,score:candidate.score,category,media:media?.key||"",seo:news.guard?.seo?.score||0,media_rights:news.media_rights||"",ai_provider:draft.provider||""
     });
   }
 
