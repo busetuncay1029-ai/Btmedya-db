@@ -1,6 +1,6 @@
 import { statikGorselAiMi } from "./sosyal-otomasyon.js";
 import { metricoolConnectedNetworks, metricoolAccountConfig } from "./social-platforms.js";
-import { newsFreshness } from "./news-quality.js";
+import { newsFreshness, ensureNewsSourcePublicationSchema } from "./news-quality.js";
 
 const NETWORKS = new Set(["facebook","instagram","tiktok","youtube","linkedin","twitter","threads","pinterest","gmb","bluesky"]);
 
@@ -213,6 +213,7 @@ export async function scheduleToMetricool(env,row){
 export async function processMetricoolQueue(env,limit=10){
   const result={enabled:Boolean(env.METRICOOL_USER_TOKEN),processed:0,scheduled:0,failed:0,retried:0,skipped:0,items:[]};
   if(!env.DB || !env.METRICOOL_USER_TOKEN) return result;
+  await ensureNewsSourcePublicationSchema(env);
   if(!(await ensureSocialPostKind(env))) return {...result,error:"social_posts.kind şeması hazırlanamadı"};
   await takipTablosu(env);
 
@@ -251,7 +252,7 @@ export async function processMetricoolQueue(env,limit=10){
     // (kind=manual) may bypass this gate.
     if(row.kind!=="manual" && (row.source_slug || row.kind==="autopilot")){
       const news= row.source_slug
-        ? await env.DB.prepare("SELECT status,original_date,published_at FROM news WHERE slug=? LIMIT 1").bind(row.source_slug).first().catch(()=>null)
+        ? await env.DB.prepare("SELECT status,original_date,published_at,source_date_kind FROM news WHERE slug=? LIMIT 1").bind(row.source_slug).first().catch(()=>null)
         : null;
       const fresh=newsFreshness(news||{},{now:Date.now(),maxAgeHours:48,sourceOnly:true});
       const blocked=!news || news.status!=="published" || !fresh.ok;

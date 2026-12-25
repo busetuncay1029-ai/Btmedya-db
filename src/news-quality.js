@@ -6,6 +6,25 @@ const MONTHS = new Map([
   ["ekim",10],["kasim",11],["kasım",11],["aralik",12],["aralık",12]
 ]);
 
+const NEWS_SOURCE_SCHEMA_KEY="schema:news-source-publication:v1";
+
+export async function ensureNewsSourcePublicationSchema(env){
+  if(!env?.DB) return false;
+  if(env.KV && await env.KV.get(NEWS_SOURCE_SCHEMA_KEY).catch(()=>null)) return true;
+  let columns=(await env.DB.prepare("PRAGMA table_info(news)").all().catch(()=>({results:[]}))).results||[];
+  if(!columns.length) return false;
+  if(!columns.some(column=>String(column.name)==="source_date_kind")){
+    try{
+      await env.DB.prepare("ALTER TABLE news ADD COLUMN source_date_kind TEXT NOT NULL DEFAULT 'unknown'").run();
+    }catch(error){
+      columns=(await env.DB.prepare("PRAGMA table_info(news)").all().catch(()=>({results:[]}))).results||[];
+      if(!columns.some(column=>String(column.name)==="source_date_kind")) throw error;
+    }
+  }
+  if(env.KV) await env.KV.put(NEWS_SOURCE_SCHEMA_KEY,"1",{expirationTtl:86400}).catch(()=>{});
+  return true;
+}
+
 export function parseNewsDate(value) {
   if (value instanceof Date) {
     const time = value.getTime();
@@ -46,6 +65,10 @@ export function parseNewsDate(value) {
 
 /** The source/original date wins over CMS edit and scheduling timestamps. */
 export function sourcePublicationTime(record={}, {sourceOnly=false}={}) {
+  // Automatic publishing requires provenance, not merely a date-shaped field.
+  // Legacy news.original_date may have been copied from RSS updated/lastmod.
+  if(sourceOnly && String(record?.source_date_kind||"").toLowerCase()!=="published")
+    return {timestamp:NaN,field:""};
   // CMS publication/edit times are display fallbacks, not proof of when the source story first appeared.
   const candidates = [
     ["original_date", record.original_date],

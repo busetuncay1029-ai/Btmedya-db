@@ -1,5 +1,5 @@
 import { saveContentTaxonomy } from "./content-taxonomy.js";
-import { newsFreshness } from "./news-quality.js";
+import { newsFreshness, ensureNewsSourcePublicationSchema } from "./news-quality.js";
 /* BTMEDYA Direct Social OS
  * Official-provider publishing without a mandatory Metricool subscription.
  * v1: Meta Facebook Pages + Instagram Professional accounts.
@@ -429,6 +429,7 @@ async function publishJob(env,conn,job){
 
 export async function processDirectSocialQueue(env,limit=10){
   if(!env.DB||!secret(env))return {enabled:false,processed:0,published:0,failed:0};
+  await ensureNewsSourcePublicationSchema(env);
   await ensureDirectTables(env);
   const now=new Date().toISOString();
   await env.DB.prepare("UPDATE social_direct_jobs SET status='error',last_error='Yayın sonucu doğrulanamadı; hesabı kontrol edin',updated_at=? WHERE status='publishing' AND updated_at<?").bind(now,new Date(Date.now()-15*60000).toISOString()).run();
@@ -441,7 +442,7 @@ export async function processDirectSocialQueue(env,limit=10){
     result.processed++;
     if(String(job.kind||"")==="autopilot"){
       const news=job.source_slug
-        ? await env.DB.prepare("SELECT status,original_date,published_at FROM news WHERE slug=? LIMIT 1").bind(job.source_slug).first().catch(()=>null)
+        ? await env.DB.prepare("SELECT status,original_date,published_at,source_date_kind FROM news WHERE slug=? LIMIT 1").bind(job.source_slug).first().catch(()=>null)
         : null;
       const fresh=newsFreshness(news||{},{now:Date.now(),maxAgeHours:48,sourceOnly:true});
       let reason="";
@@ -513,6 +514,7 @@ export async function queueAutopilotSocial(env,{
   workspace_type="agency",workspace_id="btmedya-haber"
 }={}){
   if(!env.DB) return {ok:false,connected:false,queued:0,reason:"D1 bağlantısı yok"};
+  await ensureNewsSourcePublicationSchema(env);
   if(!secret(env)) return {ok:false,connected:false,queued:0,reason:"SOCIAL_TOKEN_ENCRYPTION_KEY eksik"};
   await ensureDirectTables(env);
   const allowed=new Set(["facebook","instagram","tiktok","youtube","x"]);
@@ -537,7 +539,7 @@ export async function queueAutopilotSocial(env,{
   const source=clean(sourceSlug,240);
   // Source date is authoritative; updated_at must never revive an archive story.
   if(!source) return {ok:true,connected:true,duplicate:true,stale:true,queued:0,reason:"Otomatik paylaşım için haber kaynağı/slug gerekli"};
-  const news=await env.DB.prepare("SELECT status,original_date,published_at FROM news WHERE slug=? LIMIT 1").bind(source).first().catch(()=>null);
+  const news=await env.DB.prepare("SELECT status,original_date,published_at,source_date_kind FROM news WHERE slug=? LIMIT 1").bind(source).first().catch(()=>null);
   if(!news || news.status!=="published"){
     return {ok:true,connected:true,duplicate:true,stale:true,queued:0,reason:"Kaynak haber bulunamadı veya sitede yayında değil; otomatik paylaşım yapılmadı"};
   }
