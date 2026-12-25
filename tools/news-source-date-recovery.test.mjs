@@ -1,0 +1,91 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  verifyNewsSourceDates,
+  inferTrustedSourceTier,
+  allowedResearchUrl,
+  extractPublisherArticle
+} from "../src/news-intelligence.js";
+
+assert.equal(inferTrustedSourceTier("https://www.trthaber.com/haber/ornek.html"),"publisher");
+assert.equal(inferTrustedSourceTier("https://www.hurriyet.com.tr/egitim/ornek.html"),"publisher");
+assert.equal(inferTrustedSourceTier("https://balikesir.bel.tr/haber/ornek"),"official");
+assert.equal(inferTrustedSourceTier("https://www.gazetemerhaba.com/haber/ornek"),"");
+assert.equal(inferTrustedSourceTier("https://news.google.com/rss/articles/example"),"");
+assert.equal(allowedResearchUrl("https://www.hurriyet.com.tr/egitim/ornek","publisher") instanceof URL,true);
+assert.equal(allowedResearchUrl("https://www.gazetemerhaba.com/haber/ornek","competitor"),null);
+
+const genericDate=extractPublisherArticle(
+  '<html><head><meta name="date" content="2026-12-22T09:00:00Z"></head><body><main><p>Kaynak metin.</p></main></body></html>',
+  "https://www.trthaber.com/haber/ornek.html"
+);
+assert.equal(genericDate.publishedAt,null,"generic meta date may be last-modified and is not proof of first publication");
+
+function makeDb(row){
+  const statements=[];
+  const db={
+    statements,
+    prepare(sql){
+      const statement={
+        sql,
+        params:[],
+        bind(...params){this.params=params;return this;},
+        async all(){
+          if(sql.includes("PRAGMA table_info(news)")||sql.includes("PRAGMA table_info(news_intelligence)"))
+            return {results:[{name:"id"},{name:"source_date_kind"}]};
+          if(sql.includes("FROM news_intelligence ni")) return {results:[]};
+          if(sql.includes("FROM news n LEFT JOIN news_intelligence")) return {results:row?[row]:[]};
+          return {results:[]};
+        },
+        async run(){
+          statements.push({sql,params:this.params});
+          const changes=sql.startsWith("UPDATE news SET")?1:sql.startsWith("UPDATE news_intelligence SET")?1:0;
+          return {success:true,meta:{changes}};
+        }
+      };
+      return statement;
+    }
+  };
+  return db;
+}
+
+const verifiedRow={
+  source_url:"https://www.trthaber.com/haber/turkiye/ornek-123.html",
+  source_host:"trthaber.com",
+  source_tier:"publisher",
+  title:"Kaynak tarihi doğrulanacak örnek haber",
+  record_id:100,
+  attempts:0
+};
+const html='<!doctype html><html><head><meta property="article:published_time" content="2026-12-25T08:00:00+03:00"></head><body><main><p>Kaynağın ilk yayın tarihi resmi HTML metadata alanında açıkça belirtilmiştir. Bu içerik doğrulama testi için yeterli uzunluktadır.</p></main></body></html>';
+const originalFetch=globalThis.fetch;
+try{
+  globalThis.fetch=async()=>new Response(html,{status:200,headers:{"content-type":"text/html; charset=utf-8"}});
+  const db=makeDb(verifiedRow);
+  const result=await verifyNewsSourceDates({DB:db},{limit:3});
+  assert.equal(result.attempted,1);
+  assert.equal(result.verified,1);
+  assert.equal(result.verifiedNews,1);
+  assert.equal(result.verifiedIntelligence,1);
+  assert.ok(db.statements.some(x=>x.sql.startsWith("UPDATE news SET original_date=?")&&x.params[0]==="2026-12-25T05:00:00.000Z"));
+  assert.ok(db.statements.some(x=>x.sql.startsWith("UPDATE news_intelligence SET source_published_at=?")&&x.params[0]==="2026-12-25T05:00:00.000Z"));
+  assert.ok(db.statements.some(x=>x.sql.includes("status='verified'")));
+
+  globalThis.fetch=async()=>new Response('<html><head><meta name="date" content="2026-12-25T08:00:00Z"></head><body><main><p>Yalnızca genel tarih metadata alanı vardır; ilk yayın tarihi doğrulanamaz.</p></main></body></html>',{status:200,headers:{"content-type":"text/html"}});
+  const noDateDb=makeDb({...verifiedRow,source_url:"https://www.trthaber.com/haber/turkiye/tarihsiz-456.html"});
+  const noDate=await verifyNewsSourceDates({DB:noDateDb},{limit:1});
+  assert.equal(noDate.attempted,1);
+  assert.equal(noDate.noDate,1);
+  assert.ok(noDateDb.statements.some(x=>x.sql.includes("status='no_publication_date'")));
+  assert.ok(!noDateDb.statements.some(x=>x.sql.startsWith("UPDATE news SET original_date=?")),
+    "an ambiguous source date must never update the CMS date");
+}finally{
+  globalThis.fetch=originalFetch;
+}
+
+const worker=readFileSync(new URL("../src/worker.js",import.meta.url),"utf8");
+assert.match(worker,/verifyNewsSourceDates\(env,\{limit:3\}\)/,"the 5-minute maintenance lane must run bounded source-date recovery");
+const intelligence=readFileSync(new URL("../src/news-intelligence.js",import.meta.url),"utf8");
+assert.match(intelligence,/ni\.first_seen_at>=\?/,"only currently eligible 48-hour intelligence candidates may be date-backfilled into automation");
+assert.match(intelligence,/news_source_date_recovery/,"recovery attempts must be recorded to prevent repeated scraping");
+console.log("NEWS_SOURCE_DATE_RECOVERY_TESTS_OK");
