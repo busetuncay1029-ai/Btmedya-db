@@ -432,7 +432,7 @@ export async function verifyNewsSourceDates(env,{limit=3}={}){
 
   // Yayında olan CMS haberlerinin kaynağı da yeniden okunur. Yalnız bilinen
   // yayıncılar veya resmî .gov.tr/.bel.tr/.edu.tr alan adları taranır.
-  const remaining=Math.max(0,safeLimit-intelligenceRows.length);
+  const remaining=safeLimit;
   const newsRows=remaining?(await env.DB.prepare(
     "SELECT n.source_url,COALESCE(ni.source_host,'') AS source_host,COALESCE(ni.source_tier,'') AS source_tier,n.title,n.id AS record_id,COALESCE(r.attempts,0) AS attempts,'news' AS record_type "+
     "FROM news n LEFT JOIN news_intelligence ni ON ni.source_url=n.source_url "+
