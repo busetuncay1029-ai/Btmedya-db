@@ -35,8 +35,22 @@ async function ensure(env) {
     news_id INTEGER,
     error TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    cover_url TEXT NOT NULL DEFAULT '',
+    original_date TEXT NOT NULL DEFAULT '',
+    archive_note TEXT NOT NULL DEFAULT '',
+    editorial_reason TEXT NOT NULL DEFAULT ''
   )`).run();
+  const columns=(await env.DB.prepare('PRAGMA table_info(haber_havuzu_intake)').all()).results||[];
+  const known=new Set(columns.map(x=>x.name));
+  for(const [name,definition] of [
+    ['cover_url',"TEXT NOT NULL DEFAULT ''"],
+    ['original_date',"TEXT NOT NULL DEFAULT ''"],
+    ['archive_note',"TEXT NOT NULL DEFAULT ''"],
+    ['editorial_reason',"TEXT NOT NULL DEFAULT ''"]
+  ]){
+    if(!known.has(name)) await env.DB.prepare('ALTER TABLE haber_havuzu_intake ADD COLUMN '+name+' '+definition).run();
+  }
   await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_haber_havuzu_status_updated ON haber_havuzu_intake(status,updated_at DESC)').run();
   return true;
 }
@@ -46,6 +60,40 @@ function keyOf(body) {
   const external=clean(body.external_id,240);
   const source=clean(body.source_url,2000);
   return `${provider}:${external || source || slugify(body.title)}`.slice(0,240);
+}
+
+export async function enqueueHaberHavuzuIntake(env, body={}) {
+  if(!await ensure(env)) throw new Error("Haber Havuzu D1 bağlaması bulunamadı");
+  const title=clean(body.title,240);
+  if(!title) throw new Error("Haber adayı için başlık gerekli");
+  const source=clean(body.source_url,2000);
+  if(source&&!/^https?:\/\//i.test(source)) throw new Error("Kaynak URL http/https olmalı");
+  const t=now(),key=keyOf(body);
+  const reason=clean(body.editorial_reason||body.reason,2000);
+  const report={...radarFor({...body,source_url:source}),editorial_reason:reason,ai_provider:clean(body.ai_provider,40)};
+  const values=[
+    key,clean(body.provider||"manual",40),clean(body.external_id,240),title,
+    clean(body.excerpt,1200),clean(body.body,200000),clean(body.category||"Gündem",100),
+    source,clean(body.source_name,240),clean(body.media_rights,2000),"review",
+    JSON.stringify(report),null,"",t,t,clean(body.cover_url,2000),
+    clean(body.original_date,80),clean(body.archive_note,2000),reason
+  ];
+  const sql="INSERT INTO haber_havuzu_intake "+
+    "(intake_key,provider,external_id,title,excerpt,body,category,source_url,source_name,media_rights,status,radar_json,news_id,error,created_at,updated_at,cover_url,original_date,archive_note,editorial_reason) "+
+    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "+
+    "ON CONFLICT(intake_key) DO UPDATE SET title=excluded.title, "+
+    "excerpt=CASE WHEN excluded.excerpt<>'' THEN excluded.excerpt ELSE haber_havuzu_intake.excerpt END, "+
+    "body=CASE WHEN excluded.body<>'' THEN excluded.body ELSE haber_havuzu_intake.body END, "+
+    "category=excluded.category,source_url=excluded.source_url,source_name=excluded.source_name,media_rights=excluded.media_rights, "+
+    "cover_url=CASE WHEN excluded.cover_url<>'' THEN excluded.cover_url ELSE haber_havuzu_intake.cover_url END, "+
+    "original_date=CASE WHEN excluded.original_date<>'' THEN excluded.original_date ELSE haber_havuzu_intake.original_date END, "+
+    "archive_note=CASE WHEN excluded.archive_note<>'' THEN excluded.archive_note ELSE haber_havuzu_intake.archive_note END, "+
+    "editorial_reason=excluded.editorial_reason,radar_json=excluded.radar_json, "+
+    "status=CASE WHEN haber_havuzu_intake.status IN ('promoted','accepted','rejected') THEN haber_havuzu_intake.status ELSE 'review' END, "+
+    "updated_at=excluded.updated_at,error=''";
+  await env.DB.prepare(sql).bind(...values).run();
+  const item=await env.DB.prepare("SELECT * FROM haber_havuzu_intake WHERE intake_key=?").bind(key).first();
+  return {ok:true,item,deduplicated:Boolean(item?.created_at!==t)};
 }
 
 function radarFor(item, published=false) {
@@ -74,7 +122,7 @@ async function list(env, url) {
   let where='1=1';
   if(status){where+=' AND h.status=?';args.push(status)}
   if(q){where+=' AND (h.title LIKE ? OR h.source_name LIKE ? OR h.provider LIKE ?)';const like=`%${q}%`;args.push(like,like,like)}
-  const intake=(await env.DB.prepare(`SELECT h.*,n.status AS news_status,n.slug AS news_slug,n.cover_url,n.published_at
+  const intake=(await env.DB.prepare(`SELECT h.*,n.status AS news_status,n.slug AS news_slug,n.cover_url AS news_cover_url,n.published_at
     FROM haber_havuzu_intake h LEFT JOIN news n ON n.id=h.news_id WHERE ${where}
     ORDER BY h.updated_at DESC LIMIT ?`).bind(...args,limit).all().catch(()=>({results:[]}))).results||[];
   const intel=(await env.DB.prepare(`SELECT id,title,excerpt,category,source_name,source_host,source_tier,score,risk,status,first_seen_at,updated_at
@@ -87,19 +135,15 @@ async function list(env, url) {
 }
 
 async function intake(env, body) {
-  await ensure(env);
-  const title=clean(body.title,240);
-  if(!title) return json({ok:false,error:'Başlık gerekli'},400);
-  const source=clean(body.source_url,2000);
-  if(source && !/^https?:\/\//i.test(source)) return json({ok:false,error:'Kaynak URL http/https olmalı'},400);
-  const t=now(), key=keyOf(body);
-  const values=[key,clean(body.provider||'manual',40),clean(body.external_id,240),title,clean(body.excerpt,1200),clean(body.body,200000),clean(body.category||'Gündem',100),source,clean(body.source_name,240),clean(body.media_rights,2000),'review',JSON.stringify(radarFor(body)),null,'',t,t];
-  try {
-    await env.DB.prepare(`INSERT INTO haber_havuzu_intake (intake_key,provider,external_id,title,excerpt,body,category,source_url,source_name,media_rights,status,radar_json,news_id,error,created_at,updated_at)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(intake_key) DO UPDATE SET title=excluded.title,excerpt=excluded.excerpt,body=excluded.body,category=excluded.category,source_url=excluded.source_url,source_name=excluded.source_name,media_rights=excluded.media_rights,updated_at=excluded.updated_at,error=''`).bind(...values).run();
-  } catch(e) { return json({ok:false,error:'Haber adayı kaydedilemedi'},500); }
-  const row=await env.DB.prepare('SELECT id,title,status,radar_json,updated_at FROM haber_havuzu_intake WHERE intake_key=?').bind(key).first();
-  return json({ok:true,item:row,deduplicated:Boolean(row?.updated_at!==t)});
+  try{
+    const result=await enqueueHaberHavuzuIntake(env,body);
+    const item=result.item||{};
+    return json({ok:true,item:{id:item.id,title:item.title,status:item.status,radar_json:item.radar_json,updated_at:item.updated_at},deduplicated:result.deduplicated});
+  }catch(error){
+    const message=String(error?.message||error);
+    const status=/başlık gerekli|Kaynak URL/.test(message)?400:500;
+    return json({ok:false,error:status===400?message:'Haber adayı kaydedilemedi'},status);
+  }
 }
 
 async function radar(env, body) {
