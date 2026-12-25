@@ -21,6 +21,7 @@ import { normalizeContentTaxonomy, saveContentTaxonomy } from "./content-taxonom
 import { publicationGuard, appendMediaRightsNote } from "./editorial-guardrails.js";
 import { newsFreshness, storyImageMatchesText, ensureNewsSourcePublicationSchema } from "./news-quality.js";
 import { ensureSocialPostKind } from "./metricool-scheduler.js";
+import { geminiIstek } from "./sabah-masasi.js";
 
 const KV_KEY = "autopilot:policy";
 
@@ -312,13 +313,59 @@ export function spotuSigdir(s){
   }
   return out.length>=50 && !/(?:\b(?:Dr|Prof|Doç|Av|Sn)|\d)\.$/.test(out) ? out : s;
 }
+const AUTOPILOT_WORKERS_AI_QUOTA_KEY="autopilot:workers-ai-quota-until:v1";
+export function workersAiQuotaError(error){
+  return /4006|3036|daily free allocation|10,000 neurons|neurons/i.test(String(error&&error.message||error));
+}
+export function workersAiNextQuotaResetAt(now=Date.now()){
+  const date=new Date(now);
+  return Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),date.getUTCDate()+1,0,5,0,0);
+}
+function quotaWaitError(retryAt,detail=""){
+  const error=new Error("Workers AI günlük ücretsiz nöron kotası dolu; yeniden deneme: "+new Date(retryAt).toISOString()+(detail?"; "+detail:""));
+  error.code="BTMEDYA_AI_QUOTA_WAIT";
+  error.retryAt=retryAt;
+  return error;
+}
+/**
+ * Use the already-configured Gemini key as the first editorial model.
+ * Workers AI remains a no-cost fallback; quota exhaustion opens a circuit
+ * until 00:05 UTC after Cloudflare's documented midnight-UTC reset.
+ */
+export async function autopilotDraftInference(env,payload,{geminiRequest=geminiIstek,now=Date.now()}={}){
+  let geminiError=null;
+  if(env.GEMINI_API_KEY){
+    try{
+      const result=await geminiRequest(env,env.GEMINI_MODEL_ID||"gemini-3.8-flash",payload);
+      return {...result,provider:"gemini"};
+    }catch(error){geminiError=error;}
+  }
+  if(!env.AI) throw geminiError||new Error("Gemini API anahtarı ve Workers AI bağlaması yapılandırılmamış");
+  const heldUntil=Number(await env.KV?.get(AUTOPILOT_WORKERS_AI_QUOTA_KEY).catch(()=>0)||0);
+  if(heldUntil>now) throw quotaWaitError(heldUntil,geminiError?.message||"");
+  const model=String(env.AI_PRIMARY_MODEL||"@cf/openai/gpt-oss-120b");
+  try{
+    const result=await env.AI.run(model,payload);
+    return {...result,provider:"workers-ai"};
+  }catch(error){
+    if(workersAiQuotaError(error)){
+      const retryAt=workersAiNextQuotaResetAt(now);
+      const ttl=Math.max(3600,Math.ceil((retryAt-now)/1000)+3600);
+      await env.KV?.put(AUTOPILOT_WORKERS_AI_QUOTA_KEY,String(retryAt),{expirationTtl:ttl}).catch(()=>{});
+      throw quotaWaitError(retryAt,error?.message||"");
+    }
+    if(geminiError) throw new Error("Gemini başarısız ("+String(geminiError.message||geminiError).slice(0,120)+"); Workers AI yedeği başarısız ("+String(error?.message||error).slice(0,120)+")");
+    throw error;
+  }
+}
+
 async function aiDraft(env,candidate){
   const title=String(candidate.title||"").trim();
   const sourceMaterial=String(candidate.article_text||candidate.excerpt||"").trim();
   const sourceExcerpt=String(candidate.excerpt||sourceMaterial).trim();
   const source=String(candidate.source_url||candidate.link||"").trim();
   let lastQuality=null;
-  if(env.AI && sourceMaterial.length>=600){
+  if((env.GEMINI_API_KEY||env.AI) && sourceMaterial.length>=600){
     for(let attempt=0;attempt<2;attempt++){
       try{
         const prompt=[
@@ -337,10 +384,10 @@ async function aiDraft(env,candidate){
           "Kaynak URL: "+source,
           attempt===0?"İlk üretim: haber metnini kaynakta doğrulanan olgularla kısa, tamamlanmış ve yayıma hazır biçimde oluştur.":"Önceki yanıtın hataları: "+(lastQuality?.missing||[]).join("; ")+". Başlığı en çok 60, spotu en çok 150 karakter yaz. Gövdeyi 3-4 gerçek paragraf halinde düzenle; her paragraf kaynakta farklı ve doğrulanabilir bir bilgi grubunu anlatsın. Kaynak cümlelerini kopyalama; 8 kelimelik diziler dahil kaynakla uzun birebir örtüşme bırakma. En az 120 kelime ve 3 paragraf koşulunu sağlamadan yanıt verme. Kaynakta bulunmayan bilgi ekleme."
         ].join("\n");
-        const r=await env.AI.run("@cf/openai/gpt-oss-120b",{messages:[
+        const r=await autopilotDraftInference(env,{messages:[
           {role:"system",content:"Kaynak dışı bilgi ekleme. JSON dışında açıklama yazma. En az 120 kelime ve 3 paragraf koşulunu sağla."},
           {role:"user",content:prompt}
-        ],max_tokens:2200,temperature:0.1});
+        ],max_tokens:1200,temperature:0.1});
         const raw=String(r?.response||r?.output_text||r?.choices?.[0]?.message?.content||"").trim();
         const m=raw.match(/\{[\s\S]*\}/);
         if(!m) throw new Error("JSON taslak yanıtı bulunamadı");
@@ -355,6 +402,11 @@ async function aiDraft(env,candidate){
         if(quality.ok) return {...draft,quality};
         lastQuality=quality;
       }catch(error){
+        if(error?.code==="BTMEDYA_AI_QUOTA_WAIT"||workersAiQuotaError(error)){
+          const retryAt=Number(error?.retryAt)||workersAiNextQuotaResetAt();
+          lastQuality={ok:false,quotaWait:true,retryAt,missing:[String(error?.message||error).slice(0,180)]};
+          break;
+        }
         lastQuality={ok:false,missing:[String(error?.message||error).slice(0,180)]};
       }
     }
@@ -373,7 +425,7 @@ async function aiDraft(env,candidate){
     social_caption:sourceExcerpt.slice(0,1200)
   };
   const quality=draftBodyQuality(fallback,sourceMaterial);
-  return {...fallback,quality:{...quality,ok:false,missing:[...(quality.missing||[]),...(lastQuality?.missing||["AI özgün haber metni üretilemedi"]), "Kaynak metin haber gövdesine kopyalanmadı; editörün özgün metin oluşturması gerekli"]}};
+  return {...fallback,quality:{...quality,ok:false,quotaWait:Boolean(lastQuality?.quotaWait),retryAt:lastQuality?.retryAt||null,missing:[...(quality.missing||[]),...(lastQuality?.missing||["AI özgün haber metni üretilemedi"]), "Kaynak metin haber gövdesine kopyalanmadı; editörün özgün metin oluşturması gerekli"]}};
 }
 
 const MEDIA_MATCH_STOP_WORDS = new Set([
@@ -978,6 +1030,18 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
     }
 
     const draft=await aiDraft(env,candidate);
+    if(draft.quality?.quotaWait){
+      result.aiQuotaWait=true;
+      result.aiQuotaRetryAt=draft.quality.retryAt||null;
+      result.blocked++;
+      await log(env,runId,"candidate",candidate.source_url,"deferred","AI günlük ücretsiz kota sınırı; kaynak kaydı yeni durumda korunarak kota yenilemesine bırakıldı.",{
+        category,score:candidate.score,retryAt:result.aiQuotaRetryAt,missing:draft.quality.missing||[]
+      });
+      // Do not demote a valid, fresh source to editorial review merely because
+      // the provider is temporarily out of quota. Stop this batch without
+      // consuming more inference; the next daily window can retry it.
+      break;
+    }
     if(!draft.quality?.ok){
       const reasons=Array.isArray(draft.quality?.missing)?draft.quality.missing:["Özgün haber metni kalite kontrolünü geçemedi"];
       result.blocked++;
@@ -1095,7 +1159,7 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
     // Every run is finalized, including disabled, exceptional, and partial runs.
     if(env.DB) {
       await env.DB.prepare("UPDATE autopilot_runs SET finished_at=?,scanned=?,candidates=?,created_news=?,published_news=?,social_created=?,social_scheduled=?,blocked=?,error_count=?,detail=? WHERE run_key=?")
-        .bind(nowIso(),result.scanned,result.candidates,result.created_news,result.published_news,result.social_created,result.social_scheduled,result.blocked,result.error_count,JSON.stringify({ok:result.ok,errors:result.errors||[],items:result.items,competitors:result.competitors}),runKey).run().catch(e=>console.error("[autopilot] finalize failed:",e?.message||e));
+        .bind(nowIso(),result.scanned,result.candidates,result.created_news,result.published_news,result.social_created,result.social_scheduled,result.blocked,result.error_count,JSON.stringify({ok:result.ok,errors:result.errors||[],items:result.items,competitors:result.competitors,aiQuotaWait:Boolean(result.aiQuotaWait),aiQuotaRetryAt:result.aiQuotaRetryAt||null}),runKey).run().catch(e=>console.error("[autopilot] finalize failed:",e?.message||e));
     }
   }
 }
