@@ -6,7 +6,7 @@ import { renderLiveHomepage } from "./homepage-live-content.js";
 import { icerikStudyosuApi } from "./icerik-studyosu.js";
 import { socialProviderStatus, metricoolConnectedNetworks } from "./social-platforms.js";
 import { ensureContentTaxonomy, normalizeContentTaxonomy, saveContentTaxonomy } from "./content-taxonomy.js";
-import { runNewsIntelligence, newsIntelligenceStatus, enrichNewsIntelligenceSources } from "./news-intelligence.js";
+import { runNewsIntelligence, newsIntelligenceStatus, enrichNewsIntelligenceSources, verifyNewsSourceDates } from "./news-intelligence.js";
 import { merakRadariCalistir, merakRadariDurumu, ozelHaberPaketiUret } from "./merak-radari.js";
 import { recoveryPasswordValid } from "./auth-recovery.js";
 import { runAutopilot, autopilotPolicy, setAutopilotPolicy, autopilotStatus, connectionMatrix, referenceDraft, generateAutopilotImage } from "./autopilot.js";
@@ -2590,6 +2590,8 @@ export default { async scheduled(controller, env, ctx){
       // do not wait for the social/autopilot rotation to reach its final slot.
       const research=await enrichNewsIntelligenceSources(env,{limit:3});
       if(research.attempted) console.log("[btmedya] source research queue",JSON.stringify({attempted:research.attempted,enriched:research.enriched,insufficient:research.insufficient,errors:research.errors?.length||0}));
+      const dateRecovery=await verifyNewsSourceDates(env,{limit:3});
+      if(dateRecovery.attempted) console.log("[btmedya] source date recovery",JSON.stringify({attempted:dateRecovery.attempted,verified:dateRecovery.verified,news:dateRecovery.verifiedNews,intelligence:dateRecovery.verifiedIntelligence,noDate:dateRecovery.noDate,failed:dateRecovery.failed}));
     }catch(e){console.error("[btmedya] scheduled lane:",e?.message||e);}
     return;
   }

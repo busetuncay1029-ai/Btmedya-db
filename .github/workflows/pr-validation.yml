@@ -71,6 +71,7 @@ jobs:
           node tools/autopilot-source-freshness.test.mjs
           node tools/news-quality.test.mjs
           node tools/news-intelligence-enrichment.test.mjs
+          node tools/news-source-date-recovery.test.mjs
           node tools/autopilot-media-relevance.test.mjs
           test -s tools/deploy-production.mjs
           node tools/deploy-production.test.mjs
