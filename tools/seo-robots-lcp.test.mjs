@@ -31,7 +31,8 @@ assert.ok(observe.includes("secrets.CLOUDFLARE_OBSERVABILITY_TOKEN"),"observabil
 
 assert.ok(video.length>0,"homepage must include the entrance video");
 assert.match(video,/fetchpriority="high"/,"hero poster/video request must receive high fetch priority");
-assert.doesNotMatch(video,/\sposter=/,"avoid downloading the desktop poster before responsive poster selection");
+assert.match(video,/poster="\/assets\/media\/web\/btmedya-giris-v8-dikey-poster\.jpg\?v=20261223-1"/,"the mobile poster must be present in initial HTML for first paint");
+assert.doesNotMatch(video,/poster="\/assets\/media\/web\/btmedya-giris-v7-ses-genis-poster\.jpg/,"do not force the desktop poster onto mobile before responsive selection");
 assert.match(home,/rel="preload" as="image" href="\/assets\/media\/web\/btmedya-giris-v8-dikey-poster\.jpg[^"]*" media="\(max-aspect-ratio:4\/5\)" fetchpriority="high"/,"mobile poster must be preloaded with high priority");
 assert.match(home,/rel="preload" as="image" href="\/assets\/media\/web\/btmedya-giris-v7-ses-genis-poster\.jpg[^"]*" media="\(min-aspect-ratio:4\/5\)" fetchpriority="high"/,"desktop poster must be preloaded with high priority");
 
