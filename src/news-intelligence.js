@@ -391,6 +391,112 @@ export async function enrichNewsIntelligenceSources(env,{limit=2}={}){
   return result;
 }
 
+const NEWS_SOURCE_DATE_RECOVERY_COOLDOWN_KEY='news-source-date-recovery:next-at';
+
+async function ensureNewsSourceDateRecoveryTable(env){
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS news_source_date_recovery (source_url TEXT PRIMARY KEY,source_host TEXT NOT NULL DEFAULT '',source_tier TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'pending',attempts INTEGER NOT NULL DEFAULT 0,attempted_at TEXT NOT NULL DEFAULT '',verified_at TEXT NOT NULL DEFAULT '',source_published_at TEXT DEFAULT NULL,last_error TEXT NOT NULL DEFAULT '')").run();
+  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_news_source_date_recovery_status ON news_source_date_recovery(status,attempted_at)").run();
+}
+
+const NEWS_DATE_RETRY_SQL="(r.source_url IS NULL OR (r.status='failed' AND r.attempts<3 AND r.attempted_at<=?) OR (r.status='no_publication_date' AND r.attempts<2 AND r.attempted_at<=?) OR (r.status='fetching' AND r.attempted_at<=?))";
+const NEWS_TRUSTED_PUBLISHER_SQL="(lower(n.source_url) LIKE 'https://%.trthaber.com/%' OR lower(n.source_url) LIKE 'https://trthaber.com/%' OR lower(n.source_url) LIKE 'https://%.aa.com.tr/%' OR lower(n.source_url) LIKE 'https://aa.com.tr/%' OR lower(n.source_url) LIKE 'https://%.cumha.com.tr/%' OR lower(n.source_url) LIKE 'https://cumha.com.tr/%' OR lower(n.source_url) LIKE 'https://%.hurriyet.com.tr/%' OR lower(n.source_url) LIKE 'https://hurriyet.com.tr/%' OR lower(n.source_url) LIKE 'https://%.sabah.com.tr/%' OR lower(n.source_url) LIKE 'https://sabah.com.tr/%' OR lower(n.source_url) LIKE 'https://%.milliyet.com.tr/%' OR lower(n.source_url) LIKE 'https://milliyet.com.tr/%' OR lower(n.source_url) LIKE 'https://%.dha.com.tr/%' OR lower(n.source_url) LIKE 'https://dha.com.tr/%' OR lower(n.source_url) LIKE 'https://%.iha.com.tr/%' OR lower(n.source_url) LIKE 'https://iha.com.tr/%' OR lower(n.source_url) LIKE 'https://%.trtavaz.com.tr/%' OR lower(n.source_url) LIKE 'https://trtavaz.com.tr/%' OR lower(n.source_url) LIKE 'https://%.tr.euronews.com/%' OR lower(n.source_url) LIKE 'https://tr.euronews.com/%' OR lower(n.source_url) LIKE 'https://%.bbc.com/%' OR lower(n.source_url) LIKE 'https://bbc.com/%' OR lower(n.source_url) LIKE 'https://%.gazeteoksijen.com/%' OR lower(n.source_url) LIKE 'https://gazeteoksijen.com/%')";
+
+export async function verifyNewsSourceDates(env,{limit=3}={}){
+  const result={ok:true,queued:0,attempted:0,verified:0,verifiedNews:0,verifiedIntelligence:0,noDate:0,failed:0,skipped:0,errors:[]};
+  if(!env||!env.DB) return {...result,ok:false,error:'D1 not configured'};
+  await ensureNewsSourcePublicationSchema(env);
+  await ensurePublicationDateSchema(env);
+  await ensureNewsSourceDateRecoveryTable(env);
+  if(env.KV){
+    const nextAt=Number(await env.KV.get(NEWS_SOURCE_DATE_RECOVERY_COOLDOWN_KEY).catch(()=>0));
+    if(nextAt>Date.now()) return {...result,skipped:true,nextAt};
+    await env.KV.put(NEWS_SOURCE_DATE_RECOVERY_COOLDOWN_KEY,String(Date.now()+4*60*1000),{expirationTtl:600}).catch(()=>{});
+  }
+
+  const safeLimit=Math.max(1,Math.min(3,Number(limit)||3));
+  const sixHoursAgo=new Date(Date.now()-6*60*60*1000).toISOString();
+  const sevenDaysAgo=new Date(Date.now()-7*24*60*60*1000).toISOString();
+  const fifteenMinutesAgo=new Date(Date.now()-15*60*1000).toISOString();
+  const retry=NEWS_DATE_RETRY_SQL;
+
+  // Aktif otomatik yayın adayları önce doğrulanır. 48 saatten eski keşif
+  // kayıtları yeniden canlandırılmaz; yalnız mevcut canlı pencere ele alınır.
+  const intelligenceRows=(await env.DB.prepare(
+    "SELECT ni.source_url,ni.source_host,ni.source_tier,ni.title,ni.id AS record_id,COALESCE(r.attempts,0) AS attempts,'intelligence' AS record_type "+
+    "FROM news_intelligence ni LEFT JOIN news n ON n.source_url=ni.source_url AND n.status='published' "+
+    "LEFT JOIN news_source_date_recovery r ON r.source_url=ni.source_url "+
+    "WHERE n.id IS NULL AND ni.status='new' AND ni.risk=0 AND ni.source_tier IN ('official','publisher') "+
+    "AND ni.first_seen_at>=? AND COALESCE(ni.source_date_kind,'unknown')<>'published' AND "+retry+" "+
+    "ORDER BY CASE WHEN ni.category='Yerel' OR ni.title LIKE '%Balıkesir%' OR ni.source_host IN ('balikesir.bel.tr','balikesir.gov.tr','balikesir.edu.tr') THEN 0 ELSE 1 END,ni.score DESC,ni.first_seen_at DESC LIMIT ?"
+  ).bind(new Date(Date.now()-48*60*60*1000).toISOString(),sixHoursAgo,sevenDaysAgo,fifteenMinutesAgo,safeLimit).all().catch(()=>({results:[]}))).results||[];
+
+  // Yayında olan CMS haberlerinin kaynağı da yeniden okunur. Yalnız bilinen
+  // yayıncılar veya resmî .gov.tr/.bel.tr/.edu.tr alan adları taranır.
+  const remaining=Math.max(0,safeLimit-intelligenceRows.length);
+  const newsRows=remaining?(await env.DB.prepare(
+    "SELECT n.source_url,COALESCE(ni.source_host,'') AS source_host,COALESCE(ni.source_tier,'') AS source_tier,n.title,n.id AS record_id,COALESCE(r.attempts,0) AS attempts,'news' AS record_type "+
+    "FROM news n LEFT JOIN news_intelligence ni ON ni.source_url=n.source_url "+
+    "LEFT JOIN news_source_date_recovery r ON r.source_url=n.source_url "+
+    "WHERE n.status='published' AND COALESCE(n.source_date_kind,'unknown')<>'published' AND COALESCE(n.source_url,'')<>'' "+
+    "AND (ni.source_tier IN ('publisher','official') OR (COALESCE(ni.source_tier,'')='' AND ("+NEWS_TRUSTED_PUBLISHER_SQL+" OR lower(n.source_url) LIKE 'https://%.gov.tr/%' OR lower(n.source_url) LIKE 'https://%.bel.tr/%' OR lower(n.source_url) LIKE 'https://%.edu.tr/%'))) "+
+    "AND "+retry+" "+
+    "ORDER BY CASE WHEN n.category='Yerel' OR n.title LIKE '%Balıkesir%' OR lower(n.source_url) LIKE '%balikesir.%' THEN 0 ELSE 1 END,COALESCE(n.published_at,n.created_at) DESC LIMIT ?"
+  ).bind(sixHoursAgo,sevenDaysAgo,fifteenMinutesAgo,remaining).all().catch(()=>({results:[]}))).results||[]:[];
+  const selected=[],seen=new Set();
+  for(const row of [...intelligenceRows,...newsRows]){
+    const sourceUrl=String(row.source_url||'').trim();
+    if(!sourceUrl||seen.has(sourceUrl)) continue;
+    const existingTier=String(row.source_tier||'');
+    const tier=['publisher','official'].includes(existingTier)?existingTier:(!existingTier?inferTrustedSourceTier(sourceUrl):'');
+    if(!tier||!allowedResearchUrl(sourceUrl,tier)){result.skipped++;continue;}
+    seen.add(sourceUrl);
+    selected.push({...row,source_url:sourceUrl,source_tier:tier,source_host:String(row.source_host||host(sourceUrl)),attempts:Number(row.attempts||0)});
+    if(selected.length>=safeLimit) break;
+  }
+  result.queued=selected.length;
+
+  for(const row of selected){
+    const attemptedAt=new Date().toISOString();
+    const attempts=row.attempts+1;
+    await env.DB.prepare(
+      "INSERT INTO news_source_date_recovery(source_url,source_host,source_tier,status,attempts,attempted_at,verified_at,source_published_at,last_error) "+
+      "VALUES(?,?,?,'fetching',?,?,'',NULL,'') "+
+      "ON CONFLICT(source_url) DO UPDATE SET source_host=excluded.source_host,source_tier=excluded.source_tier,status='fetching',attempts=excluded.attempts,attempted_at=excluded.attempted_at,last_error=''"
+    ).bind(row.source_url,row.source_host,row.source_tier,attempts,attemptedAt).run();
+    result.attempted++;
+    try{
+      const article=await fetchTrustedArticle(row);
+      const publishedAt=article.publishedAt;
+      if(!publishedAt){
+        const reason='Kaynak sayfasında doğrulanabilir datePublished/article:published_time bulunamadı';
+        await env.DB.prepare("UPDATE news_source_date_recovery SET status='no_publication_date',attempts=?,attempted_at=?,last_error=? WHERE source_url=?")
+          .bind(attempts,attemptedAt,reason,row.source_url).run();
+        result.noDate++;
+        continue;
+      }
+      const newsWrite=await env.DB.prepare(
+        "UPDATE news SET original_date=?,source_date_kind='published' WHERE source_url=? AND status='published' AND COALESCE(source_date_kind,'unknown')<>'published'"
+      ).bind(publishedAt,row.source_url).run();
+      const intelWrite=await env.DB.prepare(
+        "UPDATE news_intelligence SET source_published_at=?,source_date_kind='published' WHERE source_url=? AND COALESCE(source_date_kind,'unknown')<>'published'"
+      ).bind(publishedAt,row.source_url).run();
+      await env.DB.prepare("UPDATE news_source_date_recovery SET status='verified',attempts=?,attempted_at=?,verified_at=?,source_published_at=?,last_error='' WHERE source_url=?")
+        .bind(attempts,attemptedAt,new Date().toISOString(),publishedAt,row.source_url).run();
+      result.verified++;
+      result.verifiedNews+=Number(newsWrite&&newsWrite.meta&&newsWrite.meta.changes||0);
+      result.verifiedIntelligence+=Number(intelWrite&&intelWrite.meta&&intelWrite.meta.changes||0);
+    }catch(error){
+      const message=String(error&&error.message||error).slice(0,140);
+      const status=attempts>=3?'manual_review':'failed';
+      await env.DB.prepare("UPDATE news_source_date_recovery SET status=?,attempts=?,attempted_at=?,last_error=? WHERE source_url=?")
+        .bind(status,attempts,attemptedAt,message,row.source_url).run().catch(()=>{});
+      result.failed++;
+      result.errors.push({host:row.source_host,reason:message});
+    }
+  }
+  return result;
+}
+
 export const NEWS_INTEL_FEEDS=FEEDS.map(({id,name,category,tier})=>({id,name,category,tier}));
 
 export async function runNewsIntelligence(env,{limit=8}={}){
