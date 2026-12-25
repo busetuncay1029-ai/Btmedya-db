@@ -20,7 +20,7 @@ assert.match(metricool,/newsFreshness\(news\|\|\{\},\{now:Date\.now\(\),maxAgeHo
 assert.match(worker,/newsFreshness\(n,\{now:Date\.now\(\),maxAgeHours:48,sourceOnly:true\}\)/,"legacy autopilot schedule creation must require a source date");
 assert.match(quality,/sourceOnly&&String\(record\?\.source_date_kind\|\|""\)\.toLowerCase\(\)!=="published"/,"source-only freshness must require verified provenance");
 assert.match(source,/source_date_kind=CASE WHEN excluded\.source_date_kind='published'/,"newly verified dates must replace any legacy original_date on the matching news record");
-assert.match(directSocial,/source_date_kind FROM news WHERE slug/,"direct social gates must fetch the provenance marker");
+assert.equal((directSocial.match(/source_date_kind FROM news WHERE slug/g)||[]).length,2,"direct social prequeue and delivery checks must fetch the provenance marker");
 assert.match(metricool,/source_date_kind FROM news WHERE slug/,"Metricool gates must fetch the provenance marker");
 assert.match(worker,/original_date,n\.source_date_kind,n\.updated_at/,"auto social drafts must fetch the provenance marker");
 console.log("AUTOPILOT_SOURCE_FRESHNESS_TESTS_OK");
