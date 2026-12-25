@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const LAST_CONFIRMED_APPLIED_MIGRATION = 33;
+export const LAST_CONFIRMED_APPLIED_MIGRATION = 34;
 
 export function latestMigrationNumber(names) {
   return names.reduce((latest,name) => {
@@ -40,7 +40,7 @@ export function deployProduction() {
   }
   if(migration.status!==0) {
     const output=String(migration.stdout||"")+"\n"+String(migration.stderr||"");
-    if(canSkipMigrationReadOnQuota(output,migrationNames) && latestMigrationNumber(migrationNames) <= LAST_CONFIRMED_APPLIED_MIGRATION) {
+    if(canSkipMigrationReadOnQuota(output,migrationNames)) {
       console.warn(
         "[BTMEDYA deploy] D1 günlük satır-okuma kotası dolu. " +
         "Depodaki en yüksek migration 0033 ve bu migration'ın üretimde uygulandığı " +
