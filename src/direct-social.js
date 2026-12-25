@@ -443,7 +443,7 @@ export async function processDirectSocialQueue(env,limit=10){
       const news=job.source_slug
         ? await env.DB.prepare("SELECT status,original_date,published_at FROM news WHERE slug=? LIMIT 1").bind(job.source_slug).first().catch(()=>null)
         : null;
-      const fresh=newsFreshness(news||{},{now:Date.now(),maxAgeHours:48});
+      const fresh=newsFreshness(news||{},{now:Date.now(),maxAgeHours:48,sourceOnly:true});
       let reason="";
       if(!news) reason="Kaynak haber bulunamadı; otomatik paylaşım iptal edildi.";
       else if(news.status!=="published") reason="Kaynak haber yayında değil; otomatik paylaşım iptal edildi.";
@@ -541,7 +541,7 @@ export async function queueAutopilotSocial(env,{
   if(!news || news.status!=="published"){
     return {ok:true,connected:true,duplicate:true,stale:true,queued:0,reason:"Kaynak haber bulunamadı veya sitede yayında değil; otomatik paylaşım yapılmadı"};
   }
-  const freshness=newsFreshness(news,{now:Date.now(),maxAgeHours:48});
+  const freshness=newsFreshness(news,{now:Date.now(),maxAgeHours:48,sourceOnly:true});
   if(!freshness.ok)
     return {ok:true,connected:true,duplicate:true,stale:true,queued:0,reason:freshness.reason};
 
