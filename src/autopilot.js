@@ -1026,15 +1026,16 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
     // sensitivity, copy-quality and image-rights gate passes.
     let auto=(policy.autoPublish || env.BTMEDYA_AUTO_PUBLISH==='true') &&
       candidate.score>=policy.autoPublishMinScore &&
-      policy.autoPublishCategories.includes(category) &&
+      (tier==="official" || policy.autoPublishCategories.includes(category)) &&
       policy.autoPublishSourceTiers.includes(tier) &&
       // Telif riski: otomatik yayın yalnız resmî kurum ve üniversite kaynaklarından; diğerleri editör onayında kalır.
       tier==="official" &&
-      !policy.approvalRequiredCategories.includes(category) &&
+      // Resmî kaynakta kategori onayı aranmaz; hassas konu koruması aşağıda aynen sürer.
+      (tier==="official" || !policy.approvalRequiredCategories.includes(category)) &&
       !sensitive;
     if(policy.neverAutoPublishSensitive && sensitive) auto=false;
 
-    const needsApproval=sensitive || policy.approvalRequiredCategories.includes(category) || !auto;
+    const needsApproval=sensitive || !auto;
     if(policy.neverAutoPublishSensitive && sensitive) {
       result.blocked++;
       await log(env,runId,"candidate",candidate.source_url,"blocked","hassas içerik otomatik yayın dışı",{
