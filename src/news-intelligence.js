@@ -1,4 +1,5 @@
 import { kaynakKaydet, kaynakBagla, ensureKaynakMasasiTables, ilceBul } from "./kaynak-masasi.js";
+import { ensureNewsSourcePublicationSchema } from "./news-quality.js";
 
 /* BTMEDYA Haber İstihbarat Motoru
  * Gün içi keşif katmanı: Google Trends TR + birincil/ulusal kaynaklar +
@@ -136,12 +137,22 @@ function normalizeSourceDate(value){
   if(!Number.isFinite(time)||time>Date.now()+24*60*60*1000) return null;
   return new Date(time).toISOString();
 }
+export function inferTrustedSourceTier(value){
+  try{
+    const url=new URL(String(value||''));
+    const domain=url.hostname.toLowerCase().replace(/^www\./,'');
+    const publisher=['trthaber.com','aa.com.tr','cumha.com.tr','hurriyet.com.tr','sabah.com.tr','milliyet.com.tr','dha.com.tr','iha.com.tr','trtavaz.com.tr','tr.euronews.com','bbc.com','gazeteoksijen.com'];
+    if(publisher.some(base=>domain===base||domain.endsWith('.'+base))) return 'publisher';
+    if(['.gov.tr','.bel.tr','.edu.tr'].some(suffix=>domain.endsWith(suffix))) return 'official';
+    return '';
+  }catch{return '';}
+}
 export function allowedResearchUrl(value,tier){
   try{
     const url=new URL(String(value||''));
     const domain=url.hostname.toLowerCase().replace(/^www\./,'');
     if(url.protocol!=='https:'||url.username||url.password||(url.port&&url.port!=='443')) return null;
-    const publisher=['trthaber.com','aa.com.tr','cumha.com.tr'];
+    const publisher=['trthaber.com','aa.com.tr','cumha.com.tr','hurriyet.com.tr','sabah.com.tr','milliyet.com.tr','dha.com.tr','iha.com.tr','trtavaz.com.tr','tr.euronews.com','bbc.com','gazeteoksijen.com'];
     const publisherAllowed=publisher.some(base=>domain===base||domain.endsWith('.'+base));
     const officialAllowed=['.gov.tr','.bel.tr','.edu.tr'].some(suffix=>domain.endsWith(suffix));
     if(!publisherAllowed && !(String(tier||'')==='official'&&officialAllowed)) return null;
@@ -201,7 +212,7 @@ export function extractPublisherArticle(html,sourceUrl=''){
   for(const tagMatch of source.matchAll(/<meta\b[^>]*>/gi)){
     const tag=tagMatch[0];
     const key=(tagAttribute(tag,'property')||tagAttribute(tag,'name')||tagAttribute(tag,'itemprop')).toLowerCase();
-    if(!publishedAt&&['article:published_time','datepublished','date'].includes(key)) publishedAt=tagAttribute(tag,'content');
+    if(!publishedAt&&['article:published_time','datepublished'].includes(key)) publishedAt=tagAttribute(tag,'content');
     if(['og:image','og:image:url','twitter:image','twitter:image:src'].includes(key)){
       const content=tagAttribute(tag,'content');if(content)metaImages.push({url:content,alt:'',license:''});
     }
