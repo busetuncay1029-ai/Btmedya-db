@@ -418,6 +418,8 @@ export async function verifyNewsSourceDates(env,{limit=3}={}){
   const sevenDaysAgo=new Date(Date.now()-7*24*60*60*1000).toISOString();
   const fifteenMinutesAgo=new Date(Date.now()-15*60*1000).toISOString();
   const retry=NEWS_DATE_RETRY_SQL;
+  // Preserve one slot for published CMS news when a full 3-item batch is available.
+  const intelligenceLimit=Math.max(1,Math.min(safeLimit-1,Math.ceil(safeLimit*2/3)));
 
   // Aktif otomatik yayın adayları önce doğrulanır. 48 saatten eski keşif
   // kayıtları yeniden canlandırılmaz; yalnız mevcut canlı pencere ele alınır.
@@ -428,7 +430,7 @@ export async function verifyNewsSourceDates(env,{limit=3}={}){
     "WHERE n.id IS NULL AND ni.status='new' AND ni.risk=0 AND ni.source_tier IN ('official','publisher') "+
     "AND ni.first_seen_at>=? AND COALESCE(ni.source_date_kind,'unknown')<>'published' AND "+retry+" "+
     "ORDER BY CASE WHEN ni.category='Yerel' OR ni.title LIKE '%Balıkesir%' OR ni.source_host IN ('balikesir.bel.tr','balikesir.gov.tr','balikesir.edu.tr') THEN 0 ELSE 1 END,ni.score DESC,ni.first_seen_at DESC LIMIT ?"
-  ).bind(new Date(Date.now()-48*60*60*1000).toISOString(),sixHoursAgo,sevenDaysAgo,fifteenMinutesAgo,safeLimit).all().catch(()=>({results:[]}))).results||[];
+  ).bind(new Date(Date.now()-48*60*60*1000).toISOString(),sixHoursAgo,sevenDaysAgo,fifteenMinutesAgo,intelligenceLimit).all().catch(()=>({results:[]}))).results||[];
 
   // Yayında olan CMS haberlerinin kaynağı da yeniden okunur. Yalnız bilinen
   // yayıncılar veya resmî .gov.tr/.bel.tr/.edu.tr alan adları taranır.
