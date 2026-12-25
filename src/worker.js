@@ -2555,7 +2555,7 @@ export default { async scheduled(controller, env, ctx){
         // teslimat/izleme şeritlerini korur; 40. dakikadaki ikinci slot
         // bilinçli olarak boş bırakılır.
         const x=await runNewsIntelligence(env,{limit:8});
-        console.log("[btmedya] haber istihbarati",JSON.stringify({scanned:x.scanned,added:x.added,hot:x.hot,errors:x.errors?.length||0}));
+        console.log("[btmedya] haber istihbarati",JSON.stringify({scanned:x.scanned,added:x.added,hot:x.hot,expired:x.expired||0,expiredEditorial:x.expiredEditorial||0,errors:x.errors?.length||0}));
       }else if(slot===3){
         /* Workers AI'nın ücretsiz günlük nöron kotası 00:00 UTC'de yenilenir.
            Sabah Masası 05:00 UTC'de çalışır. Gece kuşağında (00:00-05:00 UTC)
