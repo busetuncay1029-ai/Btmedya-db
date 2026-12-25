@@ -68,8 +68,18 @@ echo "zone_status=$zone_status"
 
 echo "zone_id=$zone_id"
 
+# Tokenin hangi DNS yetkisine sahip oldugu daha once zone listesiyle test edilmis olabilir.
+# Ayrica DNS listeleme sonucunu net kaydet; audit modunda eksik izin varsa
+# degisiklik yapmadan, gereken en dar yetkiyi belirterek kontrollu cik.
 dns=$(cf GET "/zones/$zone_id/dns_records?per_page=100")
-require_success "DNS kayıtları okunamadı" "$dns"
+if [[ "$(jq -r '.success // false' <<<"$dns")" != "true" ]]; then
+  echo "ERROR: DNS kayıtları okunamadı"
+  jq -c '{success,errors,messages}' <<<"$dns" || true
+  echo "ACTION REQUIRED: Bu zone icin API token'a Zone > DNS > Read izni verilmeli."
+  echo "Audit modunda DNS okunamadigi icin degisiklik yapilmadan cikiliyor."
+  if [[ "$MODE" == "audit" ]]; then exit 0; fi
+  exit 1
+fi
 
 page_rules=$(cf GET "/zones/$zone_id/pagerules?per_page=100")
 # Page Rules uc noktasi hesaba ait (account-owned) token'lari kabul etmiyor
