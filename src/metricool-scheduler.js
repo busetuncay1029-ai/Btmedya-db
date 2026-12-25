@@ -267,7 +267,9 @@ export async function processMetricoolQueue(env,limit=10){
         result.items.push({id:row.id,status:"approval-required",reason});
         continue;
       }
-      if(!String(row.media_key||"").trim() || /^(?:static\/kategori-kapak\/|static\/paylasim\/)/i.test(String(row.media_key||""))){
+      // Kategori kapağının JPEG hali (kategori-kapak/<kategori>-sosyal.jpg)
+      // #111'den beri otomatik paylaşımda kabul edilir; genel paylaşım kartı reddedilir.
+      if(!String(row.media_key||"").trim() || (/^(?:static\/kategori-kapak\/|static\/paylasim\/)/i.test(String(row.media_key||"")) && !/\.jpe?g$/i.test(String(row.media_key||"")))){
         const reason="Habere özel kapak bulunamadı; gönderi editör onayına taşındı.";
         await yaz(row.id,"","hata",reason,attempts,0).run();
         await env.DB.prepare("UPDATE social_posts SET status='onayda',updated_at=? WHERE id=?")

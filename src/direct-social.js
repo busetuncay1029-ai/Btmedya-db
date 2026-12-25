@@ -452,8 +452,13 @@ export async function processDirectSocialQueue(env,limit=10){
     FROM social_direct_jobs j JOIN social_direct_connections c ON c.id=j.connection_id
     WHERE j.status='queued' AND j.scheduled_at<=? AND c.status='active'
     ORDER BY j.scheduled_at ASC LIMIT ?`).bind(now,Math.max(1,Number(limit)||10)).all()).results||[];
-  const result={enabled:true,processed:0,published:0,failed:0,blocked:0,items:[]};
+  const result={enabled:true,processed:0,published:0,failed:0,blocked:0,skipped:0,items:[]};
   for(const job of rows){
+    // Aynı işi iki eşzamanlı cron teslim etmesin: önce atomik sahiplenme.
+    const attempts=Number(job.attempts||0)+1;
+    const claim=await env.DB.prepare("UPDATE social_direct_jobs SET status='publishing',attempts=?,updated_at=? WHERE id=? AND status='queued'")
+      .bind(attempts,new Date().toISOString(),job.id).run().catch(()=>null);
+    if(!claim || Number(claim.meta?.changes||0)!==1){ result.skipped++; continue; }
     result.processed++;
     if(String(job.kind||"")==="autopilot"){
       const news=job.source_slug
@@ -464,7 +469,10 @@ export async function processDirectSocialQueue(env,limit=10){
       if(!news) reason="Kaynak haber bulunamadı; otomatik paylaşım iptal edildi.";
       else if(news.status!=="published") reason="Kaynak haber yayında değil; otomatik paylaşım iptal edildi.";
       else if(!fresh.ok) reason=fresh.reason;
-      else if(!String(job.media_key||"").trim() || /^(?:static\/kategori-kapak\/|static\/paylasim\/)/i.test(String(job.media_key||"")))
+      // Kategori kapağı (kategori-kapak/<kategori>-sosyal.jpg) BTMEDYA'nın
+      // haberle eşleşen JPEG kapağıdır; #111 ile otomatik yayında kabul
+      // edildi. Yalnızca haberden bağımsız genel paylaşım kartı reddedilir.
+      else if(!String(job.media_key||"").trim() || /^static\/paylasim\//i.test(String(job.media_key||"")))
         reason="Habere özel kapak bulunamadı; otomatik paylaşım iptal edildi.";
       else if(!(await mediaExists(env,job.media_key)))
         reason="Haber kapağı artık erişilebilir değil; otomatik paylaşım iptal edildi.";
@@ -480,8 +488,6 @@ export async function processDirectSocialQueue(env,limit=10){
         continue;
       }
     }
-    const attempts=Number(job.attempts||0)+1;
-    await env.DB.prepare("UPDATE social_direct_jobs SET status='publishing',attempts=?,updated_at=? WHERE id=?").bind(attempts,new Date().toISOString(),job.id).run();
     try{
       const provenanceError=mediaProvenanceError(job);
       if(provenanceError)throw new Error(provenanceError);
