@@ -47,6 +47,7 @@ jobs:
           node --check src/autopilot.js
           node tools/autopilot-draft-quality.test.mjs
           node tools/seo-robots-lcp.test.mjs
+          node tools/static-asset-cache-policy.test.mjs
           node tools/category-archive-fallback.test.mjs
           node tools/about-authority.test.mjs
           node --check src/news-page.js
