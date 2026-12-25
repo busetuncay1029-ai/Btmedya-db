@@ -170,7 +170,7 @@ async function promote(env, id) {
   const slug=slugify(row.title)+'-'+row.id;
   const t=now();
   await env.DB.prepare(`INSERT INTO news(slug,title,excerpt,body,category,author,cover_url,video_url,status,published_at,source_url,original_date,archive_note,updated_at)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(slug) DO NOTHING`).bind(slug,row.title,row.excerpt,row.body,row.category,'BTMEDYA Haber Havuzu','','','draft',null,row.source_url,'',`Haber Havuzu adayı · sağlayıcı: ${row.provider} · editör onayı bekliyor. ${row.media_rights}`,t).run();
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(slug) DO NOTHING`).bind(slug,row.title,row.excerpt,row.body,row.category,'BTMEDYA Haber Havuzu',row.cover_url||'','','draft',null,row.source_url,row.original_date||'',`Haber Havuzu adayı · sağlayıcı: ${row.provider} · editör onayı bekliyor. ${row.editorial_reason||''} ${row.archive_note||''} ${row.media_rights||''}`,t).run();
   const news=await env.DB.prepare('SELECT id FROM news WHERE slug=?').bind(slug).first();
   await env.DB.prepare('UPDATE haber_havuzu_intake SET news_id=?,status=?,updated_at=? WHERE id=?').bind(news?.id||null,'promoted',t,id).run();
   return json({ok:true,news_id:news?.id||null,slug,status:'draft'});
