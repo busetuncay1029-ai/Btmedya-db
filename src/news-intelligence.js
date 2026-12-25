@@ -14,7 +14,6 @@ const FEEDS = [
   // Resmî kurum akışları: RSS/sitemap vermeyen Balıkesir kurumlarının habersayfaları
   // güvenli HTML liste olarak taranır; tarih ve metin makale sayfasından doğrulanır.
   {id:'balikesir-belediye', name:'Balıkesir Büyükşehir Belediyesi', url:'https://balikesir.bel.tr/haberler', type:'html', pathPrefix:'/haberler/', category:'Yerel', tier:'official'},
-  {id:'balikesir-universite', name:'Balıkesir Üniversitesi', url:'https://balikesir.edu.tr/', type:'html', pathPrefix:'/haberler/', category:'Eğitim', tier:'official'},
   {id:'google-balikesir', name:'Google News / Balıkesir', url:'https://news.google.com/rss/search?q=Bal%C4%B1kesir&hl=tr&gl=TR&ceid=TR:tr', category:'Yerel', tier:'discovery'},
   {id:'balikesir-haber-tv', name:'Balıkesir Haber TV / Tüm Haberler', url:'https://www.balikesirhabertv.com/rss/', category:'Yerel', tier:'competitor'},
   {id:'google-balikesir-ilceleri', name:'Google News / Balıkesir ilçeleri', url:'https://news.google.com/rss/search?q=Bal%C4%B1kesir%20OR%20Burhaniye%20OR%20Band%C4%B1rma%20OR%20Edremit%20OR%20Ayval%C4%B1k%20OR%20Karesi%20OR%20Alt%C4%B1eyl%C3%BCl%20OR%20S%C4%B1nd%C4%B1rg%C4%B1%20OR%20Susurluk%20OR%20G%C3%B6nen%20OR%20Manyas%20OR%20Erdek%20OR%20G%C3%B6me%C3%A7%20OR%20Havran%20OR%20%C4%B0vrindi%20OR%20Bigadi%C3%A7%20OR%20Balya%20OR%20Dursunbey%20OR%20Kepsut%20OR%20Marmara&hl=tr&gl=TR&ceid=TR:tr', category:'Yerel', tier:'discovery'},
@@ -103,17 +102,26 @@ export function htmlFeedItems(html, feed){
   try{ origin=new URL(feed?.url||'').origin; }catch{ return out; }
   const prefix=String(feed?.pathPrefix||'/haberler/');
   const source=String(html||'');
-  const re=/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
-  let m;
-  while((m=re.exec(source))){
-    const title=safeText(strip(m[2]),200);
-    if(title.length<18||title.length>198) continue;
-    let u; try{ u=new URL(m[1].trim(),feed.url); }catch{ continue; }
+  // Bazı kurum sayfalarında iç içe/eksik kapanan <a> etiketleri tüm liste
+  // bloğunu yutabildiği için önce href konumları bulunur, başlık kartın kendi
+  // başlık etiketinden veya bağlantı metninden alınır.
+  const hrefRe=/href=["']([^"'#]*\/haberler\/[^"'#]+)["']/gi;
+  let hm;
+  while((hm=hrefRe.exec(source))){
+    let u; try{ u=new URL(hm[1],feed.url); }catch{ continue; }
     if(u.origin!==origin||!u.pathname.startsWith(prefix)) continue;
     if(seen.has(u.href)) continue;
+    const after=source.slice(hm.index,hm.index+2500);
+    const gt=after.indexOf('>');
+    if(gt<0) continue;
+    const body=after.slice(gt+1);
+    const titled=body.match(/>([^<>]{18,240})<\/(?:h[1-6]|strong)>/i)||body.match(/class=["'][^"']*title[^"']*["'][^>]*>([^<]{18,240})</i)||body.match(/^([^<]{18,240})<\/a>/i);
+    const safeBody=body.replace(/<[^>]*$/,'');
+    const title=safeText(strip(strip(titled?titled[1]:safeBody)),200);
+    if(title.length<18||title.length>198) continue;
     if(/^(haberler|tüm haberler|haber detay|detay|devam[ıi]n[ıi] oku)$/i.test(title)) continue;
     seen.add(u.href);
-    const segment=source.slice(m.index,m.index+1400);
+    const segment=source.slice(hm.index,hm.index+1400);
     const publishedAt=htmlItemDate(segment,u.href);
     out.push({title,link:u.href,description:'',date:publishedAt,publishedDate:publishedAt,updatedDate:'',undated:!publishedAt});
     if(out.length>=15) break;
