@@ -21,7 +21,7 @@ const genericDate=extractPublisherArticle(
 );
 assert.equal(genericDate.publishedAt,null,"generic meta date may be last-modified and is not proof of first publication");
 
-function makeDb(row){
+function makeDb(row,{intelligenceRows=[]}={}){
   const statements=[];
   const db={
     statements,
@@ -33,8 +33,10 @@ function makeDb(row){
         async all(){
           if(sql.includes("PRAGMA table_info(news)")||sql.includes("PRAGMA table_info(news_intelligence)"))
             return {results:[{name:"id"},{name:"source_date_kind"}]};
-          if(sql.includes("FROM news_intelligence ni")) return {results:[]};
-          if(sql.includes("FROM news n LEFT JOIN news_intelligence")) return {results:row?[row]:[]};
+          if(sql.includes("FROM news_intelligence ni"))
+            return {results:intelligenceRows.slice(0,Number(this.params[this.params.length-1]||0))};
+          if(sql.includes("FROM news n LEFT JOIN news_intelligence"))
+            return {results:row?[row].slice(0,Number(this.params[this.params.length-1]||0)):[]};
           return {results:[]};
         },
         async run(){
@@ -70,6 +72,27 @@ try{
   assert.ok(db.statements.some(x=>x.sql.startsWith("UPDATE news SET original_date=?")&&x.params[0]==="2026-12-25T05:00:00.000Z"));
   assert.ok(db.statements.some(x=>x.sql.startsWith("UPDATE news_intelligence SET source_published_at=?")&&x.params[0]==="2026-12-25T05:00:00.000Z"));
   assert.ok(db.statements.some(x=>x.sql.includes("status='verified'")));
+
+  // A full batch must not let active intelligence candidates starve published CMS news.
+  const fairShareIntelligence=[1,2,3].map(n=>({
+    ...verifiedRow,
+    source_url:`https://www.aa.com.tr/haber/fair-share-intel-${n}`,
+    source_host:"aa.com.tr",
+    source_tier:"publisher",
+    record_id:200+n
+  }));
+  const fairShareCms={
+    ...verifiedRow,
+    source_url:"https://www.trthaber.com/haber/turkiye/fair-share-cms.html",
+    record_id:300
+  };
+  const fairShareDb=makeDb(fairShareCms,{intelligenceRows:fairShareIntelligence});
+  const fairShare=await verifyNewsSourceDates({DB:fairShareDb},{limit:3});
+  assert.equal(fairShare.attempted,3);
+  assert.ok(fairShareDb.statements.some(x=>
+    x.sql.startsWith("UPDATE news SET original_date=?") &&
+    x.params[1]===fairShareCms.source_url
+  ),"a full three-item batch must reserve one slot for a published CMS article");
 
   globalThis.fetch=async()=>new Response('<html><head><meta name="date" content="2026-12-25T08:00:00Z"></head><body><main><p>Yalnızca genel tarih metadata alanı vardır; ilk yayın tarihi doğrulanamaz.</p></main></body></html>',{status:200,headers:{"content-type":"text/html"}});
   const noDateDb=makeDb({...verifiedRow,source_url:"https://www.trthaber.com/haber/turkiye/tarihsiz-456.html"});
