@@ -43,6 +43,8 @@ jobs:
           test -s public/sitemap.xml
 
           node --check src/worker.js
+          node --check tools/worker-observability.mjs
+          node tools/security-probe-policy.test.mjs
           node --check tools/responsive-a11y-smoke.mjs
           node --check src/autopilot.js
           node tools/autopilot-draft-quality.test.mjs
