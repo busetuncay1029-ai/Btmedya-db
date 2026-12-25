@@ -65,7 +65,7 @@ export function rssItems(xml){
 export function sitemapItems(xml){
   const out=[];
   for(const b of (String(xml||'').match(/<url\b[\s\S]*?<\/url>/gi)||[])){
-    const pick=tag=>{const m=b.match(new RegExp('<'+tag+'(?:\s[^>]*)?>([\s\S]*?)<\/'+tag+'>','i'));return m?strip(m[1]):''};
+    const pick=tag=>{const m=b.match(new RegExp('<'+tag+'(?:\\s[^>]*)?>([\\s\\S]*?)<\\/'+tag+'>','i'));return m?strip(m[1]):''};
     const link=pick('loc');
     const title=pick('news:title')||pick('title');
     const publishedDate=pick('news:publication_date');
