@@ -940,7 +940,7 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
       try{recentScan=raw?JSON.parse(raw):null;}catch{recentScan=null;}
     }
     const age=recentScan?.at?Date.now()-Date.parse(recentScan.at):Infinity;
-    if(skipRecentIntelligence && Number.isFinite(age) && age>=0 && age<55*60*1000){
+    if(skipRecentIntelligence && Number.isFinite(age) && age>=0 && age<25*60*1000){
       result.scanned=0;
       result.intelligenceSkipped=true;
     }else{

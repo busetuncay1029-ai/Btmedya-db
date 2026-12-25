@@ -65,7 +65,7 @@ assert.doesNotMatch(auto,/localRequiresApproval/,"local news must not be uncondi
 assert.match(auto,/approvalRequiredCategories: \["Gündem","Sağlık","Asayiş"\]/,"default manual review must stay focused on editorially sensitive categories");
 assert.match(auto,/p\.autoPublishCategories\.push\('Balıkesir'\)/,"persisted policy must migrate the Balıkesir lane");
 assert.match(auto,/p\.autoPublishSourceTiers\.push\('official'\)/,"official sources should be eligible for the trusted lane");
-assert.match(auto,/age<55\*60\*1000/,"hourly source discovery must not be repeated by the later autopilot slot");
+assert.match(auto,/age<25\*60\*1000/,"half-hourly source discovery must not be repeated by the following autopilot slot");
 assert.match(intel,/news-intelligence:source-research:next-at/,"source research must be rate-limited through KV");
 assert.match(intel,/news-intelligence:status:v1/,"news intelligence dashboard status must be cached in KV");
 assert.match(guard,/words >= 120/,"short-form news word count gate must be consistent");

@@ -2525,10 +2525,11 @@ export default { async scheduled(controller, env, ctx){
   const minute=scheduledAt.getUTCMinutes();
   const hour=scheduledAt.getUTCHours();
 
-  if(cron==="0 5 * * *"){
+  if(cron==="0 5 * * *"||cron==="0 11 * * *"){
+    const ogle=cron==="0 11 * * *";
     await ensureContentTaxonomy(env).catch(e=>console.error("[taxonomy] bootstrap:",e?.message||e));
     const results=await Promise.allSettled([
-      sabahMasasi(env).then(r=>{
+      (ogle?sabahMasasi(env,{maxHaber:4}):sabahMasasi(env)).then(r=>{
         console.log("[btmedya] sabah masasi",r.yayinlanan,"yayinda",r.taslak,"taslak",r.hatalar.length,"hata");
         // Otomatik yayınlananları IndexNow'a bildir (Bing/Yandex anında).
         const sluglar=(r.secilen||[]).filter(s=>s.durum==="yayinlandi"&&s.slug).map(s=>s.slug);
@@ -2560,10 +2561,10 @@ export default { async scheduled(controller, env, ctx){
       }else if(slot===1){
         const x=await processDirectSocialQueue(env,5);
         console.log("[btmedya] Direct Social handoff",JSON.stringify({enabled:x.enabled,processed:x.processed,published:x.published,failed:x.failed}));
-      }else if(slot===2 && minute===10){
-        // Kaynak taraması saatliktir. Cron altyapısı 5 dakikalık diğer
-        // teslimat/izleme şeritlerini korur; 40. dakikadaki ikinci slot
-        // bilinçli olarak boş bırakılır.
+      }else if(slot===2){
+        // Kaynak taraması yarım saatte bir döner (:10 ve :40); her koşu
+        // farklı altı besleme grubunu tarar, autopilot 5 dakika sonra
+        // tazelenmiş adayları işler.
         const x=await runNewsIntelligence(env,{limit:8});
         console.log("[btmedya] haber istihbarati",JSON.stringify({scanned:x.scanned,added:x.added,hot:x.hot,expired:x.expired||0,errors:x.errors?.length||0}));
       }else if(slot===3){

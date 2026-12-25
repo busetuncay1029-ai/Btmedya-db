@@ -29,7 +29,11 @@ const FEEDS = [
   {id:'trt-ekonomi', name:'TRT Haber / Ekonomi', url:'https://www.trthaber.com/ekonomi_articles.rss', category:'Ekonomi', tier:'publisher'},
   {id:'trt-teknoloji', name:'TRT Haber / Bilim Teknoloji', url:'https://www.trthaber.com/bilim_teknoloji_articles.rss', category:'Yapay Zekâ', tier:'publisher'},
   {id:'aa-ekonomi', name:'AA / Ekonomi', url:'https://www.aa.com.tr/tr/rss/default?cat=ekonomi', category:'Ekonomi', tier:'publisher'},
-  {id:'aa-teknoloji', name:'AA / Bilim Teknoloji', url:'https://www.aa.com.tr/tr/rss/default?cat=bilim-teknoloji', category:'Yapay Zekâ', tier:'publisher'}
+  {id:'aa-teknoloji', name:'AA / Bilim Teknoloji', url:'https://www.aa.com.tr/tr/rss/default?cat=bilim-teknoloji', category:'Yapay Zekâ', tier:'publisher'},
+  // Resmî kurum akışları: RSS/sitemap vermeyen Balıkesir kurumlarının habersayfaları
+  // güvenli HTML liste olarak taranır; tarih ve metin makale sayfasından doğrulanır.
+  {id:'balikesir-belediye', name:'Balıkesir Büyükşehir Belediyesi', url:'https://balikesir.bel.tr/haberler', type:'html', pathPrefix:'/haberler/', category:'Yerel', tier:'official'},
+  {id:'balikesir-universite', name:'Balıkesir Üniversitesi', url:'https://balikesir.edu.tr/', type:'html', pathPrefix:'/haberler/', category:'Eğitim', tier:'official'}
 ];
 
 const HASSAS = /\b(siyaset|secim|milletvekili|parti|tutuklan\w*|gozalti\w*|sorusturma\w*|iddianame|sanik|cinayet|oldur\w*|silahli|taciz|istismar|intihar|teror\w*|casus\w*|olu|olum|yarali|yaralan\w*)\b/i;
@@ -40,7 +44,7 @@ function duz(s){
     .replace(/ı/g,'i').replace(/ş/g,'s').replace(/ğ/g,'g').replace(/ü/g,'u').replace(/ö/g,'o').replace(/ç/g,'c')
     .normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 }
-function strip(s){ return String(s||'').replace(/<[^>]*>/g,' ').replace(/<!\[CDATA\[|\]\]>/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/\s+/g,' ').trim(); }
+function strip(s){ return String(s||'').replace(/<[^>]*>/g,' ').replace(/<!\[CDATA\[|\]\]>/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&#(\d+);/g,(_,n)=>String.fromCharCode(+n)).replace(/&#x([0-9a-f]+);/gi,(_,n)=>String.fromCharCode(parseInt(n,16))).replace(/\s+/g,' ').trim(); }
 export function rssItems(xml){
   const out=[];
   for(const b of (String(xml||'').match(/<(?:item|entry)\b[\s\S]*?<\/(?:item|entry)>/gi)||[])){
@@ -76,6 +80,47 @@ export function sitemapItems(xml){
   }
   return out;
 }
+function htmlItemDate(text, href){
+  const iso=(y,m,d,h=12,min=0)=>{
+    const t=Date.UTC(+y,+m-1,+d,+h,+min);
+    return Number.isFinite(t)?new Date(t).toISOString():'';
+  };
+  const dmy=String(text||'').match(/\b(\d{2})\.(\d{2})\.(20\d{2})\b/);
+  if(dmy) return iso(dmy[3],dmy[2],dmy[1]);
+  const ymd=String(text||'').match(/\b(20\d{2})-(\d{2})-(\d{2})\b/);
+  if(ymd) return iso(ymd[1],ymd[2],ymd[3]);
+  try{
+    const path=new URL(href).pathname;
+    const id=path.match(/\/(20\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:\b|$)/);
+    if(id) return iso(id[1],id[2],id[3],id[4],id[5]);
+  }catch{}
+  return '';
+}
+
+export function htmlFeedItems(html, feed){
+  const out=[], seen=new Set();
+  let origin='';
+  try{ origin=new URL(feed?.url||'').origin; }catch{ return out; }
+  const prefix=String(feed?.pathPrefix||'/haberler/');
+  const source=String(html||'');
+  const re=/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  let m;
+  while((m=re.exec(source))){
+    const title=safeText(strip(m[2]),200);
+    if(title.length<18||title.length>198) continue;
+    let u; try{ u=new URL(m[1].trim(),feed.url); }catch{ continue; }
+    if(u.origin!==origin||!u.pathname.startsWith(prefix)) continue;
+    if(seen.has(u.href)) continue;
+    if(/^(haberler|tüm haberler|haber detay|detay|devam[ıi]n[ıi] oku)$/i.test(title)) continue;
+    seen.add(u.href);
+    const segment=source.slice(m.index,m.index+1400);
+    const publishedAt=htmlItemDate(segment,u.href);
+    out.push({title,link:u.href,description:'',date:publishedAt,publishedDate:publishedAt,updatedDate:'',undated:!publishedAt});
+    if(out.length>=15) break;
+  }
+  return out;
+}
+
 async function get(url){
   const r=await fetch(url,{headers:{accept:'application/rss+xml, application/xml, text/xml, text/html','user-agent':'BTMEDYA-NewsIntelligence/1.0 (+https://btmedya.com.tr)'},redirect:'follow',signal:AbortSignal.timeout(10000)});
   if(!r.ok) throw new Error('HTTP '+r.status);
@@ -98,14 +143,17 @@ export function isRecentSourceItem(item,now=Date.now(),maxAgeHours=72){
   return age>=-5*60*1000&&age<=maxAgeHours*60*60*1000;
 }
 function score(item,feed,trendMap,now=Date.now()){
-  if(!isRecentSourceItem(item,now,72)) return 0;
   const title=duz(item.title+' '+item.description);
   const age=Date.parse(item.publishedDate||item.date);
-  const hours=Math.max(0,(now-age)/3600000);
+  const hours=Number.isFinite(age)?Math.max(0,(now-age)/3600000):null;
+  if(hours===null&&!item.undated) return 0;
+  if(hours!==null&&!isRecentSourceItem(item,now,72)) return 0;
   let s=0;
-  if(hours<=2) s+=35; else if(hours<=6) s+=28; else if(hours<=24) s+=20; else if(hours<=72) s+=8;
+  if(hours===null) s+=38;
+  else if(hours<=2) s+=35; else if(hours<=6) s+=28; else if(hours<=24) s+=20; else if(hours<=72) s+=8;
   if(/balikesir/.test(title)) s+=24;
   if(feed.tier==='publisher') s+=14;
+  if(feed.tier==='official') s+=12;
   if(feed.tier==='competitor') s+=10;
   if(TICARI.test(title)) s+=8;
   const words=[...new Set(title.split(/[^a-z0-9]+/).filter(x=>x.length>3))];
@@ -595,7 +643,7 @@ export async function runNewsIntelligence(env,{limit=8}={}){
   const feedBatchCount=Math.ceil(FEEDS.length/feedBatchSize);
   // Scheduled discovery runs hourly; advance one batch per hour even when the
   // number of batches is divisible by four (15-minute modulo would then stick).
-  const feedBatch=Math.floor(Date.now()/3600000)%feedBatchCount;
+  const feedBatch=Math.floor(Date.now()/1800000)%feedBatchCount;
   const activeFeeds=FEEDS.slice(feedBatch*feedBatchSize,feedBatch*feedBatchSize+feedBatchSize);
   /* Feed kataloğu Kaynak Masası'nda da kalıcı tutulur. */
   for(const feed of activeFeeds){
@@ -604,7 +652,7 @@ export async function runNewsIntelligence(env,{limit=8}={}){
   const fetched=await Promise.all(activeFeeds.map(async feed=>{
     try{
       const xml=await get(feed.url);
-      return {feed,items:feed.type==='sitemap'?sitemapItems(xml):rssItems(xml)};
+      return {feed,items:feed.type==='html'?htmlFeedItems(xml,feed):feed.type==='sitemap'?sitemapItems(xml):rssItems(xml)};
     }
     catch(e){result.errors.push(feed.name+': '+String(e.message||e).slice(0,100));return {feed,items:[]};}
   }));
@@ -612,7 +660,7 @@ export async function runNewsIntelligence(env,{limit=8}={}){
   for(const {feed,items} of fetched){
     for(const item of items.slice(0,12)){
       result.scanned++;
-      if(!isRecentSourceItem(item,Date.now(),72)){result.staleSkipped=(result.staleSkipped||0)+1;continue;}
+      if(!item.undated&&!isRecentSourceItem(item,Date.now(),72)){result.staleSkipped=(result.staleSkipped||0)+1;continue;}
       const scoreValue=score(item,feed,trendMap);
       const risk=HASSAS.test(duz(item.title+' '+item.description))?1:0;
       const commercial=TICARI.test(duz(item.title+' '+item.description))?1:0;
