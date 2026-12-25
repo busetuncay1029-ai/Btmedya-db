@@ -55,7 +55,7 @@ export function rssItems(xml){
       .map(value=>safeText(value,6000))
       .filter(Boolean)
       .sort((a,b)=>b.length-a.length)[0]||'';
-    const publishedDate=pick('pubDate')||pick('published')||pick('dc:date');
+    const publishedDate=pick('pubDate')||pick('published');
     const updatedDate=pick('updated');
     const date=publishedDate||"";
     if(title&&/^https?:\/\//.test(link)) out.push({title:title.slice(0,240),link:link.slice(0,2000),description:description.slice(0,1800),date,publishedDate,updatedDate});
