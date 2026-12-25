@@ -379,8 +379,8 @@
      RSS ve arsiv, ziyaretcinin haberlere ulasmasi icin saglam bir cikis yolu sunar. */
   function akisYuklenemedi(temizBos) {
     var mesaj = temizBos
-      ? '<p class="hm-bos">Son 14 gün içinde doğrulanmış yeni yayın bulunamadı. Eski haberler güncelmiş gibi gösterilmiyor. <a href="/rss.xml">RSS akışını aç</a> veya <a href="/haberler/">haber arşivine göz at</a>.</p>'
-      : '<p class="hm-bos">Güncel haber akışı şu anda alınamıyor. <a href="/rss.xml">RSS akışını aç</a> veya <a href="/haberler/">haber arşivine göz at</a>.</p>';
+      ? '<p class="hm-bos">Son 14 gün içinde doğrulanmış yeni yayın bulunamadı. Eski haberler güncelmiş gibi gösterilmiyor. <a href="/rss.xml">RSS akışını aç</a> veya <a href="/arsiv/">haber arşivine göz at</a>.</p>'
+      : '<p class="hm-bos">Güncel haber akışı şu anda alınamıyor. <a href="/rss.xml">RSS akışını aç</a> veya <a href="/arsiv/">haber arşivine göz at</a>.</p>';
     ['[data-hm-manset-balikesir]', '[data-hm-manset-turkiye]'].forEach(function (secici) {
       var yer = kok.querySelector(secici);
       if (yer && yer.querySelector('.hm-yedek')) yer.innerHTML = mesaj;
