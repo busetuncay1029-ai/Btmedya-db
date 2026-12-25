@@ -33,5 +33,9 @@ assert.match(source,/source_date_kind TEXT NOT NULL DEFAULT 'unknown'/,"legacy i
 assert.match(source,/sourceDateKind=sourcePublishedAt\?'published':'unknown'/,"only explicit source publication dates may unlock the freshness candidate lane");
 assert.match(source,/export async function expireStaleNewsIntelligence/,"stale lead expiry must be available to the scheduled discovery lane");
 assert.match(source,/result\.expiredEditorial=expiry\.editorialQueue/,"editorial queue expiry counts must be returned to the automation log");
+assert.match(source,/getTime\(\)\+60\*60000/,"the status API must report the real hourly discovery interval");
+const worker=readFileSync(new URL("../src/worker.js",import.meta.url),"utf8");
+assert.match(worker,/expiredEditorial:x\.expiredEditorial\|\|0/,"scheduled logs must expose editorial expiry counts");
+
 
 console.log("NEWS_INTELLIGENCE_FRESHNESS_TESTS_OK");
