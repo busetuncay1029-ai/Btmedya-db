@@ -19,7 +19,7 @@ import { kaynakBaglaHaber, kaynakKaydet, kaynakBagla } from "./kaynak-masasi.js"
 import { sosyalTekillemeAyir, sosyalTekillemeBagla, sosyalTekillemeBirak } from "./sosyal-dedupe.js";
 import { normalizeContentTaxonomy, saveContentTaxonomy } from "./content-taxonomy.js";
 import { publicationGuard, appendMediaRightsNote } from "./editorial-guardrails.js";
-import { newsFreshness, storyImageMatchesText } from "./news-quality.js";
+import { newsFreshness, storyImageMatchesText, ensureNewsSourcePublicationSchema } from "./news-quality.js";
 import { ensureSocialPostKind } from "./metricool-scheduler.js";
 
 const KV_KEY = "autopilot:policy";
@@ -470,6 +470,9 @@ async function chooseMedia(env,category,policy,storyTitle="",sourceUrl=""){
 
 async function createOrUpdateNews(env,candidate,draft,publish,media){
   if(!env.DB) return null;
+  await ensureNewsSourcePublicationSchema(env);
+  const sourceDateKind=candidate.source_date_kind==="published" && Boolean(candidate.source_published_at) ? "published" : "unknown";
+  const originalDate=sourceDateKind==="published" ? String(candidate.source_published_at).slice(0,64) : "";
   const safeDraft={...draft,body:normalizeDraftParagraphs(draft.body)};
   const sourceText=String(candidate.article_text||candidate.excerpt||"");
   const slug=safeSlug(safeDraft.title)+"-"+Math.abs([...String(candidate.source_url||candidate.link||"")].reduce((a,ch)=>((a*31+ch.charCodeAt(0))|0),0));
@@ -486,17 +489,18 @@ async function createOrUpdateNews(env,candidate,draft,publish,media){
   const guard=publicationGuard({slug,title:safeDraft.title,excerpt:safeDraft.excerpt,body:safeDraft.body,source_url:candidate.source_url||candidate.link,cover_url:cover,archive_note:initialNote,media_rights:mediaRights});
   if(publish && !guard.ok) publish=false;
   const finalNote=appendMediaRightsNote(baseNote+(publish?"otomatik yayın kararı":"yayın kapısı geçilmedi; editör/medya hakkı incelemesi gerekli")+qualityNote+(media?.attribution_note?" · "+media.attribution_note:""),mediaRights);
-  await env.DB.prepare(`INSERT INTO news(slug,title,excerpt,body,category,author,cover_url,video_url,status,published_at,source_url,original_date,archive_note,updated_at)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+  await env.DB.prepare(`INSERT INTO news(slug,title,excerpt,body,category,author,cover_url,video_url,status,published_at,source_url,original_date,source_date_kind,archive_note,updated_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT(slug) DO UPDATE SET
       title=excluded.title,excerpt=excluded.excerpt,body=excluded.body,category=excluded.category,author=excluded.author,
       cover_url=excluded.cover_url,video_url=excluded.video_url,status=excluded.status,
       published_at=CASE WHEN news.status='published' AND news.published_at IS NOT NULL THEN news.published_at ELSE excluded.published_at END,
       source_url=excluded.source_url,
-      original_date=CASE WHEN COALESCE(news.original_date,'')<>'' THEN news.original_date ELSE excluded.original_date END,
+      original_date=CASE WHEN excluded.source_date_kind='published' THEN excluded.original_date WHEN COALESCE(news.original_date,'')<>'' THEN news.original_date ELSE excluded.original_date END,
+      source_date_kind=CASE WHEN excluded.source_date_kind='published' THEN 'published' WHEN news.source_date_kind='published' THEN 'published' ELSE 'unknown' END,
       archive_note=excluded.archive_note,updated_at=excluded.updated_at`)
     .bind(slug,safeDraft.title,safeDraft.excerpt,safeDraft.body,category,"BTMEDYA Otomatik Editör",cover,video,publish?"published":"draft",publish?now:null,
-          String(candidate.source_url||candidate.link||"").slice(0,2000),String(candidate.original_date||candidate.date||candidate.source_published_at||"").slice(0,64),
+          String(candidate.source_url||candidate.link||"").slice(0,2000),originalDate,sourceDateKind,
           finalNote,now).run();
   await saveContentTaxonomy(env,'news',slug,taxonomy);
   const sourceUrl=String(candidate.source_url||candidate.link||'').trim();
@@ -847,6 +851,7 @@ export async function generateAutopilotImage(env,{prompt,category="Yapay Zekâ",
 
 export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence=false}={}){
   await ensureTables(env);
+  await ensureNewsSourcePublicationSchema(env);
   const policy=await autopilotPolicy(env);
   const runKey="run:"+Math.floor(Date.now()/60000);
   const started=nowIso();
