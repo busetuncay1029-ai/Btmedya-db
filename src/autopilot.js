@@ -335,14 +335,15 @@ function quotaWaitError(retryAt,detail=""){
 export async function autopilotDraftInference(env,payload,{geminiRequest=geminiIstek,now=Date.now()}={}){
   let geminiError=null;
   if(env.GEMINI_API_KEY){
+    const birincil=env.GEMINI_MODEL_ID||"gemini-3.8-flash";
+    const yedek=env.GEMINI_FALLBACK_MODEL_ID||"gemini-3.5-flash-lite";
     try{
-      const result=await geminiRequest(env,env.GEMINI_MODEL_ID||"gemini-3.8-flash",payload);
-      return {...result,provider:"gemini"};
+      return {...await geminiRequest(env,birincil,payload),provider:"gemini"};
     }catch(error){
       geminiError=error;
-      if(/503|UNAVAILABLE|overloaded/i.test(String(error?.message||error))){
-        await new Promise(r=>setTimeout(r,2500));
-        try{return {...await geminiRequest(env,env.GEMINI_MODEL_ID||"gemini-3.8-flash",payload),provider:"gemini"};}catch(again){geminiError=again;}
+      // Yoğunluk, kota ya da zaman aşımında aynı modeli beklemek yerine hafif modele geç.
+      if(yedek!==birincil && /429|500|503|UNAVAILABLE|overloaded|timeout/i.test(String(error?.name||"")+" "+String(error?.message||error))){
+        try{return {...await geminiRequest(env,yedek,payload),provider:"gemini"};}catch(again){geminiError=again;}
       }
     }
   }
