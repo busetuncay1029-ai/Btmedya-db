@@ -22,7 +22,7 @@ import { manualIntegrationApi } from "./manual-integrations.js";
 // Panelde "Planlandı" yapilan sosyal gonderileri Metricool'a teslim eder.
 // src/metricool-scheduler.js yazilmis ama hicbir yere baglanmamisti.
 import { processMetricoolQueue, metricoolDurumu, disTeslimKaydet, teslimDurumlari, ensureSocialPostKind } from "./metricool-scheduler.js";
-import { newsFreshness } from "./news-quality.js";
+import { newsFreshness, ensureNewsSourcePublicationSchema } from "./news-quality.js";
 import { processDirectSocialQueue, directSocialApi, queueAutopilotSocial } from "./direct-social.js";
 import { tiktokApi } from "./tiktok-direct.js";
 import { youtubeApi } from "./youtube-direct.js";
@@ -2146,10 +2146,11 @@ async function autoPrepareSocialDrafts(env, limit=3){
   const result={enabled:Boolean(env.DB),created:0,planned:0,skipped:0,items:[]};
   if(!env.DB) return result;
   try{
+    await ensureNewsSourcePublicationSchema(env);
     const ayar=await ayarlariOku(env);
     if(!(await ensureSocialPostKind(env))) throw new Error("Sosyal gönderi şeması hazırlanamadı");
     const rows=(await env.DB.prepare(
-      `SELECT n.id,n.slug,n.title,n.excerpt,n.category,n.cover_url,n.published_at,n.original_date,n.updated_at
+      `SELECT n.id,n.slug,n.title,n.excerpt,n.category,n.cover_url,n.published_at,n.original_date,n.source_date_kind,n.updated_at
          FROM news n
         WHERE n.status='published' AND n.slug<>''
         ORDER BY COALESCE(n.published_at,n.updated_at) DESC LIMIT 80`
