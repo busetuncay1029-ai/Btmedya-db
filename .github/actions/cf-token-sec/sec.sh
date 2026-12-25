@@ -47,7 +47,11 @@ done
 
 if [[ -z "$secilen" ]]; then
   echo "CF_TOKEN_YOK=1" >> "$GITHUB_ENV"
-  mesaj="Uygun Cloudflare token yok (gereken: $GEREK). Cloudflare > My Profile > API Tokens'ta bu yetkiyle bir token oluşturup GitHub Secrets'a CLOUDFLARE_API_TOKEN olarak ekleyin; geçersiz görünen secret'ları silin."
+  if [[ "$GEREK" == observability ]]; then
+    mesaj="Workers Observability okuma yetkili token yok. Cloudflare API Tokens'ta Observability Read izni verip GitHub Secrets'a CLOUDFLARE_OBSERVABILITY_TOKEN olarak ekleyin; mevcut CLOUDFLARE_API_TOKEN ve diğer adaylar otomatik sınanır."
+  else
+    mesaj="Uygun Cloudflare token yok (gereken: $GEREK). Cloudflare > My Profile > API Tokens'ta bu yetkiyle bir token oluşturup GitHub Secrets'a CLOUDFLARE_API_TOKEN olarak ekleyin; geçersiz görünen secret'ları silin."
+  fi
   if [[ "${ZORUNLU:-true}" == true ]]; then echo "::error::$mesaj"; exit 1; fi
   echo "::warning::$mesaj"
 fi
