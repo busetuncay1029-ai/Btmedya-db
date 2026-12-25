@@ -105,7 +105,7 @@ try{
   const guardDb=makeDb(verifiedRow,{failNewsUpdateError:"D1_ERROR: Haber yayımlanamaz: doğrulanmış kaynak tarihi, lisanslı gerçek fotoğraf ve eksiksiz atıf gerekli."});
   const guarded=await verifyNewsSourceDates({DB:guardDb},{limit:1});
   assert.equal(guarded.failed,1);
-  assert.ok(guardDb.statements.some(x=>x.sql.includes("status='manual_review'")));
+  assert.ok(guardDb.statements.some(x=>x.params?.includes("manual_review")),"a permanent editorial guard failure must be marked manual_review");
 
   globalThis.fetch=async()=>new Response('<html><head><meta name="date" content="2026-12-25T08:00:00Z"></head><body><main><p>Yalnızca genel tarih metadata alanı vardır; ilk yayın tarihi doğrulanamaz.</p></main></body></html>',{status:200,headers:{"content-type":"text/html"}});
   const noDateDb=makeDb({...verifiedRow,source_url:"https://www.trthaber.com/haber/turkiye/tarihsiz-456.html"});
