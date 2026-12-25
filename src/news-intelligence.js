@@ -57,7 +57,7 @@ export function rssItems(xml){
       .sort((a,b)=>b.length-a.length)[0]||'';
     const publishedDate=pick('pubDate')||pick('published')||pick('dc:date');
     const updatedDate=pick('updated');
-    const date=publishedDate;
+    const date=publishedDate||"";
     if(title&&/^https?:\/\//.test(link)) out.push({title:title.slice(0,240),link:link.slice(0,2000),description:description.slice(0,1800),date,publishedDate,updatedDate});
   }
   return out;
@@ -70,7 +70,7 @@ export function sitemapItems(xml){
     const title=pick('news:title')||pick('title');
     const publishedDate=pick('news:publication_date');
     const updatedDate=pick('lastmod');
-    const date=publishedDate||updatedDate;
+    const date=publishedDate||"";
     if(link && title && /^https?:\/\//.test(link)) out.push({title:title.slice(0,240),link:link.slice(0,2000),description:'',date,publishedDate,updatedDate});
   }
   return out;
