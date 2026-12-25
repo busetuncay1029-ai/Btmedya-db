@@ -87,7 +87,9 @@ jobs:
           node --check src/homepage-live-content.js
           node tools/homepage-live-content.test.mjs
           node --check src/metricool-scheduler.js
+          node --check src/direct-social.js
           node --check src/sosyal-otomasyon.js
+          node tools/direct-social-btmedya-target.test.mjs
           node tools/sosyal-otomasyon-testi.mjs
           node --check src/sabah-masasi.js
           node tools/sabah-masasi-testi.mjs
