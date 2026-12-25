@@ -45,11 +45,12 @@ export function parseNewsDate(value) {
 }
 
 /** The source/original date wins over CMS edit and scheduling timestamps. */
-export function sourcePublicationTime(record={}) {
+export function sourcePublicationTime(record={}, {sourceOnly=false}={}) {
+  // CMS publication/edit times are display fallbacks, not proof of when the source story first appeared.
   const candidates = [
     ["original_date", record.original_date],
     ["source_published_at", record.source_published_at],
-    ["published_at", record.published_at]
+    ...(sourceOnly ? [] : [["published_at", record.published_at]])
   ];
   for (const [field, value] of candidates) {
     const timestamp = parseNewsDate(value);
@@ -58,8 +59,8 @@ export function sourcePublicationTime(record={}) {
   return { timestamp: NaN, field: "" };
 }
 
-export function newsFreshness(record={}, {now=Date.now(), maxAgeHours=48, futureToleranceMinutes=5}={}) {
-  const source = sourcePublicationTime(record);
+export function newsFreshness(record={}, {now=Date.now(), maxAgeHours=48, futureToleranceMinutes=5, sourceOnly=false}={}) {
+  const source = sourcePublicationTime(record,{sourceOnly});
   if (!Number.isFinite(source.timestamp)) {
     return {ok:false, reason:"Yayın/kaynak tarihi bulunamadı; otomatik yayın güvenli değil.", ageHours:null, sourceAt:null, sourceField:""};
   }
