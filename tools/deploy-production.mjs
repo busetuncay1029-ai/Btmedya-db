@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const LAST_CONFIRMED_APPLIED_MIGRATION = 33;
+export const LAST_CONFIRMED_APPLIED_MIGRATION = 34;
 
 export function latestMigrationNumber(names) {
   return names.reduce((latest,name) => {
