@@ -22,7 +22,7 @@ jobs:
 
       - name: Validate workflow YAML syntax
         run: |
-          ruby -e 'require "yaml"; %w[.github/workflows/deploy.yml .github/workflows/seo-health.yml .github/workflows/worker-observability.yml .github/workflows/responsive-a11y-smoke.yml].each { |f| YAML.load_file(f, aliases: true) }; puts "WORKFLOW_YAML_SYNTAX_OK"'
+          ruby -e 'require "yaml"; %w[.github/workflows/deploy.yml .github/workflows/seo-health.yml .github/workflows/worker-observability.yml .github/workflows/responsive-a11y-smoke.yml .github/actions/cf-token-sec/action.yml].each { |f| YAML.load_file(f, aliases: true) }; puts "WORKFLOW_YAML_SYNTAX_OK"'
 
       - name: Validate Cloudflare token selector shell syntax
         run: bash -n .github/actions/cf-token-sec/sec.sh
