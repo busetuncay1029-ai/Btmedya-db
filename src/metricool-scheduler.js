@@ -253,7 +253,7 @@ export async function processMetricoolQueue(env,limit=10){
       const news= row.source_slug
         ? await env.DB.prepare("SELECT status,original_date,published_at FROM news WHERE slug=? LIMIT 1").bind(row.source_slug).first().catch(()=>null)
         : null;
-      const fresh=newsFreshness(news||{},{now:Date.now(),maxAgeHours:48});
+      const fresh=newsFreshness(news||{},{now:Date.now(),maxAgeHours:48,sourceOnly:true});
       const blocked=!news || news.status!=="published" || !fresh.ok;
       if(blocked){
         const reason=!news ? "Kaynak haber bulunamadı; otomatik paylaşım durduruldu."
