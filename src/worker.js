@@ -2167,7 +2167,9 @@ async function autoPrepareSocialDrafts(env, limit=3){
       const cover=String(kapakSec(n,kapaklar)||'');
       // Sabah Masası kapakları: R2'deki lisanslı fotoğraf ya da kategori
       // grafiğinin 4:5 JPEG karşılığı (webp Instagram'da reddedilir).
-      const genericCover=/^\/assets\/(?:kategori-kapak|paylasim)\//.test(cover);
+      // #111: kategori kapağının 4:5 JPEG karşılığı haber kapağı olarak geçerlidir;
+      // yalnızca haberden bağımsız genel paylaşım kartı reddedilir.
+      const genericCover=/^\/assets\/paylasim\//.test(cover);
       const storyJpeg=/\.jpe?g(?:[?#].*)?$/i.test(cover) && !genericCover;
       const mediaKey=(await varlikVar(env,kart)) ? 'static/sosyal-kart/'+n.slug+'.jpg'
         : storyJpeg && cover.startsWith('/gorsel/otomasyon/') ? cover.slice('/gorsel/'.length)
@@ -2184,7 +2186,15 @@ async function autoPrepareSocialDrafts(env, limit=3){
       if(ayar.otomatikPlanla && mediaKey && nativeNetworks.length){
         const native=await queueAutopilotSocial(env,{
           title:n.title,body,mediaKey,sourceSlug:n.slug,networks:nativeNetworks,
-          workspace_type:"agency",workspace_id:"btmedya-haber"
+          // #106 ile autopilot için sabitlenen BTMEDYA hesapları: Facebook
+          // BTmedya sayfası + busetuncayy10 Instagram. btmedya-haber (BThaber)
+          // çalışma alanı otomatik haber hattına dahil edilmez.
+          workspace_type:"agency",
+          workspace_id:"btmedya",
+          targetConnections:[
+            {provider:"facebook",external_id:"575215109000565",workspace_id:"btmedya"},
+            {provider:"instagram",external_id:"17841408084433281",workspace_id:"buse-tuncay"}
+          ]
         });
         if(native.queued>0 || native.duplicate){
           made++; result.created++; result.native_queued=(result.native_queued||0)+Number(native.queued||0);
@@ -2555,7 +2565,7 @@ export default { async scheduled(controller, env, ctx){
         // teslimat/izleme şeritlerini korur; 40. dakikadaki ikinci slot
         // bilinçli olarak boş bırakılır.
         const x=await runNewsIntelligence(env,{limit:8});
-        console.log("[btmedya] haber istihbarati",JSON.stringify({scanned:x.scanned,added:x.added,hot:x.hot,errors:x.errors?.length||0}));
+        console.log("[btmedya] haber istihbarati",JSON.stringify({scanned:x.scanned,added:x.added,hot:x.hot,expired:x.expired||0,errors:x.errors?.length||0}));
       }else if(slot===3){
         /* Workers AI'nın ücretsiz günlük nöron kotası 00:00 UTC'de yenilenir.
            Sabah Masası 05:00 UTC'de çalışır. Gece kuşağında (00:00-05:00 UTC)

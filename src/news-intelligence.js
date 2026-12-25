@@ -504,6 +504,34 @@ export async function verifyNewsSourceDates(env,{limit=3}={}){
 
 export const NEWS_INTEL_FEEDS=FEEDS.map(({id,name,category,tier})=>({id,name,category,tier}));
 
+/** 72 saatlik editoryal tazelik penceresini aşan keşif kayıtları kuyruktan
+ * düşer. Kanıt (makale metni, kaynak, puan) silinmez; yalnız durum değişir.
+ * Kaynak yayın zamanı varsa o, yoksa ilk görülme zamanı ölçüttür. */
+export function isStaleNewsIntelligence(record={}, now=Date.now(), maxAgeHours=72){
+  const sourceTime=Date.parse(String(record?.source_published_at||""));
+  const firstSeen=Date.parse(String(record?.first_seen_at||""));
+  const timestamp=Number.isFinite(sourceTime)?sourceTime:firstSeen;
+  return Number.isFinite(timestamp) && timestamp<=now-maxAgeHours*60*60*1000;
+}
+
+export async function expireStaleNewsIntelligence(env,{now=Date.now(),maxAgeHours=72}={}){
+  if(!env?.DB) return {intelligence:0};
+  const nowIso=new Date(now).toISOString();
+  const cutoff=new Date(now-maxAgeHours*60*60*1000).toISOString();
+  const run=await env.DB.prepare(`
+    UPDATE news_intelligence
+    SET status='expired',updated_at=?
+    WHERE status IN ('new','review')
+      AND (
+        (source_published_at IS NOT NULL AND trim(source_published_at)<>''
+          AND julianday(source_published_at)<julianday(?))
+        OR ((source_published_at IS NULL OR trim(source_published_at)='')
+          AND julianday(first_seen_at)<julianday(?))
+      )
+  `).bind(nowIso,cutoff,cutoff).run().catch(()=>null);
+  return {intelligence:Number(run?.meta?.changes||0)};
+}
+
 export async function runNewsIntelligence(env,{limit=8}={}){
   const result={ok:true,scanned:0,added:0,hot:0,errors:[],items:[]};
   if(!env.DB) return {...result,ok:false,error:'D1 not configured'};
@@ -550,6 +578,10 @@ export async function runNewsIntelligence(env,{limit=8}={}){
     first_seen_at TEXT NOT NULL,
     acknowledged_at TEXT DEFAULT NULL
   )`).run();
+
+  // Süresi geçmiş keşif kayıtları yeni taramayı ve editör kuyruğunu kirletmesin.
+  const expiry=await expireStaleNewsIntelligence(env);
+  result.expired=expiry.intelligence;
 
   let trendXml='';
   try{trendXml=await get('https://trends.google.com/trending/rss?geo=TR');}catch(e){result.errors.push('Google Trends: '+String(e.message||e).slice(0,120));}
@@ -675,7 +707,7 @@ export async function newsIntelligenceStatus(env){
   const revenue=env.KV?await env.KV.get('news-intelligence:revenue-opportunities').catch(()=>null):null;
   const payload={
     enabled:true,
-    heartbeat:{alive:true,lastScan:lastObj?.at||null,nextScan:lastObj?.at?new Date(new Date(lastObj.at).getTime()+15*60000).toISOString():null},
+    heartbeat:{alive:true,lastScan:lastObj?.at||null,nextScan:lastObj?.at?new Date(new Date(lastObj.at).getTime()+60*60000).toISOString():null},
     last:lastObj,
     items:rows,
     alerts,

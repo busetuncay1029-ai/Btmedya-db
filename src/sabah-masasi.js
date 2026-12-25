@@ -21,7 +21,19 @@
 
 import { ayarlariOku as sosyalAyarlari } from './sosyal-otomasyon.js';
 import { normalizeContentTaxonomy, saveContentTaxonomy } from './content-taxonomy.js';
-import { newsFreshness, storyImageMatchesText } from './news-quality.js';
+import { newsFreshness, storyImageMatchesText, parseNewsDate, ensureNewsSourcePublicationSchema } from './news-quality.js';
+
+/* Sabah Masası kaynak sayfasının/akışının tarihini zaten doğrulayarak okur.
+   Bu tarihi "published" olarak yazmazsak otomatik sosyal paylaşım hattı
+   (newsFreshness sourceOnly) bu haberleri tarihsiz sayar ve kuyruğa almaz. */
+export function kaynakYayinAlani(tarih, simdi = Date.now()) {
+  const ms = parseNewsDate(tarih);
+  const gecerli = Number.isFinite(ms) && ms <= simdi + 5 * 60 * 1000;
+  return {
+    original_date: gecerli ? new Date(ms).toISOString() : (tarih || null),
+    source_date_kind: gecerli ? 'published' : 'unknown'
+  };
+}
 
 const AYAR = 'sabah:ayarlar';
 const RAPOR = 'sabah:son';
@@ -741,9 +753,11 @@ async function kaynakTabanliTaslak(env, { kat, o, kaynak, kayit, rapor }) {
     'Editör notu: Kaynak metni otomatik olarak kopyalanmamıştır.'
   ].join('\n\n');
   const not = `Workers AI kotası dolduğu için yalnız kaynak künyesi ve editör alanları oluşturuldu. Kaynak metni otomatik kopyalanmadı; Sağlık ve hassas kategori içerikleri yayımlanamaz.`;
+  await ensureNewsSourcePublicationSchema(env);
+  const yayinAlani = kaynakYayinAlani(kaynak.tarih);
   await env.DB.prepare(
-    'INSERT INTO news(slug,title,excerpt,body,category,author,cover_url,video_url,status,published_at,source_url,original_date,archive_note,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
-  ).bind(slug, baslik, spot, govde, kat.kategori, 'BTMEDYA Kaynak Fallback', `/assets/kategori-kapak/${kat.anahtar}.webp`, '', 'draft', null, o.link, kaynak.tarih || null, not, simdi).run();
+    'INSERT INTO news(slug,title,excerpt,body,category,author,cover_url,video_url,status,published_at,source_url,original_date,source_date_kind,archive_note,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
+  ).bind(slug, baslik, spot, govde, kat.kategori, 'BTMEDYA Kaynak Fallback', `/assets/kategori-kapak/${kat.anahtar}.webp`, '', 'draft', null, o.link, yayinAlani.original_date, yayinAlani.source_date_kind, not, simdi).run();
   await saveContentTaxonomy(env, 'news', slug, normalizeContentTaxonomy({}, kat.kategori));
   await env.DB.prepare('INSERT OR IGNORE INTO kaynak_gorulen(link,created_at) VALUES(?,?)').bind(o.link, simdi).run();
   Object.assign(kayit, { baslik, spot, slug, durum: 'taslak', gorsel: false, not });
@@ -1095,9 +1109,11 @@ async function kategoriYaz(env, ayar, { kat, o, kaynak, kayit, son = [] }, denem
     ].filter(Boolean).join(' ');
     const govde = [...y.paragraflar, gorsel ? `Görsel: ${gorsel.kunye}.` : ''].filter(Boolean).join('\n\n');
     const simdi = new Date().toISOString();
+    await ensureNewsSourcePublicationSchema(env);
+    const yayinAlani = kaynakYayinAlani(kaynak.tarih);
     await env.DB.prepare(
-      'INSERT INTO news(slug,title,excerpt,body,category,author,cover_url,video_url,status,published_at,source_url,original_date,archive_note,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
-    ).bind(slug, y.baslik, y.spot, govde, kat.kategori, 'BTMEDYA Sabah Masası', gorsel ? gorsel.url : `/assets/kategori-kapak/${kat.anahtar}.webp`, '', yayinla ? 'published' : 'draft', yayinla ? simdi : null, o.link, kaynak.tarih || null, not, simdi).run();
+      'INSERT INTO news(slug,title,excerpt,body,category,author,cover_url,video_url,status,published_at,source_url,original_date,source_date_kind,archive_note,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
+    ).bind(slug, y.baslik, y.spot, govde, kat.kategori, 'BTMEDYA Sabah Masası', gorsel ? gorsel.url : `/assets/kategori-kapak/${kat.anahtar}.webp`, '', yayinla ? 'published' : 'draft', yayinla ? simdi : null, o.link, yayinAlani.original_date, yayinAlani.source_date_kind, not, simdi).run();
     await saveContentTaxonomy(env,'news',slug,normalizeContentTaxonomy({},kat.kategori));
     // Kapak metni haberi bekletmez: kayıt hatası yayını durdurmaz.
     await kapakMetniKaydet(env, slug, kapakMetniSuz(y.kapak, [kaynak.baslik, kaynak.spot, kaynak.metin].join('\n'))).catch(() => {});
