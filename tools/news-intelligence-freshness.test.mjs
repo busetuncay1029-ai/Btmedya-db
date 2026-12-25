@@ -13,6 +13,8 @@ assert.equal(isRecentSourceItem({publishedDate:"2026-12-19T00:00:00.000Z",update
 const rssUpdatedOnly=rssItems(`<rss><channel><item><title>Güncellenen eski haber</title><link>https://example.com/eski</link><updated>Tue, 22 Dec 2026 23:00:00 GMT</updated></item></channel></rss>`)[0];
 assert.equal(rssUpdatedOnly.date,"","RSS updated timestamp must not be copied into the publication date");
 assert.equal(isRecentSourceItem(rssUpdatedOnly,now),false,"RSS updated-only item must be rejected");
+const rssDcDateOnly=rssItems(`<rss><channel><item><title>Belirsiz dc tarihli kayıt</title><link>https://example.com/dc-date</link><dc:date>Tue, 22 Dec 2026 23:00:00 GMT</dc:date></item></channel></rss>`)[0];
+assert.equal(isRecentSourceItem(rssDcDateOnly,now),false,"generic dc:date must not be assumed to mean original publication time");
 const rssOldPublished=rssItems(`<rss><channel><item><title>Eski yayın</title><link>https://example.com/eski-yayin</link><pubDate>Sat, 19 Dec 2026 00:00:00 GMT</pubDate><updated>Tue, 22 Dec 2026 23:00:00 GMT</updated></item></channel></rss>`)[0];
 assert.equal(isRecentSourceItem(rssOldPublished,now),false,"RSS edit date must not override an old pubDate");
 const sitemapUpdatedOnly=sitemapItems(`<urlset><url><loc>https://balikesirtv.com/eski</loc><news:news><news:title>Eski sitemap haberi</news:title></news:news><lastmod>2026-12-22T23:00:00.000Z</lastmod></url></urlset>`)[0];
