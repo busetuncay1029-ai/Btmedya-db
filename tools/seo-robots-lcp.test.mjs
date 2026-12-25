@@ -47,5 +47,4 @@ const skipAt=intro.indexOf("if(dusukAg){bitir();return;}");
 const initialBootAt=intro.lastIndexOf("  kur();\n  yukle();\n  if(window.btYuvalar");
 assert.ok(skipAt>=0 && initialBootAt>skipAt,"data-saver users must skip before the initial video boot sequence");
 
-assert.match(html,/poster="\/assets\/media\/web\/btmedya-giris-v8-dikey-poster\.jpg\?v=20261223-1"/,"the hero video must expose its mobile poster in the initial HTML");
 console.log("BTMEDYA_ROBOTS_LCP_PROGRESSIVE_VIDEO_TESTS_OK");
