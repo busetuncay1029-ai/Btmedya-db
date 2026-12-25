@@ -1028,6 +1028,8 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
       candidate.score>=policy.autoPublishMinScore &&
       policy.autoPublishCategories.includes(category) &&
       policy.autoPublishSourceTiers.includes(tier) &&
+      // Telif riski: otomatik yayın yalnız resmî kurum ve üniversite kaynaklarından; diğerleri editör onayında kalır.
+      tier==="official" &&
       !policy.approvalRequiredCategories.includes(category) &&
       !sensitive;
     if(policy.neverAutoPublishSensitive && sensitive) auto=false;
