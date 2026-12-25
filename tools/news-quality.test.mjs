@@ -24,6 +24,8 @@ assert.equal(sourcePublicationTime(archived).field, "original_date");
 assert.equal(newsFreshness(archived,{now}).ok, false, "Editing an archive must not revive it");
 
 assert.equal(newsFreshness({published_at:"2026-12-22T12:00:00.000Z"},{now}).ok,true);
+assert.equal(newsFreshness({published_at:"2026-12-22T12:00:00.000Z"},{now,sourceOnly:true}).ok,false,"CMS publication timestamps must not prove source freshness");
+assert.equal(newsFreshness({original_date:"22.12.2026",published_at:"2026-12-23T11:00:00.000Z"},{now,sourceOnly:true}).ok,true,"an explicit source date remains eligible");
 assert.equal(newsFreshness({published_at:"2026-12-20T11:59:00.000Z"},{now}).ok,false);
 assert.equal(newsFreshness({published_at:null},{now}).ok,false);
 assert.equal(newsFreshness({published_at:"2026-12-24T12:00:00.000Z"},{now}).ok,false);

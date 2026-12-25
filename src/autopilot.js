@@ -898,7 +898,7 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
     const sourceUntil=new Date(Date.now()+5*60*1000).toISOString();
     const selectCandidates=async(minimumScore,limit=policy.maxItemsPerRun)=>{
       const query=await env.DB.prepare(
-        "SELECT ni.* FROM news_intelligence ni LEFT JOIN news n ON n.source_url=ni.source_url WHERE n.id IS NULL AND ni.status='new' AND ni.score>=? AND ni.first_seen_at>=? AND ni.source_published_at>=? AND ni.source_published_at<=? AND (length(trim(COALESCE(ni.article_text,'')))>=600 OR length(trim(COALESCE(ni.excerpt,'')))>=600) ORDER BY ni.score DESC, ni.updated_at DESC LIMIT ?"
+        "SELECT ni.* FROM news_intelligence ni LEFT JOIN news n ON n.source_url=ni.source_url WHERE n.id IS NULL AND ni.status='new' AND ni.score>=? AND ni.first_seen_at>=? AND ni.source_date_kind='published' AND ni.source_published_at>=? AND ni.source_published_at<=? AND (length(trim(COALESCE(ni.article_text,'')))>=600 OR length(trim(COALESCE(ni.excerpt,'')))>=600) ORDER BY ni.score DESC, ni.updated_at DESC LIMIT ?"
       ).bind(minimumScore,firstSeenSince,sourceSince,sourceUntil,limit).all().catch(()=>({results:[]}));
       return query.results||[];
     };
@@ -925,7 +925,7 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
   }
   const tazeAdaylar=[];
   for(const candidate of candidates){
-    const freshness=newsFreshness(candidate,{now:Date.now(),maxAgeHours:48});
+    const freshness=newsFreshness(candidate,{now:Date.now(),maxAgeHours:48,sourceOnly:true});
     if(freshness.ok) tazeAdaylar.push(candidate);
     else{
       result.stale_candidates=(result.stale_candidates||0)+1;

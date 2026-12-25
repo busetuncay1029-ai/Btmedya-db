@@ -2154,7 +2154,7 @@ async function autoPrepareSocialDrafts(env, limit=3){
         WHERE n.status='published' AND n.slug<>''
         ORDER BY COALESCE(n.published_at,n.updated_at) DESC LIMIT 80`
     ).all()).results||[];
-    const tazeRows=rows.filter(n=>newsFreshness(n,{now:Date.now(),maxAgeHours:48}).ok);
+    const tazeRows=rows.filter(n=>newsFreshness(n,{now:Date.now(),maxAgeHours:48,sourceOnly:true}).ok);
     const take=Math.max(1,Math.min(3,Number(limit)||3));
     const kapaklar=await uretilmisKapaklar(env);
     let made=0;
@@ -2191,7 +2191,7 @@ async function autoPrepareSocialDrafts(env, limit=3){
           continue;
         }
       }
-      const fresh=newsFreshness(n,{now:Date.now(),maxAgeHours:48});
+      const fresh=newsFreshness(n,{now:Date.now(),maxAgeHours:48,sourceOnly:true});
       const sosyalAglar=platformlar.filter(p=>p!=='instagram-post' || /\.jpe?g$/i.test(mediaKey));
       const otomatik=Boolean(mediaKey) && fresh.ok && ayar.otomatikPlanla && Boolean(env.METRICOOL_USER_TOKEN) && sosyalAglar.length>0;
       const yuva=otomatik ? await sonrakiYuva(env,ayar) : null;
