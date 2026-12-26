@@ -10,7 +10,7 @@
  * - Tüm kararlar D1 audit tablosuna yazılır.
  */
 
-import { runNewsIntelligence, enrichNewsIntelligenceSources, sourceImageEvidenceKey } from "./news-intelligence.js";
+import { runNewsIntelligence, enrichNewsIntelligenceSources, sourceImageEvidenceKey, fetchPublisherImageEvidence } from "./news-intelligence.js";
 import { metricoolConnectedNetworks } from "./social-platforms.js";
 import { queueAutopilotSocial } from "./direct-social.js";
 import { sonrakiYuva, altyazi, statikGorselAiMi } from "./sosyal-otomasyon.js";
@@ -21,7 +21,7 @@ import { normalizeContentTaxonomy, saveContentTaxonomy } from "./content-taxonom
 import { publicationGuard, appendMediaRightsNote } from "./editorial-guardrails.js";
 import { newsFreshness, storyImageMatchesText, ensureNewsSourcePublicationSchema } from "./news-quality.js";
 import { ensureSocialPostKind } from "./metricool-scheduler.js";
-import { geminiIstek } from "./sabah-masasi.js";
+import { geminiIstek, kapakMetniKaydet } from "./sabah-masasi.js";
 
 const KV_KEY = "autopilot:policy";
 
@@ -551,6 +551,11 @@ async function createOrUpdateNews(env,candidate,draft,publish,media){
   const initialNote=appendMediaRightsNote(baseNote+(publish?"otomatik yayın kararı":"editör onayı gerekli")+qualityNote,mediaRights);
   const guard=publicationGuard({slug,title:safeDraft.title,excerpt:safeDraft.excerpt,body:safeDraft.body,source_url:candidate.source_url||candidate.link,cover_url:cover,archive_note:initialNote,media_rights:mediaRights});
   if(publish && !guard.ok) publish=false;
+  // Kaynak sayfanın kendi görseli varsa haber metninin içine de künyesiyle ekle.
+  const sourcePhoto=cover && ['official','cc_by','cc_by_sa','cc0','public_domain','licensed'].includes(mediaRights);
+  const htmlEscave=s=>String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const inlineFigure=sourcePhoto?('\n\n<figure><img src="'+htmlEscave(cover)+'" alt="'+htmlEscave(media?.alt_text||safeDraft.title)+'" loading="lazy" decoding="async"><figcaption>'+htmlEscave(media?.attribution_note||'Kaynak görseli')+'</figcaption></figure>'):'';
+  const bodyForSave=safeDraft.body+inlineFigure;
   const finalNote=appendMediaRightsNote(baseNote+(publish?"otomatik yayın kararı":"yayın kapısı geçilmedi; editör/medya hakkı incelemesi gerekli")+qualityNote+(media?.attribution_note?" · "+media.attribution_note:""),mediaRights);
   await env.DB.prepare(`INSERT INTO news(slug,title,excerpt,body,category,author,cover_url,video_url,status,published_at,source_url,original_date,source_date_kind,archive_note,updated_at)
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
@@ -562,10 +567,15 @@ async function createOrUpdateNews(env,candidate,draft,publish,media){
       original_date=CASE WHEN excluded.source_date_kind='published' THEN excluded.original_date WHEN COALESCE(news.original_date,'')<>'' THEN news.original_date ELSE excluded.original_date END,
       source_date_kind=CASE WHEN excluded.source_date_kind='published' THEN 'published' WHEN news.source_date_kind='published' THEN 'published' ELSE 'unknown' END,
       archive_note=excluded.archive_note,updated_at=excluded.updated_at`)
-    .bind(slug,safeDraft.title,safeDraft.excerpt,safeDraft.body,category,"BTMEDYA Otomatik Editör",cover,video,publish?"published":"draft",publish?now:null,
+    .bind(slug,safeDraft.title,safeDraft.excerpt,bodyForSave,category,"BTMEDYA Otomatik Editör",cover,video,publish?"published":"draft",publish?now:null,
           String(candidate.source_url||candidate.link||"").slice(0,2000),originalDate,sourceDateKind,
           finalNote,now).run();
   await saveContentTaxonomy(env,'news',slug,taxonomy);
+  // Kapak otomasyonunun manşet kompozisyonunda kaynak kurum/kişi öne çıksın:
+  // kurum adı üst bant olarak kapak metnine yazılır.
+  if(candidate.source_name){
+    await kapakMetniKaydet(env,slug,{ust:String(candidate.source_name).slice(0,70)}).catch(()=>{});
+  }
   const sourceUrl=String(candidate.source_url||candidate.link||'').trim();
   if(sourceUrl) await kaynakBaglaHaber(env,sourceUrl,slug).catch(()=>{});
   return {slug,status:publish?"published":"draft",cover_url:cover,video_url:video,guard,media_rights:mediaRights};
@@ -812,18 +822,21 @@ function coverAspect(width,height){
 export async function fetchLicensedSourceCover(env,candidate={}){
   const imageUrl=String(candidate.source_image_url||'').trim();
   const rights=String(candidate.source_image_rights||'').toLowerCase();
-  // Host and open-license checks do not prove story relevance. Require the
-  // image's own alt text to identify the story before copying it to R2.
-  const imageDescription=String(candidate.source_image_alt||'').trim();
-  const storyTitle=String(candidate.story_title||candidate.title||'').trim();
-  if(!storyImageMatchesText(imageDescription,storyTitle)) return null;
   const sourcePage=String(candidate.source_url||candidate.link||'').trim();
   let sourceHost=String(candidate.source_host||'').trim().toLowerCase();
   if(!sourceHost){
     try{sourceHost=new URL(sourcePage).hostname.toLowerCase();}catch{}
   }
   sourceHost=sourceHost.replace(/^www\./,'').replace(/\.$/,'');
-  if(!imageUrl||rights!=='open'||!sourceHost||!env.MEDIA||!env.DB) return null;
+  // Resmî kurum (gov/bel/edu) sayfasının kendi haber görseli atıfla kullanılır.
+  const officialHost=['.gov.tr','.bel.tr','.edu.tr'].some(x=>sourceHost.endsWith(x));
+  const officialSource=officialHost && (rights==='official' || rights==='unknown');
+  // Host and open-license checks do not prove story relevance. Require the
+  // image's own alt text to identify the story before copying it to R2.
+  const imageDescription=String(candidate.source_image_alt||'').trim();
+  const storyTitle=String(candidate.story_title||candidate.title||'').trim();
+  if(!officialSource && !storyImageMatchesText(imageDescription,storyTitle)) return null;
+  if(!imageUrl||(!officialSource && rights!=='open')||!sourceHost||!env.MEDIA||!env.DB) return null;
   let url;
   try{url=new URL(imageUrl)}catch{return null}
   const imageHost=url.hostname.toLowerCase().replace(/^www\./,'').replace(/\.$/,'');
@@ -863,8 +876,8 @@ export async function fetchLicensedSourceCover(env,candidate={}){
     key='source-covers/'+id+'.'+ext;
     const license=String(candidate.source_image_license||'').slice(0,500);
     const sourceName=String(candidate.source_name||sourceHost).slice(0,160);
-    const alt=imageDescription.slice(0,300);
-    const attribution='Kaynak: '+sourceName+' · Lisans: '+license;
+    const alt=(imageDescription||String(candidate.title||'')).slice(0,300);
+    const attribution=officialSource?('Kaynak: '+sourceName+' · Resmî kurum görseli · '+sourcePage):('Kaynak: '+sourceName+' · Lisans: '+license);
     await env.MEDIA.put(key,bytes,{httpMetadata:{contentType:mime,cacheControl:'public, max-age=31536000, immutable'}});
     await env.DB.prepare(`INSERT INTO media (
       id,key,original_name,mime,size,category,tags,title,description,alt_text,published,slot,sort_order,created_at,updated_at,
@@ -876,7 +889,7 @@ export async function fetchLicensedSourceCover(env,candidate={}){
     return {
       id,key,mime,title:String(candidate.title||'Kaynak fotoğrafı'),ai_generated:false,
       public_url:'/pub/'+encodeURIComponent(key),cover_key:key,cover_url:'/pub/'+encodeURIComponent(key),
-      media_rights:/by-sa/i.test(license)?'cc_by_sa':/publicdomain|public-domain/i.test(license)?'public_domain':/zero|cc0/i.test(license)?'cc0':/by-nd/i.test(license)?'licensed':'cc_by',
+      media_rights:officialSource?'official':/by-sa/i.test(license)?'cc_by_sa':/publicdomain|public-domain/i.test(license)?'public_domain':/zero|cc0/i.test(license)?'cc0':/by-nd/i.test(license)?'licensed':'cc_by',
       attribution_note:attribution,
       alt_text:alt,width:dimensions.width,height:dimensions.height,
       aspect:coverAspect(dimensions.width,dimensions.height)
@@ -1092,6 +1105,12 @@ export async function runAutopilot(env,{force=false,limit,skipRecentIntelligence
           if(parsed&&typeof parsed==='object') sourceImageEvidence=parsed;
         }
       }catch(e){console.warn('[autopilot] source image evidence unavailable:',e?.message||e);}
+    }
+    // Eski keşif kaydında KV görsel kanıtı yoksa resmî kaynağın kendi haber
+    // fotoğrafını tazeleyerek al (kapak + metin içi görsel kaynak sayfadan gelir).
+    if(!sourceImageEvidence.source_image_url && String(candidate.source_tier||'')==='official'){
+      const fresh=await fetchPublisherImageEvidence(candidate.source_url||candidate.link||'','official').catch(()=>null);
+      if(fresh) sourceImageEvidence={...(sourceImageEvidence||{}),...fresh};
     }
     let media=await fetchLicensedSourceCover(env,{...candidate,...sourceImageEvidence,story_title:candidate.title,title:draft.title});
     let coverFallback=null;

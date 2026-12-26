@@ -305,7 +305,33 @@ export function extractPublisherArticle(html,sourceUrl=''){
   const paragraphBody=contentBlocks.map(paragraphBodyOf).sort((a,b)=>b.length-a.length)[0]||paragraphBodyOf(source);
   const jsonBody=jsonLdBodies.sort((a,b)=>b.length-a.length)[0]||'';
   const articleText=(jsonBody.length>=paragraphBody.length?jsonBody:paragraphBody).slice(0,12000);
-  const imageCandidates=[...jsonLdImages,...metaImages].filter(x=>x.url);
+  // Makale gövdesindeki kaynak görselleri (ör. resmî kurum haber fotoğrafları):
+  // logo/ikon/süs kareleri elenir, sayfanın kendi https adresine çözülür.
+  const contentImages=[];
+  for(const block of contentBlocks.length?contentBlocks:[source]){
+    const cleanBlock=String(block).replace(/<(?:header|footer|nav|aside|script|style)[^>]*>[\s\S]*?<\/\1>/gi,' ');
+    for(const imgMatch of cleanBlock.matchAll(/<img\b[^>]*>/gi)){
+      const tag=imgMatch[0];
+      const src=tagAttribute(tag,'src'); if(!src) continue;
+      const alt=tagAttribute(tag,'alt');
+      if(/logo|icon|favicon|avatar|sprite|placeholder|spacer|banner|reklam|SolKucukResim|SolMenu|\/shared\/|\/img\//i.test(src+' '+alt)) continue;
+      if(/\.svg(?:\?|$)/i.test(src)) continue;
+      try{
+        const u=new URL(src,canonicalUrl||sourceUrl);
+        if(u.protocol==='https:'&&!u.username&&!u.password) contentImages.push({url:u.toString(),alt,license:''});
+      }catch{}
+    }
+  }
+  const imageRank=item=>{
+    const url=String(item.url||'');
+    let r=0;
+    if(/(?:Dosyalar\/Haberler|uploads?\/|haberler)/i.test(url)) r+=10;
+    if(/fotok\//i.test(url)) r+=5;
+    if(/\.jpe?g(?:\?|$)/i.test(url)) r+=3;
+    return r;
+  };
+  contentImages.sort((a,b)=>imageRank(b)-imageRank(a));
+  const imageCandidates=[...jsonLdImages,...metaImages,...contentImages].filter(x=>x.url);
   const reusableLicense=value=>/creativecommons\.org\/licenses\/(by|by-sa|by-nd)\/(2\.[05]|3\.0|4\.0)|creativecommons\.org\/publicdomain\/(zero|mark)\/|\bcc0\b|public\s+domain/i.test(String(value||''));
   // Prefer an explicitly licensed image over an unlicensed OG image or thumbnail.
   const rawImage=imageCandidates.find(x=>reusableLicense(x.license))||imageCandidates[0]||null;
@@ -317,6 +343,11 @@ export function extractPublisherArticle(html,sourceUrl=''){
         sourceImageUrl=imageUrl.toString();
         sourceImageLicense=String(rawImage.license||'').slice(0,500);
         if(reusableLicense(sourceImageLicense)) sourceImageRights='open';
+        else {
+          // Resmî kurum sayfasının kendi haber görseli atıfla kullanılabilir.
+          const host=imageUrl.hostname.toLowerCase();
+          if(['.gov.tr','.bel.tr','.edu.tr'].some(x=>host.endsWith(x))) sourceImageRights='official';
+        }
       }
     }catch{}
   }
@@ -367,6 +398,19 @@ async function ensurePublicationDateSchema(env){
     await env.DB.prepare("ALTER TABLE news_intelligence ADD COLUMN source_date_kind TEXT NOT NULL DEFAULT 'unknown'").run();
   }
   if(env.KV) await env.KV.put(NEWS_INTEL_PUBLICATION_SCHEMA_KEY,"1",{expirationTtl:86400}).catch(()=>{});
+}
+
+export async function fetchPublisherImageEvidence(sourceUrl,sourceTier='official'){
+  try{
+    const article=await fetchTrustedArticle({source_url:sourceUrl,source_tier:sourceTier});
+    if(!article.sourceImageUrl) return null;
+    return {
+      source_image_url:article.sourceImageUrl,
+      source_image_alt:article.sourceImageAlt,
+      source_image_license:article.sourceImageLicense,
+      source_image_rights:article.sourceImageRights
+    };
+  }catch{return null;}
 }
 
 export async function enrichNewsIntelligenceSources(env,{limit=2}={}){

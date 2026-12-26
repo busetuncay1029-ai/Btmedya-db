@@ -3,7 +3,7 @@
  */
 
 export const MIN_PUBLICATION_SEO = 70;
-const RIGHTS = new Set(['btmedya', 'licensed', 'cc0', 'public_domain', 'cc_by', 'cc_by_sa', 'ai_original']);
+const RIGHTS = new Set(['btmedya', 'licensed', 'cc0', 'public_domain', 'cc_by', 'cc_by_sa', 'ai_original', 'official']);
 
 function text(value) { return String(value ?? '').trim(); }
 export function normalizeMediaRights(value) {
@@ -16,7 +16,7 @@ export function mediaRightsFromNote(note) {
 }
 export function mediaRightsLabel(rights) {
   return ({
-    btmedya: 'BTMEDYA arşiv/özgün medya', licensed: 'lisanslı kullanım izni',
+    btmedya: 'BTMEDYA arşiv/özgün medya', licensed: 'lisanslı kullanım izni', official: 'resmî kurum kaynağı görseli (atıflı)',
     cc0: 'CC0', public_domain: 'kamu malı', cc_by: 'CC BY atıflı açık lisans',
     cc_by_sa: 'CC BY-SA atıflı açık lisans', ai_original: 'BTMEDYA özgün yapay zekâ görseli'
   })[normalizeMediaRights(rights)] || '';
