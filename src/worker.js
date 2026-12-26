@@ -2549,7 +2549,7 @@ export default { async scheduled(controller, env, ctx){
     const ogle=cron==="0 11 * * *";
     await ensureContentTaxonomy(env).catch(e=>console.error("[taxonomy] bootstrap:",e?.message||e));
     const results=await Promise.allSettled([
-      (ogle?sabahMasasi(env,{maxHaber:4}):sabahMasasi(env)).then(r=>{
+      (ogle?sabahMasasi(env,{maxHaber:4}):sabahMasasi(env)).then(async r=>{
         console.log("[btmedya] sabah masasi",r.yayinlanan,"yayinda",r.taslak,"taslak",r.hatalar.length,"hata");
         if(env.KV) await env.KV.put('automation:sabah:last',JSON.stringify({at:new Date().toISOString(),yayinlanan:r.yayinlanan||0,taslak:r.taslak||0,hatalar:(r.hatalar||[]).length,uyarilar:(r.uyarilar||[]).slice(0,3),kategoriler:(r.secilen||[]).slice(0,12).map(s=>({slug:s.slug,durum:s.durum,kategori:s.kategori}))}),{expirationTtl:604800}).catch(()=>{});
         // Otomatik yayınlananları IndexNow'a bildir (Bing/Yandex anında).
