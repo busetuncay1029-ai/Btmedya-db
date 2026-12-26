@@ -52,16 +52,24 @@
   main#icerik>*{order:50}
   main#icerik>.bt-breaking{order:0}
   main#icerik>#hero{order:1}
-  main#icerik>#news{order:2}
-  main#icerik>#story-lab{order:3}
-  main#icerik>#medya{order:4}
-  main#icerik>#hizli-baslangic{order:5}
-  main#icerik>#portfoy{order:6}
-  main#icerik>#siyah-oda{order:7}
-  main#icerik>#programlar{order:8}
+  main#icerik>.ug-nav{order:2}
+  main#icerik>#grup-haber{order:3}
+  main#icerik>#news{order:4}
+  main#icerik>.hm-kategori-anasayfa{order:5}
+  main#icerik>#siyah-oda{order:6}
+  main#icerik>#programlar{order:7}
+  main#icerik>#dosyalar{order:8}
   main#icerik>#sehir-radari{order:9}
-  main#icerik>#bt-world{order:10}
-  main#icerik>.manifesto{order:11}
+  main#icerik>#kaynaklar{order:10}
+  main#icerik>#grup-produksiyon{order:11}
+  main#icerik>#medya{order:12}
+  main#icerik>#hizli-baslangic{order:13}
+  main#icerik>#portfoy{order:14}
+  main#icerik>#gercek-arsiv{order:15}
+  main#icerik>#nextgen-proof{order:16}
+  main#icerik>#grup-sosyal-medya{order:17}
+  main#icerik>#sosyal-akis{order:18}
+  main#icerik>#ai-lab{order:19}
   main#icerik>#iletisim{order:90}
   main#icerik>#btmedya-content-map,
   main#icerik>#bt-editorial-layer,
