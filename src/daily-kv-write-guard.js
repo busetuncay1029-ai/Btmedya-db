@@ -20,7 +20,7 @@ export function createDailyKvWriteGuard(now = () => Date.now()) {
       if (disabledUntil > current) return "suppressed";
 
       const message = String(error?.message || error || "");
-      if (!/KV put\\(\\) limit exceeded for the day/i.test(message)) return "other";
+      if (!/KV put\(\) limit exceeded for the day/i.test(message)) return "other";
 
       const date = new Date(current);
       disabledUntil = Date.UTC(
