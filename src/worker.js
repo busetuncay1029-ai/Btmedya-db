@@ -2533,6 +2533,26 @@ async function refreshPublishedNewsSnapshot(env){
   }
 }
 
+/* 15 dakikalık izleme döngüsü (site OS, ajans süpervizörü, merak radarı).
+   Ücretsiz hesap başına 5 cron sınırı nedeniyle ayrı 15 dakikalık tetikleyici
+   kaldırıldı; aynı işler 5 dakikalık tetikleyicinin 15. dakikalarında döner.
+   Eski kuyruktan gelen 15 dakikalık olay da bu yardımcıya yönlendirilir. */
+async function onbesDakikaTuru(env, minute){
+  const slot=Math.floor((Number(minute)||0)/15)%3;
+  try{
+    if(slot===0){
+      const x=await runSiteOsChecks(env,{limit:10});
+      console.log("[btmedya] site OS",JSON.stringify(x));
+    }else if(slot===1){
+      const x=await runAgencySupervisor(env,{force:false});
+      console.log("[btmedya] agency supervisor",JSON.stringify({ok:x.ok,alerts:x.summary?.alerts,clients:x.summary?.clients?.active,pendingApproval:x.summary?.content?.pendingApproval}));
+    }else{
+      const x=await merakRadariCalistir(env,{limit:8});
+      console.log("[btmedya] halkin merak radari",JSON.stringify({scanned:x.scanned,signals:x.signals,opportunities:x.opportunities,errors:x.errors?.length||0}));
+    }
+  }catch(e){console.error("[btmedya] rotating monitor:",e?.message||e);}
+}
+
 /* production-reconcile: keep GitHub main as the sole Cloudflare Workers Builds source of truth. */
 export default { async scheduled(controller, env, ctx){
   // Additive read-optimized indexes are installed once after D1's daily free
@@ -2628,6 +2648,8 @@ export default { async scheduled(controller, env, ctx){
           if(x) console.log("[btmedya] Metricool yayın durumu",x);
         }
       }
+      // 15 dakikalık izleme döngüsü artık bu tetikleyicinin 15. dakikalarında döner.
+      if(minute%15===0) await onbesDakikaTuru(env, minute);
       // Trusted-source article research is a dedicated maintenance lane.
       // Run a small bounded batch on every 5-minute cron event so fresh leads
       // do not wait for the social/autopilot rotation to reach its final slot.
@@ -2643,19 +2665,8 @@ export default { async scheduled(controller, env, ctx){
   // update. Handle that legacy trigger explicitly instead of emitting
   // "unknown cron trigger" or launching all monitoring jobs together.
   if(cron==="*/15 * * * *"){
-    const slot=Math.floor(minute/15)%3;
-    try{
-      if(slot===0){
-        const x=await runSiteOsChecks(env,{limit:10});
-        console.log("[btmedya] site OS",JSON.stringify(x));
-      }else if(slot===1){
-        const x=await runAgencySupervisor(env,{force:false});
-        console.log("[btmedya] agency supervisor",JSON.stringify({ok:x.ok,alerts:x.summary?.alerts,clients:x.summary?.clients?.active,pendingApproval:x.summary?.content?.pendingApproval}));
-      }else{
-        const x=await merakRadariCalistir(env,{limit:8});
-        console.log("[btmedya] halkin merak radari",JSON.stringify({scanned:x.scanned,signals:x.signals,opportunities:x.opportunities,errors:x.errors?.length||0}));
-      }
-    }catch(e){console.error("[btmedya] rotating monitor:",e?.message||e);}
+    // Eski tetikleyici (yalnız gecikmiş kuyruk olayi): izleme döngüsü.
+    await onbesDakikaTuru(env, minute);
     return;
   }
 
