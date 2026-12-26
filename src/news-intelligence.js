@@ -176,13 +176,12 @@ function score(item,feed,trendMap,now=Date.now()){
 function host(url){try{return new URL(url).hostname.replace(/^www\./,'')}catch{return ''}}
 function safeText(s,n){return String(s||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,n)}
 
+const HTML_ENTITIES={nbsp:' ',amp:'&',quot:'"',apos:"'",lt:'<',gt:'>',uuml:'ü',Uuml:'Ü',ouml:'ö',Ouml:'Ö',ccedil:'ç',Ccedil:'Ç',gbreve:'ğ',Gbreve:'Ğ',imath:'ı',Idot:'İ',scedil:'ş',Scedil:'Ş',rsquo:'’',lsquo:'‘',ldquo:'“',rdquo:'”',ndash:'–',mdash:'—',hellip:'…',middot:'·',bull:'•',copy:'©',reg:'®',trade:'™',deg:'°',euro:'€',pound:'£',times:'×',divide:'÷',sect:'§',para:'¶',szlig:'ß',laquo:'«',raquo:'»'};
 function decodeEntities(value){
-  return String(value||'')
-    .replace(/&nbsp;|&#160;/gi,' ')
-    .replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'")
-    .replace(/&lt;/gi,'<').replace(/&gt;/gi,'>')
-    .replace(/&#(\d+);/g,(_,n)=>{const c=Number(n);return c>0&&c<=0x10ffff?String.fromCodePoint(c):' '})
-    .replace(/&#x([0-9a-f]+);/gi,(_,n)=>{const c=parseInt(n,16);return c>0&&c<=0x10ffff?String.fromCodePoint(c):' '});
+  return String(value||'').replace(/&(#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]+);/gi,(match,ent)=>{
+    if(ent[0]==='#'){const c=ent[1]==='x'||ent[1]==='X'?parseInt(ent.slice(2),16):Number(ent.slice(1));return c>0&&c<=0x10ffff?String.fromCodePoint(c):' ';}
+    return HTML_ENTITIES[ent]??HTML_ENTITIES[ent.toLowerCase()]??match;
+  });
 }
 function htmlText(value){
   return decodeEntities(String(value||'').replace(/<(script|style|noscript|svg)[^>]*>[\s\S]*?<\/\1>/gi,' ')
@@ -656,7 +655,11 @@ export async function runNewsIntelligence(env,{limit=8}={}){
   // Scheduled discovery runs hourly; advance one batch per hour even when the
   // number of batches is divisible by four (15-minute modulo would then stick).
   const feedBatch=Math.floor(Date.now()/1800000)%feedBatchCount;
-  const activeFeeds=FEEDS.slice(feedBatch*feedBatchSize,feedBatch*feedBatchSize+feedBatchSize);
+  // Resmî kurum kaynakları her taramada taranır (güncel resmî haber akışı
+  // iki saatlik rotasyonu beklemesin); rotasyon grubu ayrıca eklenir.
+  const officialFeeds=FEEDS.filter(f=>f.tier==='official');
+  const rotatedFeeds=FEEDS.slice(feedBatch*feedBatchSize,feedBatch*feedBatchSize+feedBatchSize);
+  const activeFeeds=[...officialFeeds,...rotatedFeeds.filter(f=>!officialFeeds.includes(f))];
   /* Feed kataloğu Kaynak Masası'nda da kalıcı tutulur. */
   for(const feed of activeFeeds){
     await kaynakKaydet(env,{url:feed.url,publisher:feed.name,tier:feed.tier,category:feed.category,status:'active',notes:'BTMEDYA Haber İstihbarat Motoru kaynak kataloğu.'}).catch(()=>{});
