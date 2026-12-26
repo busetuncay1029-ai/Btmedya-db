@@ -38,6 +38,7 @@ import { sosyalTekillemeAyir, sosyalTekillemeBagla, sosyalTekillemeBirak, sosyal
 import { gmailIntegrationApi } from "./gmail-ingest.js";
 import { publicationGuard, appendMediaRightsNote } from "./editorial-guardrails.js";
 import { haberHavuzuApi } from "./haber-havuzu.js";
+import { createDailyKvWriteGuard } from "./daily-kv-write-guard.js";
 /* BTMEDYA Worker — birleşik API
  * 1) Haber CMS  (D1 tablo: news)        — /api/news, /api/admin/news
  * 2) Medya Kasası (D1 tablo: media, R2) — /api/media*, /api/public/media, /api/export, /media/*, /api/login, /api/logout
@@ -53,6 +54,7 @@ const json = (data, status=200, headers={}) => new Response(JSON.stringify(data)
    + oturum ister. Bayrağı elle yazan biri yalnız giriş ekranına giden
    bağlantılar görür. */
 const YONETICI_BAYRAGI = 'bt_yonetici=1; Path=/; Secure; SameSite=Lax';
+const newsPageKvWriteGuard = createDailyKvWriteGuard();
 function oturumYaniti(token) {
   const h = new Headers({'content-type':'application/json; charset=utf-8','cache-control':'no-store'});
   h.append('set-cookie', `bt_admin=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=86400; Priority=High`);
@@ -3204,22 +3206,30 @@ export default { async scheduled(controller, env, ctx){
         }
           const related=await ilgiliHaberler(env,n);
           const html=renderNewsPage(n, url.origin, vlib, related);
-          if(env.KV){
+          if(env.KV && newsPageKvWriteGuard.canWrite()){
             try{
               await env.KV.put(pageCacheKey,html,{expirationTtl:60});
               await env.KV.put(stalePageCacheKey,html,{expirationTtl:21600});
-            }catch(e){console.warn('[news-page] KV page cache write failed:',e?.message||e);}
+            }catch(e){
+              const kvWriteState=newsPageKvWriteGuard.recordError(e);
+              if(kvWriteState==='daily-limit') console.warn('[news-page] KV daily write limit reached; article-page cache writes paused until 00:00 UTC');
+              else if(kvWriteState==='other') console.warn('[news-page] KV page cache write failed:',e?.message||e);
+            }
           }
           return pageResponse(html,'ORIGIN');
         }
       }
       const staticResponse=await servisEt(request,env);
-      if(slug && env.KV && staticResponse.ok && (staticResponse.headers.get('content-type')||'').includes('text/html')){
+      if(slug && env.KV && newsPageKvWriteGuard.canWrite() && staticResponse.ok && (staticResponse.headers.get('content-type')||'').includes('text/html')){
         try{
           const staticHtml=await staticResponse.clone().text();
           await env.KV.put(pageCacheKey,staticHtml,{expirationTtl:60});
           await env.KV.put(stalePageCacheKey,staticHtml,{expirationTtl:21600});
-        }catch(e){console.warn('[news-page] static HTML KV cache write failed:',e?.message||e);}
+        }catch(e){
+          const kvWriteState=newsPageKvWriteGuard.recordError(e);
+          if(kvWriteState==='daily-limit') console.warn('[news-page] KV daily write limit reached; article-page cache writes paused until 00:00 UTC');
+          else if(kvWriteState==='other') console.warn('[news-page] static HTML KV cache write failed:',e?.message||e);
+        }
       }
       return staticResponse;
     }
