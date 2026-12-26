@@ -1,4 +1,4 @@
-@import url("/mobil-anasayfa.css") screen and (max-width:760px);
+@import url("/mobil-anasayfa.css?v=20261226-1") screen and (max-width:760px);
 /* Kayan kartlar 11 kategorinin tamamını gösterir; Türkiye ve Dünya'yı atlayan ikinci dizin kafa karıştırıyordu. */
 main .category-directory{display:none!important}
 .editorial-compass,.story-lab,.vitrine-status{display:none!important}
