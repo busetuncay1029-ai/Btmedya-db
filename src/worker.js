@@ -2215,14 +2215,13 @@ async function autoPrepareSocialDrafts(env, limit=3){
       if(ayar.otomatikPlanla && mediaKey && nativeNetworks.length){
         const native=await queueAutopilotSocial(env,{
           title:n.title,body,mediaKey,sourceSlug:n.slug,networks:nativeNetworks,
-          // #106 ile autopilot için sabitlenen BTMEDYA hesapları: Facebook
-          // BTmedya sayfası + busetuncayy10 Instagram. btmedya-haber (BThaber)
-          // çalışma alanı otomatik haber hattına dahil edilmez.
+          // Haber yayınları yalnızca BThaber editoryal hesaplarına gider.
+          // BTMEDYA kurumsal sayfası ve Buse Tuncay kişisel profilleri ayrı kalır.
           workspace_type:"agency",
-          workspace_id:"btmedya",
+          workspace_id:"btmedya-haber",
           targetConnections:[
-            {provider:"facebook",external_id:"575215109000565",workspace_id:"btmedya"},
-            {provider:"instagram",external_id:"17841408084433281",workspace_id:"buse-tuncay"}
+            {provider:"facebook",external_id:"1485951311258323",workspace_id:"btmedya-haber"},
+            {provider:"instagram",external_id:"17841472055154668",workspace_id:"btmedya-haber"}
           ]
         });
         if(native.queued>0 || native.duplicate){
