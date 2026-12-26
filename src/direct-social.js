@@ -310,6 +310,39 @@ function mediaPublicUrl(env,key){
 
 function isVideoKey(key){return /\.(mp4|mov|m4v|webm)$/i.test(String(key||""));}
 
+function normalizedCoverPath(value){
+  const raw=String(value||"").trim();
+  if(!raw)return "";
+  try{return decodeURIComponent(new URL(raw,"https://btmedya.internal").pathname).replace(/\/+$/,"")||"/";}
+  catch{return "";}
+}
+
+export function autopilotCoverRightsError(job,news,credit){
+  const key=String(job?.media_key||"").trim();
+  if(!key)return "Haber-özel kapak bulunamadı; otomatik sosyal yayın durduruldu.";
+  if(key.includes("/kategori-kapak/")||key.startsWith("static/kategori-kapak/")||
+     key.includes("/paylasim/")||key.startsWith("static/paylasim/"))
+    return "Kategori/genel paylaşım görseli haber fotoğrafı yerine kullanılamaz.";
+  if(!news?.cover_url)return "CMS haberinde doğrulanmış kapak bağlantısı yok.";
+  if(!credit)return "Haber kapağı için kaynak/lisans künyesi yok.";
+  const actualPath=key.startsWith("static/")
+    ? "/assets/"+key.slice(7)
+    : key.startsWith("otomasyon/")
+      ? "/gorsel/"+key
+      : "/pub/"+encodeURIComponent(key);
+  const expected=normalizedCoverPath(news.cover_url);
+  if(!expected||normalizedCoverPath(actualPath)!==expected||normalizedCoverPath(credit.cover_url)!==expected)
+    return "Sosyal görseli CMS kapağı ve lisans künyesiyle eşleşmiyor.";
+  const type=String(credit.photo_type||"").toLowerCase();
+  if(!["archive","place-archive","source","photograph","source-photo"].includes(type))
+    return "Otomatik haber paylaşımı için gerçek kaynak/arşiv fotoğrafı gerekli; grafik ve AI görselleri taslakta kalır.";
+  const httpUrl=value=>{try{return ["http:","https:"].includes(new URL(String(value||"")).protocol);}catch{return false;}};
+  if(!String(credit.creator||"").trim()||!String(credit.license||"").trim()||
+     !httpUrl(credit.license_url)||!httpUrl(credit.source_url))
+    return "Haber fotoğrafının üretici, lisans ve kaynak bağlantısı eksik.";
+  return "";
+}
+
 async function mediaExists(env,key){
   const k=String(key||"").trim();
   if(!k)return false;
@@ -462,23 +495,22 @@ export async function processDirectSocialQueue(env,limit=10){
     result.processed++;
     if(String(job.kind||"")==="autopilot"){
       const news=job.source_slug
-        ? await env.DB.prepare("SELECT status,original_date,published_at,source_date_kind FROM news WHERE slug=? LIMIT 1").bind(job.source_slug).first().catch(()=>null)
+        ? await env.DB.prepare("SELECT status,original_date,published_at,source_date_kind,cover_url FROM news WHERE slug=? LIMIT 1").bind(job.source_slug).first().catch(()=>null)
+        : null;
+      const credit=job.source_slug
+        ? await env.DB.prepare("SELECT cover_url,photo_type,creator,license,license_url,source_url FROM news_cover_credits WHERE slug=? LIMIT 1").bind(job.source_slug).first().catch(()=>null)
         : null;
       const fresh=newsFreshness(news||{},{now:Date.now(),maxAgeHours:48,sourceOnly:true});
       let reason="";
       if(!news) reason="Kaynak haber bulunamadı; otomatik paylaşım iptal edildi.";
       else if(news.status!=="published") reason="Kaynak haber yayında değil; otomatik paylaşım iptal edildi.";
       else if(!fresh.ok) reason=fresh.reason;
-      // Kategori kapağı (kategori-kapak/<kategori>-sosyal.jpg) BTMEDYA'nın
-      // haberle eşleşen JPEG kapağıdır; #111 ile otomatik yayında kabul
-      // edildi. Yalnızca haberden bağımsız genel paylaşım kartı reddedilir.
-      else if(!String(job.media_key||"").trim() || /^static\/paylasim\//i.test(String(job.media_key||"")))
-        reason="Habere özel kapak bulunamadı; otomatik paylaşım iptal edildi.";
-      else if(!(await mediaExists(env,job.media_key)))
+      else reason=autopilotCoverRightsError(job,news,credit);
+      if(!reason && !(await mediaExists(env,job.media_key)))
         reason="Haber kapağı artık erişilebilir değil; otomatik paylaşım iptal edildi.";
-      else if(["facebook","instagram"].includes(job.provider) && !isVideoKey(job.media_key) && !/\.jpe?g$/i.test(String(job.media_key||"")))
+      if(!reason && ["facebook","instagram"].includes(job.provider) && !isVideoKey(job.media_key) && !/\.jpe?g$/i.test(String(job.media_key||"")))
         reason="Facebook/Instagram otomatik gönderisi için JPEG haber kapağı gerekli.";
-      else if(["tiktok","youtube"].includes(job.provider) && !isVideoKey(job.media_key))
+      if(!reason && ["tiktok","youtube"].includes(job.provider) && !isVideoKey(job.media_key))
         reason="Video platformu için video bulunamadı; otomatik paylaşım iptal edildi.";
       if(reason){
         await env.DB.prepare("UPDATE social_direct_jobs SET status='cancelled',last_error=?,updated_at=? WHERE id=?")
