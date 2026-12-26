@@ -205,7 +205,7 @@ assert.match(categoryPage,/kategori-sahneleri\.css/,'kategori sahneleri CSS yük
 assert.match(categoryPage,/kategori-sahneleri\.js/,'kategori sahneleri JS yüklenmeli');
 assert.equal(categoryData.kategoriler.length,11,'tüm 11 haber kategorisi gösterilmeli');
 assert.match(categoryJs,/GERÇEK VİDEO · YAYINLANMIŞ/,'gerçek video etiketi açıkça belirtilmeli');
-assert.match(categoryJs,/TEMSİLİ ÖNİZLEME · HAREKETLİ GRAFİK/,'temsili grafik gerçek video gibi sunulmamalı');
+assert.match(categoryJs,/TEMSİLİ HAREKETLİ GRAFİK/,'temsili grafik gerçek video gibi sunulmamalı');
 assert.match(categoryJs,/IntersectionObserver/,'video yalnız görünür kartlarda yüklenmeli');
 assert.match(categoryJs,/prefers-reduced-motion/,'hareket azaltma tercihi gözetilmeli');
 assert.match(categoryCss,/@media\(max-width:600px\)/,'mobil kategori düzeni bulunmalı');

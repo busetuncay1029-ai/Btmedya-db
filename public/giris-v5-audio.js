@@ -1,97 +1,56 @@
-/* BTMEDYA mobile intro audio v2
- * Original BTMEDYA cue rendered to MP3, cut to the v8 film; no third-party music.
- * Browser autoplay remains muted until the visitor explicitly taps the sound control.
- */
+/* BTMEDYA giriş filmi ses düğmesi (v3)
+ * Giriş filmi artık kendi Türkçe anlatımını ve müziğini taşır (mp4/webm ses
+ * izi). Tarayıcılar ziyaretçi dokunuşu olmadan sesli oynatmaya izin vermediği
+ * için film sessiz başlar; bu düğme aynı filmi sesi açık oynatır. Ayrı bir
+ * müzik dosyası indirilmez, Web Audio katmanı kurulmaz. */
 (() => {
-  const video = document.querySelector('[data-giris-v5] video');
+  const kok = document.querySelector('[data-giris-v5]');
+  const video = kok && kok.querySelector('video');
   const button = document.querySelector('[data-giris-v5-music]');
-  if (!video || !button) return;
+  if (!kok || !video || !button) return;
 
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const isPortrait = () => window.innerWidth / Math.max(1, window.innerHeight) < 0.8;
-  let context = null;
-  let muzik = null;
-  let kaynak = null;
-  let enabled = false;
-  let generation = 0;
 
   const state = (on) => {
-    enabled = on;
     button.classList.toggle('is-acik', on);
     button.setAttribute('aria-pressed', String(on));
-    button.textContent = on ? 'MÜZİĞİ KAPAT' : 'MÜZİĞİ AÇ';
+    button.textContent = on ? 'SESİ KAPAT' : 'SESİ AÇ';
     button.setAttribute('aria-label', button.textContent);
   };
 
-  const stop = (hide = false) => {
-    generation++;
-    if (kaynak) {
-      try { kaynak.stop(); } catch {}
-      kaynak = null;
+  const bittiMi = () => kok.classList.contains('is-bitti') || video.ended;
+  const updateVisibility = () => {
+    if (reducedMotion || bittiMi()) {
+      button.hidden = true;
+      video.muted = true;
+    } else {
+      button.hidden = false;
     }
-    state(false);
-    if (hide) button.hidden = true;
   };
 
-  // Müzik ayrı dosyadadır: film dosyaları sessiz kalır (gerileme-denetimi.mjs)
-  // ve mobil otomatik oynatma bozulmaz. Dosya yalnız dokununca iner. Web Audio
-  // kullanılır; <audio> sunucu Range vermezse ileri saramaz ve filmden geri kalır.
-  const playCue = async () => {
-    const myGeneration = ++generation;
-    const Ses = window.AudioContext || window.webkitAudioContext;
-    if (!Ses) throw new Error('Bu tarayıcı Web Audio desteklemiyor.');
-    if (!context) context = new Ses();
-    // iOS izni dokunuş anında ister; indirme beklenmeden açılır.
-    const acilis = context.resume();
-    if (!muzik) {
-      const yanit = await fetch('/assets/media/web/btmedya-giris-v8-muzik.mp3?v=20261223-1');
-      if (!yanit.ok) throw new Error('Müzik yüklenemedi.');
-      const veri = await yanit.arrayBuffer();
-      muzik = await new Promise((tamam, hata) => context.decodeAudioData(veri, tamam, hata));
-    }
-    await acilis;
-    if (myGeneration !== generation || video.ended) return;
-    const calan = context.createBufferSource();
-    const seviye = context.createGain();
-    seviye.gain.value = 0.8;
-    calan.buffer = muzik;
-    calan.connect(seviye);
-    seviye.connect(context.destination);
-    calan.onended = () => { if (kaynak === calan) stop(false); };
-    kaynak = calan;
-    calan.start(0, Math.min(muzik.duration, Math.max(0, Number(video.currentTime) || 0)));
-    state(true);
-  };
-
-  button.addEventListener('click', async (event) => {
+  button.addEventListener('click', (event) => {
     event.preventDefault();
     event.stopPropagation();
-    if (enabled) {
-      stop(false);
+    if (!video.muted) {
+      video.muted = true;
+      state(false);
       return;
     }
-    try {
-      await playCue();
-    } catch (error) {
-      state(false);
-      button.textContent = 'TEKRAR DENE';
-      button.setAttribute('aria-label', button.textContent);
-    }
+    video.muted = false;
+    const p = video.play();
+    if (p && p.catch) p.catch(() => { video.muted = true; state(false); });
+    state(true);
   });
 
-  video.addEventListener('ended', () => stop(true));
-  video.addEventListener('pause', () => {
-    if (!video.ended) stop(true);
-  });
-  video.addEventListener('error', () => stop(true));
+  video.addEventListener('volumechange', () => state(!video.muted));
+  video.addEventListener('ended', updateVisibility);
+  video.addEventListener('error', updateVisibility);
+  new MutationObserver(updateVisibility).observe(kok, { attributes: true, attributeFilter: ['class'] });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) stop(true);
-    else updateVisibility();
+    if (document.hidden) video.muted = true;
+    updateVisibility();
   });
-  const updateVisibility = () => {
-    if (reducedMotion || !isPortrait() || video.ended) stop(true);
-    else button.hidden = false;
-  };
-  window.addEventListener('resize', updateVisibility, {passive:true});
+  window.addEventListener('resize', updateVisibility, { passive: true });
+  state(!video.muted);
   updateVisibility();
 })();

@@ -1132,14 +1132,14 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
   };
   async function doldur(){
     const [haberApi,medyaApi,haberStatik,medyaStatik]=await Promise.all([
-      fetch('/api/news?limit=500',{headers:{accept:'application/json'}}).then(r=>r.ok?r.json():null).catch(()=>null),
+      fetch('/api/news?count=1',{headers:{accept:'application/json'}}).then(r=>r.ok?r.json():null).catch(()=>null),
       fetch('/data/medya-listesi.json').then(r=>r.ok?r.json():null).catch(()=>null),
       fetch('/data/haberler.json').then(r=>r.ok?r.json():null).catch(()=>null),
       fetch('/data/medya-listesi.json').then(r=>r.ok?r.json():null).catch(()=>null)
     ]);
-    const haberler=haberApi&&Array.isArray(haberApi.items)?haberApi.items.filter(n=>n.status==='published'):(Array.isArray(haberStatik)?haberStatik.filter(n=>n.status!=='draft'):[]);
+    const haberSayisi=haberApi&&Number.isFinite(Number(haberApi.count))?Number(haberApi.count):(haberApi&&Array.isArray(haberApi.items)?haberApi.items.filter(n=>n.status==='published').length:(Array.isArray(haberStatik)?haberStatik.filter(n=>n.status!=='draft').length:0));
     const medya=Array.isArray(medyaApi)?medyaApi:(Array.isArray(medyaStatik)?medyaStatik:[]);
-    if(haberler.length) yaz('haber',haberler.length);
+    if(haberSayisi>0) yaz('haber',haberSayisi);
     if(medya.length){yaz('medya',medya.length);yaz('video',medya.filter(m=>/\.mp4$/i.test(m.path||'')).length);}
     /* 6 Ekim: buradaki iki regex literalinde nokta çift ters bölüyle
        kaçırılmıştı; nokta değil ters bölü arıyordu. Video sayısı hep "—" kaldı, www'li ve

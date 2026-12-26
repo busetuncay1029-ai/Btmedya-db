@@ -31,15 +31,15 @@ assert.ok(observe.includes("secrets.CLOUDFLARE_OBSERVABILITY_TOKEN"),"observabil
 
 assert.ok(video.length>0,"homepage must include the entrance video");
 assert.match(video,/fetchpriority="high"/,"hero poster/video request must receive high fetch priority");
-assert.match(video,/\sposter="\/assets\/media\/web\/btmedya-giris-v9-dikey-poster\.jpg\?v=20261223-1"/,"the mobile poster must be present in initial HTML for first paint");
-assert.doesNotMatch(video,/\sposter="\/assets\/media\/web\/btmedya-giris-v7-ses-genis-poster\.jpg/,"do not force the desktop poster onto mobile before responsive selection");
-assert.match(home,/rel="preload" as="image" href="\/assets\/media\/web\/btmedya-giris-v9-dikey-poster\.jpg[^"]*" media="\(max-aspect-ratio:4\/5\)" fetchpriority="high"/,"mobile poster must be preloaded with high priority");
-assert.match(home,/rel="preload" as="image" href="\/assets\/media\/web\/btmedya-giris-v7-ses-genis-poster\.jpg[^"]*" media="\(min-aspect-ratio:4\/5\)" fetchpriority="high"/,"desktop poster must be preloaded with high priority");
+assert.match(video,/\sposter="\/assets\/media\/web\/btmedya-giris-v10-dikey-poster\.jpg\?v=20261226-1"/,"the mobile poster must be present in initial HTML for first paint");
+assert.doesNotMatch(video,/\sposter="\/assets\/media\/web\/btmedya-giris-v10-genis-poster\.jpg/,"do not force the desktop poster onto mobile before responsive selection");
+assert.match(home,/rel="preload" as="image" href="\/assets\/media\/web\/btmedya-giris-v10-dikey-poster\.jpg[^"]*" media="\(max-aspect-ratio:4\/5\)" fetchpriority="high"/,"mobile poster must be preloaded with high priority");
+assert.match(home,/rel="preload" as="image" href="\/assets\/media\/web\/btmedya-giris-v10-genis-poster\.jpg[^"]*" media="\(min-aspect-ratio:4\/5\)" fetchpriority="high"/,"desktop poster must be preloaded with high priority");
 
 assert.match(intro,/webmDestekli&&webm\?webm:mp4/,"WebM-capable browsers must receive the smaller WebM video before MP4 fallback");
-assert.match(home,/data-dikey-webm="\/assets\/media\/web\/btmedya-giris-v9-dikey\.webm/,"mobile intro must point to the compressed v8 WebM asset");
-const mobileWebmBytes=fs.statSync("public/assets/media/web/btmedya-giris-v9-dikey.webm").size;
-const mobileMp4Bytes=fs.statSync("public/assets/media/web/btmedya-giris-v9-dikey.mp4").size;
+assert.match(home,/data-dikey-webm="\/assets\/media\/web\/btmedya-giris-v10-dikey\.webm/,"mobile intro must point to the compressed v10 WebM asset");
+const mobileWebmBytes=fs.statSync("public/assets/media/web/btmedya-giris-v10-dikey.webm").size;
+const mobileMp4Bytes=fs.statSync("public/assets/media/web/btmedya-giris-v10-dikey.mp4").size;
 assert.ok(mobileWebmBytes<mobileMp4Bytes*0.5,"mobile WebM should be at least 50% smaller than MP4");
 assert.match(intro,/baglanti\.saveData/,"intro must respect the browser data-saver preference");
 assert.match(intro,/slow-2g\|2g/,"intro must avoid multi-megabyte downloads on 2G");

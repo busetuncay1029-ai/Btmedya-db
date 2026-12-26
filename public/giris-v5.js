@@ -65,7 +65,7 @@
       ]
     }
   };
-  const ozelFilm=/btmedya-giris-v(?:6|7)/.test(String(film.dataset.genis||''));
+  const ozelFilm=/btmedya-giris-v(?:6|7|9|10)/.test(String(film.dataset.genis||''));
   // Kullanıcı videosunda v5 kurgusunun saniye tabanlı dokunma alanları
   // kullanılmaz; böylece eski CTA kutuları yeni görüntünün üzerine kaymaz.
   if(ozelFilm){

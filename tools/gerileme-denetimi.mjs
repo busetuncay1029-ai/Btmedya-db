@@ -523,6 +523,10 @@ if (!/x-robots-tag/.test(worker) || !/max-image-preview:large/.test(worker)) {
       const dosya = join('public', yol.split('?')[0]);
       const imza = dosya.endsWith('.mp4') ? 'mp4a' : dosya.endsWith('.webm') ? 'OpusHead' : '';
       if (!existsSync(dosya)) bulgular.push(`Giriş filmi v5 dosyası yok: ${dosya}`);
+      else if (imza && /giris-v10-(genis|dikey)\.(mp4|webm)$/.test(dosya)) {
+        // 26 Aralık: kullanıcı giriş filmini sesli anlatım + müzikle yeniden istedi (v10).
+        if (!readFileSync(dosya).includes(Buffer.from(imza))) bulgular.push(`${dosya} ses izi taşımıyor (${imza} yok); v10 giriş filmi kendi anlatım ve müziğini taşımalı.`);
+      }
       else if (imza && !dosya.includes('giris-v9-dikey') && readFileSync(dosya).includes(Buffer.from(imza))) bulgular.push(`${dosya} ses izi taşıyor (${imza}); giriş filmi sessiz olmalı.`);
     }
     const js = existsSync('public/giris-v5.js') ? readFileSync('public/giris-v5.js', 'utf8') : '';

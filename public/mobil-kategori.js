@@ -4,7 +4,7 @@
   const root=document.querySelector('.hm-kategori-anasayfa .hm-kategori-grid');
   if(!root)return;
   const zaman=n=>Date.parse(n.original_date||n.published_at||'')||0;
-  const haberler=fetch('/api/news?limit=500',{headers:{accept:'application/json'}})
+  const haberler=fetch('/api/news?limit=500&ozet=1',{headers:{accept:'application/json'}})
     .then(r=>r.ok?r.json():null)
     .then(d=>Array.isArray(d)?d:(d&&(d.items||d.news))||[])
     .catch(()=>[]);

@@ -388,7 +388,7 @@
     var sur = kok.querySelector('[data-hm-sur]');
     if (sur && !sur.children.length) sur.innerHTML = mesaj;
     var akisYer = kok.querySelector('[data-hm-akis]');
-    if (akisYer && !akisYer.children.length) akisYer.innerHTML = '<li><a href="/rss.xml">Haber akışı geçici olarak kullanılamıyor · RSS</a></li>';
+    if (akisYer && !akisYer.children.length) akisYer.innerHTML = '<li><a href="/arsiv/">Son 14 gün içinde yeni yayın yok · Arşive göz atın</a></li>';
   }
 
   /* ---- Akışın kurulması ---- */

@@ -480,6 +480,15 @@ async function newsApi(request, env, url, ctx){
      fallback olarak kullanılır. Böylece canlı site boş kalmaz. */
   if(url.pathname==='/api/news' && request.method==='GET'){
     const limit=Math.min(Number(url.searchParams.get('limit'))||100,500);
+    /* Ana sayfa sayaçları yalnızca toplam yayın sayısını ister; 500 kaydın
+       tamamını ve gövdelerini indirmek yerine sayım uç noktası döner. */
+    if(url.searchParams.get('count')==='1'){
+      const sayimSnap=await readPublishedNewsSnapshot(env);
+      if(sayimSnap&&Array.isArray(sayimSnap.items)) return json({ok:true,source:'kv-snapshot',count:sayimSnap.items.length});
+      if(env.KV){
+        try{const hot=await env.KV.get('news:archive-feed:v2:compact','json');if(hot&&Array.isArray(hot.items))return json({ok:true,source:hot.source||'kv',count:hot.items.length});}catch(e){}
+      }
+    }
     /* Canlı vitrin yalnızca kısa haber kartı verisi kullanır. Mobil ana sayfa
        500 satırın tüm gövdelerini indirmemeli; en fazla 100 kayıt yeterlidir. */
     const ozet=url.searchParams.get('ozet')==='1';
@@ -1963,8 +1972,8 @@ const SITE_SLOTS=[
 const SITE_SLOT_VARSAYILAN={
   'hero-video':     'https://cdn.jsdelivr.net/gh/BTmedyajans/Btmedya-db@f46098aa43e8fdc27970d1e4a9220312d0ae0814/tools/giris-kaynak/saha-gece.mp4',
   'hero-poster':    'media/portfoy/buse-tuncay-saha-roportaj.webp',
-  'hero-video-mobile': 'media/web/btmedya-giris-v9-dikey.mp4',
-  'hero-poster-mobile':'media/web/btmedya-giris-v9-dikey-poster.jpg',
+  'hero-video-mobile': 'media/web/btmedya-giris-v10-dikey.mp4',
+  'hero-poster-mobile':'media/web/btmedya-giris-v10-dikey-poster.jpg',
   'portre-buse':    'media/portfoy/buse-tuncay-portre-01.webp',
   'og-image':       'paylasim/btmedya-og-v2.jpg',
 };

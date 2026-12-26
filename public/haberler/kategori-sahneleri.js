@@ -20,7 +20,7 @@
   const kart=(k,i)=>{
     const key=String(k.anahtar||'').toLowerCase();
     const video=videos[key];
-    const label=video?video.label:'TEMSİLİ ÖNİZLEME · HAREKETLİ GRAFİK';
+    const label=video?video.label:'TEMSİLİ HAREKETLİ GRAFİK';
     const poster='/assets/kategori-kapak/'+encodeURIComponent(key)+'.webp';
     const media=video
       ? '<video muted playsinline loop preload="none" poster="'+poster+'" data-preview-src="'+video.src+'"></video>'
@@ -76,7 +76,7 @@
       if(video){
         video.addEventListener('error',()=>{
           video.remove();card.classList.add('is-video-fallback');
-          const badge=card.querySelector('.hm-kategori-etiket');if(badge)badge.textContent='TEMSİLİ ÖNİZLEME · VİDEO ERİŞİLEMEDİ';
+          const badge=card.querySelector('.hm-kategori-etiket');if(badge)badge.textContent='VİDEO ERİŞİLEMEDİ';
           const img=document.createElement('img');img.src='/assets/kategori-kapak/'+card.dataset.kategori+'.webp';img.alt='';img.loading='lazy';img.decoding='async';img.width=960;img.height=540;card.querySelector('.hm-kategori-gorsel').prepend(img);
         },{once:true});
       }

@@ -429,3 +429,6 @@
   .hm-manset-bolum-balik .hm-manset-desk:has(>.hm-yedek){min-height:300px}
   .hm-manset-turkiye .hm-manset-desk:has(>.hm-yedek){min-height:300px}
 }
+
+.hm-serit:empty{display:none}
+.hm-arsiv-izgara .hm-kart figure .hm-kaynak{top:8px;bottom:auto}

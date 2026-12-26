@@ -14,7 +14,7 @@ assert.match(robots,/User-agent: \*\s+Allow: \/\s+Disallow: \/admin\/\s+Disallow
 assert.match(robots,/Sitemap: https:\/\/btmedya\.com\.tr\/sitemap\.xml/);
 assert.match(robots,/Sitemap: https:\/\/btmedya\.com\.tr\/news-sitemap\.xml/);
 const html=fs.readFileSync("public/index.html","utf8");
-assert.match(html,/aria-label="MÜZİĞİ AÇ">MÜZİĞİ AÇ/);
+assert.match(html,/aria-label="SESİ AÇ">SESİ AÇ/);
 const audio=fs.readFileSync("public/giris-v5-audio.js","utf8");
 assert.match(audio,/button\.setAttribute\('aria-label', button\.textContent\)/);
 const worker=fs.readFileSync("src/worker.js","utf8");
