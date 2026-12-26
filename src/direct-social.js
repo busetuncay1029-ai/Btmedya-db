@@ -495,7 +495,10 @@ export async function processDirectSocialQueue(env,limit=10){
     result.processed++;
     if(String(job.kind||"")==="autopilot"){
       const news=job.source_slug
-        ? await env.DB.prepare("SELECT status,original_date,published_at,source_date_kind,cover_url FROM news WHERE slug=? LIMIT 1").bind(job.source_slug).first().catch(()=>null)
+        ? await env.DB.prepare("SELECT status,original_date,published_at,source_date_kind FROM news WHERE slug=? LIMIT 1").bind(job.source_slug).first().catch(()=>null)
+        : null;
+      const newsCover=job.source_slug
+        ? await env.DB.prepare("SELECT cover_url FROM news WHERE slug=? LIMIT 1").bind(job.source_slug).first().catch(()=>null)
         : null;
       const credit=job.source_slug
         ? await env.DB.prepare("SELECT cover_url,photo_type,creator,license,license_url,source_url FROM news_cover_credits WHERE slug=? LIMIT 1").bind(job.source_slug).first().catch(()=>null)
@@ -505,7 +508,7 @@ export async function processDirectSocialQueue(env,limit=10){
       if(!news) reason="Kaynak haber bulunamadı; otomatik paylaşım iptal edildi.";
       else if(news.status!=="published") reason="Kaynak haber yayında değil; otomatik paylaşım iptal edildi.";
       else if(!fresh.ok) reason=fresh.reason;
-      else reason=autopilotCoverRightsError(job,news,credit);
+      else reason=autopilotCoverRightsError(job,{...news,cover_url:newsCover?.cover_url||""},credit);
       if(!reason && !(await mediaExists(env,job.media_key)))
         reason="Haber kapağı artık erişilebilir değil; otomatik paylaşım iptal edildi.";
       if(!reason && ["facebook","instagram"].includes(job.provider) && !isVideoKey(job.media_key) && !/\.jpe?g$/i.test(String(job.media_key||"")))
