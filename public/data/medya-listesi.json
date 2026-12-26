@@ -1742,17 +1742,17 @@
   "category": "video"
  },
  {
-  "path": "media/web/btmedya-giris-v9-dikey-poster.jpg",
+  "path": "media/web/btmedya-giris-v8-dikey-poster.jpg",
   "id": "static-342",
   "category": "video"
  },
  {
-  "path": "media/web/btmedya-giris-v9-dikey.mp4",
+  "path": "media/web/btmedya-giris-v8-dikey.mp4",
   "id": "static-343",
   "category": "video"
  },
  {
-  "path": "media/web/btmedya-giris-v9-dikey.webm",
+  "path": "media/web/btmedya-giris-v8-dikey.webm",
   "id": "static-344",
   "category": "video"
  },
@@ -1762,207 +1762,222 @@
   "category": "video"
  },
  {
-  "path": "media/web/btmedya-tanitim-v5-dikey-poster.jpg",
+  "path": "media/web/btmedya-giris-v9-dikey-poster.jpg",
   "id": "static-346",
   "category": "video"
  },
  {
-  "path": "media/web/btmedya-tanitim-v5-dikey.mp4",
+  "path": "media/web/btmedya-giris-v9-dikey.mp4",
   "id": "static-347",
   "category": "video"
  },
  {
-  "path": "media/web/btmedya-tanitim-v5-dikey.webm",
+  "path": "media/web/btmedya-giris-v9-dikey.webm",
   "id": "static-348",
   "category": "video"
  },
  {
-  "path": "media/web/btmedya-tanitim-v5-genis-poster.jpg",
+  "path": "media/web/btmedya-tanitim-v5-dikey-poster.jpg",
   "id": "static-349",
   "category": "video"
  },
  {
-  "path": "media/web/btmedya-tanitim-v5-genis.mp4",
+  "path": "media/web/btmedya-tanitim-v5-dikey.mp4",
   "id": "static-350",
   "category": "video"
  },
  {
-  "path": "media/web/btmedya-tanitim-v5-genis.webm",
+  "path": "media/web/btmedya-tanitim-v5-dikey.webm",
   "id": "static-351",
   "category": "video"
  },
  {
-  "path": "media/web/giris-ai-genis-poster.jpg",
+  "path": "media/web/btmedya-tanitim-v5-genis-poster.jpg",
   "id": "static-352",
   "category": "video"
  },
  {
-  "path": "media/web/giris-ai-genis.mp4",
+  "path": "media/web/btmedya-tanitim-v5-genis.mp4",
   "id": "static-353",
   "category": "video"
  },
  {
-  "path": "media/web/giris-ai-genis.webm",
+  "path": "media/web/btmedya-tanitim-v5-genis.webm",
   "id": "static-354",
   "category": "video"
  },
  {
-  "path": "media/web/giris-ai-poster.jpg",
+  "path": "media/web/giris-ai-genis-poster.jpg",
   "id": "static-355",
   "category": "video"
  },
  {
-  "path": "media/web/giris-ai.mp4",
+  "path": "media/web/giris-ai-genis.mp4",
   "id": "static-356",
   "category": "video"
  },
  {
-  "path": "media/web/giris-ai.webm",
+  "path": "media/web/giris-ai-genis.webm",
   "id": "static-357",
   "category": "video"
  },
  {
-  "path": "media/web/giris-filmi-genis-poster.jpg",
+  "path": "media/web/giris-ai-poster.jpg",
   "id": "static-358",
-  "category": "video",
-  "gercek": true
+  "category": "video"
  },
  {
-  "path": "media/web/giris-filmi-genis.mp4",
+  "path": "media/web/giris-ai.mp4",
   "id": "static-359",
-  "category": "video",
-  "gercek": true
+  "category": "video"
  },
  {
-  "path": "media/web/giris-filmi-genis.webm",
+  "path": "media/web/giris-ai.webm",
   "id": "static-360",
   "category": "video"
  },
  {
-  "path": "media/web/giris-filmi-poster.jpg",
+  "path": "media/web/giris-filmi-genis-poster.jpg",
   "id": "static-361",
   "category": "video",
   "gercek": true
  },
  {
-  "path": "media/web/giris-filmi.mp4",
+  "path": "media/web/giris-filmi-genis.mp4",
   "id": "static-362",
   "category": "video",
   "gercek": true
  },
  {
-  "path": "media/web/giris-filmi.webm",
+  "path": "media/web/giris-filmi-genis.webm",
   "id": "static-363",
+  "category": "video"
+ },
+ {
+  "path": "media/web/giris-filmi-poster.jpg",
+  "id": "static-364",
+  "category": "video",
+  "gercek": true
+ },
+ {
+  "path": "media/web/giris-filmi.mp4",
+  "id": "static-365",
+  "category": "video",
+  "gercek": true
+ },
+ {
+  "path": "media/web/giris-filmi.webm",
+  "id": "static-366",
   "category": "video",
   "gercek": true
  },
  {
   "path": "media/web/hero-story-mobile.mp4",
-  "id": "static-364",
-  "category": "video"
- },
- {
-  "path": "media/web/hero-story.mp4",
-  "id": "static-365",
-  "category": "video"
- },
- {
-  "path": "media/web/secim-karakter.webp",
-  "id": "static-366",
-  "category": "video"
- },
- {
-  "path": "media/web/secim-sahne-zemin.jpg",
   "id": "static-367",
   "category": "video"
  },
  {
-  "path": "media/web/showreel-07.mp4",
+  "path": "media/web/hero-story.mp4",
   "id": "static-368",
   "category": "video"
  },
  {
-  "path": "media/web/showreel-07.webm",
+  "path": "media/web/secim-karakter.webp",
   "id": "static-369",
   "category": "video"
  },
  {
-  "path": "media/web/showreel-action.mp4",
+  "path": "media/web/secim-sahne-zemin.jpg",
   "id": "static-370",
   "category": "video"
  },
  {
-  "path": "media/web/showreel-action.webm",
+  "path": "media/web/showreel-07.mp4",
   "id": "static-371",
   "category": "video"
  },
  {
-  "path": "media/web/showreel-fantasy.mp4",
+  "path": "media/web/showreel-07.webm",
   "id": "static-372",
-  "category": "video",
-  "vitrin": false
+  "category": "video"
  },
  {
-  "path": "media/web/showreel-fantasy.webm",
+  "path": "media/web/showreel-action.mp4",
   "id": "static-373",
-  "category": "video",
-  "vitrin": false
+  "category": "video"
  },
  {
-  "path": "media/web/showreel-flying-reporter.mp4",
+  "path": "media/web/showreel-action.webm",
   "id": "static-374",
-  "category": "video",
-  "vitrin": false
+  "category": "video"
  },
  {
-  "path": "media/web/showreel-flying-reporter.webm",
+  "path": "media/web/showreel-fantasy.mp4",
   "id": "static-375",
   "category": "video",
   "vitrin": false
  },
  {
-  "path": "media/web/state-haber.mp4",
+  "path": "media/web/showreel-fantasy.webm",
   "id": "static-376",
+  "category": "video",
+  "vitrin": false
+ },
+ {
+  "path": "media/web/showreel-flying-reporter.mp4",
+  "id": "static-377",
+  "category": "video",
+  "vitrin": false
+ },
+ {
+  "path": "media/web/showreel-flying-reporter.webm",
+  "id": "static-378",
+  "category": "video",
+  "vitrin": false
+ },
+ {
+  "path": "media/web/state-haber.mp4",
+  "id": "static-379",
   "category": "video"
  },
  {
   "path": "media/web/state-medya.mp4",
-  "id": "static-377",
+  "id": "static-380",
   "category": "video"
  },
  {
   "path": "media/web/state-produksiyon.mp4",
-  "id": "static-378",
+  "id": "static-381",
   "category": "video"
  },
  {
   "path": "sosyal/balikesir-in-en-kalabalik-pazari-dikey.mp4",
-  "id": "static-379",
-  "category": "sosyal"
- },
- {
-  "path": "sosyal/balikesir-pazarinda-canli-helva-sovu-dikey.mp4",
-  "id": "static-380",
-  "category": "sosyal"
- },
- {
-  "path": "sosyal/el-emegi-yorganlar-artik-isitmiyor-dikey.mp4",
-  "id": "static-381",
-  "category": "sosyal"
- },
- {
-  "path": "sosyal/yapay-zeka-kullanimi-turkiye-2026-q2-1.jpg",
   "id": "static-382",
   "category": "sosyal"
  },
  {
-  "path": "sosyal/yapay-zeka-kullanimi-turkiye-2026-q2-2.jpg",
+  "path": "sosyal/balikesir-pazarinda-canli-helva-sovu-dikey.mp4",
   "id": "static-383",
   "category": "sosyal"
  },
  {
-  "path": "sosyal/yapay-zeka-kullanimi-turkiye-2026-q2-3.jpg",
+  "path": "sosyal/el-emegi-yorganlar-artik-isitmiyor-dikey.mp4",
   "id": "static-384",
+  "category": "sosyal"
+ },
+ {
+  "path": "sosyal/yapay-zeka-kullanimi-turkiye-2026-q2-1.jpg",
+  "id": "static-385",
+  "category": "sosyal"
+ },
+ {
+  "path": "sosyal/yapay-zeka-kullanimi-turkiye-2026-q2-2.jpg",
+  "id": "static-386",
+  "category": "sosyal"
+ },
+ {
+  "path": "sosyal/yapay-zeka-kullanimi-turkiye-2026-q2-3.jpg",
+  "id": "static-387",
   "category": "sosyal"
  }
 ]
