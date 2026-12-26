@@ -943,10 +943,24 @@ def manset_karti(h, cikti, temsili_yolu=None, portre=None, bicim="WEBP"):
     # Spot: başlıkla aynı kaynak haberden gelen kısa bağlam satırı.
     # Kaynak kontrollü üretildiği için burada yeniden yazılmaz; yalnızca
     # kapak okunabilirliği için 150 karaktere ve üç satıra sınırlandırılır.
-    spot = re.sub(r"\s+", " ", str(h.get("spot") or h.get("excerpt") or "")).strip()[:150]
+    spot = re.sub(r"\s+", " ", str(h.get("spot") or h.get("excerpt") or "")).strip()
     if spot:
         sf = f_baslik(max(22, int(H * 0.035 * olcek)))
-        ss = sar(d, spot, sf, metin_gen)[:3]
+        ss = sar(d, spot, sf, metin_gen)
+        if len(ss) > 3 or len(spot) > 150:
+            # Cümle ortasında kesme: sığan tam cümleler; yoksa kelime sınırı + "…".
+            sigan = ""
+            for c in re.split(r"(?<=[.!?])\s+(?=[A-ZÇĞİÖŞÜ])", spot):
+                aday = f"{sigan} {c}".strip()
+                if len(aday) > 150 or len(sar(d, aday, sf, metin_gen)) > 3:
+                    break
+                sigan = aday
+            if not sigan:
+                k = spot.split()
+                while k and (len(" ".join(k)) > 149 or len(sar(d, " ".join(k) + "…", sf, metin_gen)) > 3):
+                    k.pop()
+                sigan = " ".join(k).rstrip(",;:") + "…"
+            ss = sar(d, sigan, sf, metin_gen)
         for s in reversed(ss):
             sb = d.textbbox((0, 0), s, font=sf)
             y_alt -= (sb[3] - sb[1])
