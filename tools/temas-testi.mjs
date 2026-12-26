@@ -77,8 +77,12 @@ assert.equal((await satisOzeti({ DB })).gonderildi, false);
 // Sabah görevi özeti Sabah Masası ile birlikte çalıştırır.
 const worker = readFileSync('src/worker.js', 'utf8');
 assert.match(worker, /import \{[^}]*satisOzeti[^}]*\} from "\.\/sales-router\.js"/);
-assert.match(worker, /cron==="0 5 \* \* \*"\|\|cron==="0 11 \* \* \*"[\s\S]{0,2500}satisOzeti\(env\)/);
-
+const sabahCronBaslangici = worker.indexOf('if(cron==="0 5 * * *"||cron==="0 11 * * *"){');
+const sonrakiCronBaslangici = worker.indexOf('if(cron==="*/5 * * * *"){', sabahCronBaslangici);
+assert.ok(sabahCronBaslangici >= 0, "sabah cron dalı bulunamadı");
+assert.ok(sonrakiCronBaslangici > sabahCronBaslangici, "sabah cron dalı kapatılmamış veya sonraki cron dalı bulunamadı");
+const sabahCronBlogu = worker.slice(sabahCronBaslangici, sonrakiCronBaslangici);
+assert.match(sabahCronBlogu, /satisOzeti\(env\)/);
 // olcum.js: WhatsApp / tel / mailto tıklaması sinyal gönderir, diğer bağlantılar göndermez.
 const kaynak = readFileSync('public/olcum.js', 'utf8');
 const calistir = ({ webdriver = false } = {}) => {

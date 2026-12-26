@@ -104,18 +104,16 @@ for (const vp of viewports) {
           if(required.some(h=>!panelHedefleri.has(h))||media.panel.some(a=>!a.label))
             failures.push('mobile home intro v5 end-of-film section panel missing or unnamed '+JSON.stringify(media.panel));
 
-          // The deployed v7 film is a deliberately custom, full-screen encode.
-          // giris-v5.js suppresses timed invisible hotspots for v6/v7 assets
-          // because their on-screen labels do not match the old v5 frame map.
-          // The static, labelled end panel remains the accessible navigation.
-          // Legacy v5 films still require the three timed, labelled hotspots.
-          const v7Film=/\/btmedya-giris-(?:v7-ses-(?:dikey|genis)|v8-dikey)\.(?:mp4|webm)$/i.test(sourcePath);
-          if(!v7Film){
+          // giris-v5.js disables legacy timed hotspots for custom v6/v7/v9/v10
+          // films. Those films use the always-labelled static section panel instead.
+          // Keep this matcher aligned with the production script's ozelFilm rule.
+          const ozelFilm=/\/btmedya-giris-v(?:6|7|9|10)(?:-[^/?]+)?\.(?:mp4|webm)$/i.test(sourcePath);
+          if(!ozelFilm){
             const hedefler=new Set(media.alanlar.map(a=>a.href));
             if(media.alanlar.length<3||media.alanlar.some(a=>!a.ad)||required.some(h=>!hedefler.has(h)))
-              failures.push('mobile home intro v5 timed options missing or unnamed '+JSON.stringify(media.alanlar));
+              failures.push('mobile home intro legacy timed options missing or unnamed '+JSON.stringify(media.alanlar));
           }else if(media.alanlar.length){
-            failures.push('mobile home v7 film must use the static end panel, not stale v5 hotspots '+JSON.stringify(media.alanlar));
+            failures.push('mobile home custom film must use the static end panel, not stale legacy hotspots '+JSON.stringify(media.alanlar));
           }
           if(!media.sessiz) failures.push('mobile home intro v5 film is not muted');
         }else if(!media.hasFallbackPanel) failures.push('mobile home hero has no static finish/fallback panel');

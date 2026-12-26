@@ -32,6 +32,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Run complete npm run ci:verify suite
+        run: npm run ci:verify
+
       - name: Validate source and production contract
         shell: bash
         run: |
