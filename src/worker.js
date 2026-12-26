@@ -2618,7 +2618,19 @@ export default { async scheduled(controller, env, ctx){
         // farklı altı besleme grubunu tarar, autopilot 5 dakika sonra
         // tazelenmiş adayları işler.
         const x=await runNewsIntelligence(env,{limit:8});
-        console.log("[btmedya] haber istihbarati",JSON.stringify({scanned:x.scanned,added:x.added,hot:x.hot,expired:x.expired||0,errors:x.errors?.length||0}));
+        // Source discovery runs twice per hour (:10 and :40). Emit the
+        // canonical hourly event from the :10 pass; keep :40 as interim telemetry.
+        const scanMetrics={
+          scanned:Number(x.scanned||0),
+          added:Number(x.added||0),
+          hot:Number(x.hot||0),
+          fallbacks:Number(x.fallbacks||0),
+          warnings:Array.isArray(x.warnings)?x.warnings.length:Number(x.warnings||0),
+          errors:x.errors?.length||0,
+          expired:Number(x.expired||0)
+        };
+        if(minute===10) console.log("[btmedya] saatlik haber keşfi",JSON.stringify(scanMetrics));
+        else console.log("[btmedya] haber istihbarati",JSON.stringify(scanMetrics));
       }else if(slot===3){
         /* Workers AI'nın ücretsiz günlük nöron kotası 00:00 UTC'de yenilenir.
            Sabah Masası 05:00 UTC'de çalışır. Gece kuşağında (00:00-05:00 UTC)
