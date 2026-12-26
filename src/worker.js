@@ -441,12 +441,32 @@ async function newsApi(request, env, url, ctx){
     if(cachedMediaSchema && typeof cachedMediaSchema.ok==='boolean'){
       mediaSchema=cachedMediaSchema;
     }else if(!env.DB) mediaSchema={ok:false,missing:mediaSchemaRequired,error:'D1 not configured'};
+    // Kota ve otomasyon gözlemi: son çalışma özetleri KV'de tutulur, gizli
+    // bilgi içermez; panel girişi olmadan da hattın nerede durduğunu gösterir.
+    const kvJson=async key=>{try{const v=env.KV?await env.KV.get(key):null;return v?JSON.parse(v):null}catch{return null}};
+    const kvNum=async key=>{try{return Number(await env.KV?.get(key)||0)||0}catch{return 0}};
+    const nowMs=Date.now();
+    const aiQuota=await kvNum('autopilot:workers-ai-quota-until:v1');
+    const d1Idx=await kvNum('btmedya:d1-read-indexes:retry-after');
+    const archiveSync=await kvNum('news:archive-corrections-sync:v2:retry-after');
+    const overlayRetry=await kvNum('news:published-snapshot:archive-overlay:refresh-after');
+    const otomasyon={
+      heartbeat:await kvJson('automation:heartbeat'),
+      autopilot:await kvJson('automation:autopilot:last'),
+      directSocial:await kvJson('automation:direct-social:last'),
+      sabah:await kvJson('automation:sabah:last'),
+      aiQuotaUntil:aiQuota>nowMs?new Date(aiQuota).toISOString():null,
+      d1IndexBackoffUntil:d1Idx>nowMs?new Date(d1Idx).toISOString():null,
+      archiveSyncBackoffUntil:archiveSync>nowMs?new Date(archiveSync).toISOString():null,
+      snapshotOverlayBackoffUntil:overlayRetry>nowMs?new Date(overlayRetry).toISOString():null
+    };
     return json({
       ok:true,service:'btmedya',cms:!!env.DB,r2:!!env.MEDIA,
       mediaSchema,
       r2Objects:!!r2Probe?.objects?.length,
       r2MediaObjects:mediaCount(r2Probe),
       admin:!!env.ADMIN_PASSWORD_SECRET && !!env.ADMIN_SESSION_SECRET_SECRET,mail:!!env.RESEND_API_KEY,
+      otomasyon,
       // Dagitim bekcisi (.github/workflows/dagitim-bekcisi.yml) bu zamani
       // commit zamaniyla karsilastirir: derleme sessizce duserse canli
       // surum eski kalir ve bu alan ilerlemez.
@@ -2531,6 +2551,7 @@ export default { async scheduled(controller, env, ctx){
     const results=await Promise.allSettled([
       (ogle?sabahMasasi(env,{maxHaber:4}):sabahMasasi(env)).then(r=>{
         console.log("[btmedya] sabah masasi",r.yayinlanan,"yayinda",r.taslak,"taslak",r.hatalar.length,"hata");
+        if(env.KV) await env.KV.put('automation:sabah:last',JSON.stringify({at:new Date().toISOString(),yayinlanan:r.yayinlanan||0,taslak:r.taslak||0,hatalar:(r.hatalar||[]).length,uyarilar:(r.uyarilar||[]).slice(0,3),kategoriler:(r.secilen||[]).slice(0,12).map(s=>({slug:s.slug,durum:s.durum,kategori:s.kategori}))}),{expirationTtl:604800}).catch(()=>{});
         // Otomatik yayınlananları IndexNow'a bildir (Bing/Yandex anında).
         const sluglar=(r.secilen||[]).filter(s=>s.durum==="yayinlandi"&&s.slug).map(s=>s.slug);
         if(sluglar.length){ aramaMotoruBildir(ctx,"https://btmedya.com.tr",sluglar); console.log("[btmedya] indexnow sabah",sluglar.length,"adres"); }
@@ -2561,6 +2582,7 @@ export default { async scheduled(controller, env, ctx){
       }else if(slot===1){
         const x=await processDirectSocialQueue(env,5);
         console.log("[btmedya] Direct Social handoff",JSON.stringify({enabled:x.enabled,processed:x.processed,published:x.published,failed:x.failed}));
+        if(env.KV) await env.KV.put('automation:direct-social:last',JSON.stringify({at:new Date().toISOString(),enabled:x.enabled,processed:x.processed,published:x.published,failed:x.failed,blocked:x.blocked||0,skipped:x.skipped||0}),{expirationTtl:604800}).catch(()=>{});
       }else if(slot===2){
         // Kaynak taraması yarım saatte bir döner (:10 ve :40); her koşu
         // farklı altı besleme grubunu tarar, autopilot 5 dakika sonra
@@ -2579,6 +2601,7 @@ export default { async scheduled(controller, env, ctx){
         }else{
           const x=await runAutopilot(env,{force:false,limit:2,skipRecentIntelligence:true});
           console.log("[btmedya] autopilot",JSON.stringify({ok:x.ok,scanned:x.scanned,candidates:x.candidates,news:x.created_news,published:x.published_news,social:x.social_created,blocked:x.blocked,errors:x.error_count}));
+          if(env.KV) await env.KV.put('automation:autopilot:last',JSON.stringify({at:new Date().toISOString(),ok:x.ok,scanned:x.scanned,candidates:x.candidates,created:x.created_news,published:x.published_news,social:x.social_created,blocked:x.blocked,errors:x.error_count||0,aiQuotaWait:!!x.aiQuotaWait,quotaRetryAt:x.aiQuotaRetryAt||null,qualityRejected:(x.quality_rejected||[]).length,rejectedSample:(x.quality_rejected||[]).slice(0,2).map(r=>({title:String(r.title||'').slice(0,90),reason:(Array.isArray(r.reason)?r.reason:[r.reason]).join('; ').slice(0,160)}))}),{expirationTtl:604800}).catch(()=>{});
           // Autopilot otomatik yayınladıklarını IndexNow'a bildir.
           const apSluglar=(x.items||[]).filter(it=>it.status==="published"&&it.slug).map(it=>it.slug);
           if(apSluglar.length){ aramaMotoruBildir(ctx,"https://btmedya.com.tr",apSluglar); console.log("[btmedya] indexnow autopilot",apSluglar.length,"adres"); }
