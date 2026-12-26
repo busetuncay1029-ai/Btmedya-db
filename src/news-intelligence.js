@@ -159,9 +159,13 @@ function score(item,feed,trendMap,now=Date.now()){
   let s=0;
   if(hours===null) s+=38;
   else if(hours<=2) s+=35; else if(hours<=6) s+=28; else if(hours<=24) s+=20; else if(hours<=72) s+=8;
+  // Yerel sinyal hem başlıkta hem de Yerel kategorili resmî kaynaklarda aranır.
   if(/balikesir/.test(title)) s+=24;
+  else if(feed.category==='Yerel') s+=28;
   if(feed.tier==='publisher') s+=14;
-  if(feed.tier==='official') s+=12;
+  // Resmî kurum kaynakları otomatik yayında tek izinli katmandır; bu
+  // kaynakların editoryal eşiğe (70) takılmaması için puan tabanı yüksektir.
+  if(feed.tier==='official') s+=45;
   if(feed.tier==='competitor') s+=10;
   if(TICARI.test(title)) s+=8;
   const words=[...new Set(title.split(/[^a-z0-9]+/).filter(x=>x.length>3))];

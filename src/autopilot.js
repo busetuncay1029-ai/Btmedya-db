@@ -77,6 +77,10 @@ function trimPolicy(p){
   out.autoPublishCategories=[...new Set(normalizeArray(out.autoPublishCategories,DEFAULT_POLICY.autoPublishCategories).map(String))];
   out.approvalRequiredCategories=normalizeArray(out.approvalRequiredCategories,DEFAULT_POLICY.approvalRequiredCategories).map(String);
   out.autoPublishSourceTiers=[...new Set(normalizeArray(out.autoPublishSourceTiers,DEFAULT_POLICY.autoPublishSourceTiers).map(String))];
+  // Resmî kaynak katmanı ve Balıkesir kategorisi eski bir kayıtlı politikada
+  // eksik kaldıysa otomatik yayın hattı sessizce hiç aday bulamaz; varsayılanı geri ekle.
+  if(!out.autoPublishSourceTiers.includes('official')) out.autoPublishSourceTiers.push('official');
+  if(!out.autoPublishCategories.includes('Balıkesir')) out.autoPublishCategories.push('Balıkesir');
   out.competitorHosts=[...new Set(normalizeArray(out.competitorHosts,DEFAULT_POLICY.competitorHosts).map(x=>String(x).toLowerCase().replace(/^https?:\/\//,"").replace(/^www\./,"").replace(/\/$/,"")).filter(Boolean))].slice(0,20);
   out.trackedQueries=[...new Set(normalizeArray(out.trackedQueries,DEFAULT_POLICY.trackedQueries).map(String).map(x=>x.trim()).filter(Boolean))].slice(0,30);
   return out;
