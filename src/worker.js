@@ -528,7 +528,9 @@ async function newsApi(request, env, url, ctx){
       const snapshotItems=publishedSnapshot.items.map(n=>{
         const coverUrl=kapakSec(n,snapshotCovers),coverKind=snapshotCovers.get(n.slug)||'';
         const coverCredit=coverKind==='grafik'&&coverUrl?'BTMEDYA özgün editoryal grafik · gerçek fotoğraf değildir':n.cover_credit||n.archive_note||'';
-        return {...n,cover_url:coverUrl||n.cover_url||'',kapak_turu:coverKind,cover_credit:coverCredit,...(snapshotCoverText[n.slug]?{kapak_metni:snapshotCoverText[n.slug]}:{})};
+        // Snapshot rows are selected only from news.status='published'.
+        // Preserve that state for clients which explicitly filter published news.
+        return {...n,status:'published',cover_url:coverUrl||n.cover_url||'',kapak_turu:coverKind,cover_credit:coverCredit,...(snapshotCoverText[n.slug]?{kapak_metni:snapshotCoverText[n.slug]}:{})};
       });
       const responseItems=snapshotItems.slice(0,liveOnly?liveLimit:limit);
       const cacheValue=JSON.stringify({source:'kv-snapshot',items:snapshotItems,cached_at:new Date().toISOString()});
@@ -2513,7 +2515,7 @@ async function refreshPublishedNewsSnapshot(env){
   }catch{}
   try{
     const result=await env.DB.prepare(
-      "SELECT id,slug,title,excerpt,body,category,author,cover_url,video_url,published_at,source_url,original_date,archive_note,updated_at FROM news WHERE status='published' AND COALESCE(slug,'')<>'' ORDER BY published_at DESC LIMIT 500"
+      "SELECT id,slug,title,excerpt,body,category,author,cover_url,video_url,status,published_at,source_url,original_date,archive_note,updated_at FROM news WHERE status='published' AND COALESCE(slug,'')<>'' ORDER BY published_at DESC LIMIT 500"
     ).all();
     const items=Array.isArray(result?.results)?result.results:[];
     const snapshot={at:new Date().toISOString(),items};
