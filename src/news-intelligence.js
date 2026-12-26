@@ -636,7 +636,9 @@ export async function expireStaleNewsIntelligence(env,{now=Date.now(),maxAgeHour
 }
 
 export async function runNewsIntelligence(env,{limit=8}={}){
-  const result={ok:true,scanned:0,added:0,hot:0,errors:[],items:[]};
+  // No fallback or warning path exists in this scanner; feed/D1 failures
+  // remain separately counted in errors.
+  const result={ok:true,scanned:0,added:0,hot:0,fallbacks:0,warnings:[],errors:[],items:[]};
   if(!env.DB) return {...result,ok:false,error:'D1 not configured'};
   await ensureKaynakMasasiTables(env).catch(()=>{});
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS news_intelligence (
@@ -696,8 +698,8 @@ export async function runNewsIntelligence(env,{limit=8}={}){
      yaklaşmaz. */
   const feedBatchSize=6;
   const feedBatchCount=Math.ceil(FEEDS.length/feedBatchSize);
-  // Scheduled discovery runs hourly; advance one batch per hour even when the
-  // number of batches is divisible by four (15-minute modulo would then stick).
+  // Scheduled source scans run twice per hour (:10 and :40); rotate one
+  // feed batch per half-hour so the full feed catalog is covered progressively.
   const feedBatch=Math.floor(Date.now()/1800000)%feedBatchCount;
   // Resmî kurum kaynakları her taramada taranır (güncel resmî haber akışı
   // iki saatlik rotasyonu beklemesin); rotasyon grubu ayrıca eklenir.
@@ -779,7 +781,10 @@ export async function runNewsIntelligence(env,{limit=8}={}){
       result.added++;
     }catch(e){result.errors.push('D1: '+String(e.message||e).slice(0,120));}
   }
-  if(env.KV) await env.KV.put('news-intelligence:last',JSON.stringify({at:new Date().toISOString(),scanned:result.scanned,added:result.added,hot:result.hot}),{expirationTtl:86400}).catch(()=>{});
+  if(env.KV) await env.KV.put('news-intelligence:last',JSON.stringify({
+    at:new Date().toISOString(),scanned:result.scanned,added:result.added,hot:result.hot,
+    fallbacks:result.fallbacks,warnings:result.warnings.length,errors:result.errors.length,expired:result.expired||0
+  }),{expirationTtl:86400}).catch(()=>{});
   // Revenue signal: yalnız editoryal keşif için, satış mesajını haber metnine
   // karıştırmadan ticari niyetli konuları ayrıca işaretle.
   if(env.KV){
@@ -814,7 +819,7 @@ export async function newsIntelligenceStatus(env){
   const revenue=env.KV?await env.KV.get('news-intelligence:revenue-opportunities').catch(()=>null):null;
   const payload={
     enabled:true,
-    heartbeat:{alive:true,lastScan:lastObj?.at||null,nextScan:lastObj?.at?new Date(new Date(lastObj.at).getTime()+60*60000).toISOString():null},
+    heartbeat:{alive:true,lastScan:lastObj?.at||null,nextScan:lastObj?.at?new Date(new Date(lastObj.at).getTime()+30*60000).toISOString():null},
     last:lastObj,
     items:rows,
     alerts,
