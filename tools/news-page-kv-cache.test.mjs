@@ -1,5 +1,19 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import { createDailyKvWriteGuard } from "../src/daily-kv-write-guard.js";
+
+let clock = Date.UTC(2026, 11, 27, 23, 59, 59);
+const writeGuard = createDailyKvWriteGuard(() => clock);
+assert.equal(writeGuard.canWrite(), true, 'page cache writes begin enabled');
+assert.equal(writeGuard.recordError(new Error('KV put() limit exceeded for the day')), 'daily-limit');
+assert.equal(writeGuard.canWrite(), false, 'daily quota failure pauses further page cache writes');
+assert.equal(writeGuard.recordError(new Error('KV put() limit exceeded for the day')), 'suppressed',
+  'already-paused writes do not generate repeated quota warnings');
+clock = Date.UTC(2026, 11, 28, 0, 0, 0);
+assert.equal(writeGuard.canWrite(), true, 'page cache writes resume after the UTC daily reset');
+assert.equal(writeGuard.recordError(new Error('temporary KV transport error')), 'other',
+  'non-quota errors preserve the existing retry behavior');
+assert.equal(writeGuard.canWrite(), true, 'temporary errors do not trip the daily quota guard');
 
 const worker = readFileSync(new URL('../src/worker.js', import.meta.url), 'utf8');
 const start = worker.indexOf('/* HABER SAYFASI');
@@ -31,3 +45,8 @@ assert.ok(route.includes('static HTML KV cache write failed'),
   'static archive cache failures must not break article rendering');
 
 console.log('Public news page cache: D1 reads are reduced and last-good pages survive quota failures.');
+
+assert.ok(worker.includes('newsPageKvWriteGuard.canWrite()'),
+  'article HTML cache writes must consult the daily KV write guard');
+assert.ok(worker.includes('newsPageKvWriteGuard.recordError(e)'),
+  'article HTML cache failures must update the daily KV write guard');
