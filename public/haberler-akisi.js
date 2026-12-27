@@ -121,7 +121,7 @@
   function tamTarih(n) { var t = zaman(n); return t ? new Date(t).toISOString() : ''; }
   var gorselTuru = {};
   function kaynakEtiketi(n) {
-    if (!kapak(n)) return 'BTMEDYA özgün editoryal grafik';
+    if (!kare(n)) return 'BTMEDYA özgün editoryal grafik';
     var k = gorselTuru[n.slug];
     return k === 'gercek' ? 'Gerçek çekim' : k === 'arsiv' ? 'Arşiv fotoğrafı' : k === 'grafik' ? 'BTMEDYA grafik' : k === 'harita' ? 'Harita' : 'Temsili görsel';
   }
