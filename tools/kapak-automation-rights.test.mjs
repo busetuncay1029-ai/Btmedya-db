@@ -21,3 +21,10 @@ assert.match(renderer,/bilgi_karti_foto\(h, os\.path\.join\(hedef, h\["slug"\] \
 assert.match(generator,/kart_varyanti_eksik/,"the hourly cover sweep must detect missing square variants on existing plans");
 assert.match(generator,/not os\.path\.isfile\(kart_varyanti\)/,"existing plans should regenerate only when their square asset is missing");
 console.log("COVER_CARD_VARIANT_COMPLETENESS_GUARD_OK");
+
+assert.match(renderer,/def kare_vurgusu\(h\):/,"photo-free square covers must extract a headline/spot cue");
+assert.match(renderer,/metin = baslik \+ " " \+ spot/,"square-card cues must use both headline and news excerpt");
+assert.match(renderer,/deger_raw, etiket_raw = kare_vurgusu\(h\)/,"square covers must render the extracted story-specific cue rather than a repeated city label");
+assert.match(generator,/KARE_VARYANT_SURUMU = 2/,"square-card design updates must have an explicit version");
+assert.match(generator,/str\(plan_kaydi\.get\("kare_varyant_surumu"\) or ""\) != str\(KARE_VARYANT_SURUMU\)/,"existing generic squares must be regenerated once after the design version changes");
+console.log("COVER_STORY_SPECIFIC_SQUARE_GUARD_OK");
