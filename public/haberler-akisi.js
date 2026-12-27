@@ -146,7 +146,7 @@
   kok.addEventListener('error', function (event) {
     var img = event.target;
     if (!img || img.tagName !== 'IMG' || !/\/assets\/haber-kapak\//.test(img.getAttribute('src') || '')) return;
-    var figure = img.closest('figure');
+    var figure = img.closest('figure') || img.parentElement;
     if (!figure) return;
     img.remove();
     var fallback = document.createElement('div');
