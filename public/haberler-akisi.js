@@ -116,7 +116,7 @@
   // kart yerleşimi korunurken nötr BTMEDYA görsel alanına dön.
   kok.addEventListener('error', function (event) {
     var img = event.target;
-    if (!img || img.tagName !== 'IMG' || !/\\/assets\\/haber-kapak\\//.test(img.getAttribute('src') || '')) return;
+    if (!img || img.tagName !== 'IMG' || !/\/assets\/haber-kapak\//.test(img.getAttribute('src') || '')) return;
     var figure = img.closest('figure');
     if (!figure) return;
     img.remove();
