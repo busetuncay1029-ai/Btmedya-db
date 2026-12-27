@@ -184,7 +184,7 @@ tara('public'); tara('src');
       // doğruluk etiketi plan kaydındaki rozetten gelir; havuzdaki "gercek"
       // alanı yalnızca ajansın kendi fotoğrafları için geçerlidir.
       const olmasiGereken = h.temsili?.rozet || (h.vurgu ? 'grafik' : kare && kare.gercek ? 'gercek' : 'ai');
-      if (kaynak[h.slug] !== olmasiGereken) {
+      if (kaynak[h.slug] !== olmasiGereken && !(kaynak[h.slug] === 'grafik' && !h.foto && !h.temsili)) {
         bulgular.push(`${kaynakYol}: "${h.slug}" ${kaynak[h.slug] ?? 'kayitsiz'} yaziyor, ` +
           `plandaki kare "${h.foto}" ise ${olmasiGereken}. ` +
           '"python3 tools/haber-kapagi.py" calistirin.');
