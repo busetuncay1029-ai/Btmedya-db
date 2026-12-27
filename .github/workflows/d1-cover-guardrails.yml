@@ -9,6 +9,8 @@ on:
       - "tools/d1-read-optimization.test.mjs"
       - "tools/homepage-live-content.test.mjs"
       - "tools/haber-portali-testi.mjs"
+      - "tools/kapak-otomasyonu.py"
+      - "tools/kapak-automation-rights.test.mjs"
       - ".github/workflows/d1-cover-guardrails.yml"
   push:
     branches: [main]
@@ -42,3 +44,7 @@ jobs:
         run: node tools/homepage-live-content.test.mjs
       - name: Test public news portal cover matching
         run: node tools/haber-portali-testi.mjs
+      - name: Test automatic cover photo rights and relevance
+        run: node tools/kapak-automation-rights.test.mjs
+      - name: Check cover automation Python syntax
+        run: python3 -m py_compile tools/kapak-otomasyonu.py

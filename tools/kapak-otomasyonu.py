@@ -22,10 +22,9 @@ da haber ile ilgili görseller"; "otomatik yayın zincirini kur")
   - Akış öğesi kapak_metni taşıyorsa (Sabah Masası yazar: ust/kanca/ana/
     vurgu) plana alınır; haber metninde geçmeyen sayı içeren alan atılır
     (kapak-uyum-denetimi.py ile aynı sayı okuyucu).
-  - Balıkesir haberine, haberin ilçesinin Wikimedia Commons'taki serbest
-    lisanslı fotoğrafı aranır (commons_gorsel.py). Bulunan kare her zaman
-    TEMSİLİ etiketlidir: olayın değil, yerin fotoğrafıdır. Bulunamazsa kapak
-    fotoğrafsız editoryal zemine düşer; yabancı bir kare konmaz.
+  - Otomatik olarak yalnızca şehir/ilçe adıyla Commons fotoğrafı aranmaz.
+    Yer fotoğrafı olay fotoğrafı değildir; konuya özgü, kaynak ve lisansı
+    açıkça doğrulanmış görsel yoksa kapak fotoğrafsız editoryal grafik olur.
 
 Çalıştır:
   python3 tools/kapak-otomasyonu.py              canlı akıştan üret
@@ -41,9 +40,9 @@ import urllib.request
 
 KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLAN = os.path.join(KOK, "public", "data", "haber-kapak-plani.json")
-TEMSILI_KLASOR = os.path.join(KOK, "tools", "temsili-kaynak")
-sys.path.insert(0, os.path.join(KOK, "tools"))
-import commons_gorsel  # noqa: E402  (tools/ yolu yukarıda eklenir)
+# Kapak üreticisi, haberle ilgisi yalnızca şehir adı üzerinden kurulan
+# Commons fotoğraflarını otomatik kullanmaz. Konuya özgü ve hakları belgeli
+# bir fotoğraf yoksa haber-kapagi.py fotoğrafsız editoryal grafik üretir.
 
 # Sayı okuyucu tek kaynak: denetim aracıyla aynı kural (dosya adı tireli).
 _spec = importlib.util.spec_from_file_location("kapak_uyum", os.path.join(KOK, "tools", "kapak-uyum-denetimi.py"))
@@ -103,30 +102,6 @@ def kapak_metni_al(h, kaynak_metin):
             continue
         temiz[alan] = deger
     return temiz
-
-
-def yer_fotografi(slug, yer):
-    """Haberin geçtiği yerin Commons fotoğrafı -> plan 'temsili' kaydı ya da
-    None. Ağ/hız sınırı hatası kapağı durdurmaz; fotoğrafsız kapağa düşer."""
-    if not yer:
-        return None
-    sorgu = yer if yer.lower().startswith(("balıkesir", "balikesir")) else f"{yer} Balıkesir"
-    try:
-        aday = commons_gorsel.en_iyi(commons_gorsel.getir(commons_gorsel.sorgu_adresi(sorgu)), yer, (yer,))
-        if not aday:
-            aday = commons_gorsel.en_iyi(commons_gorsel.getir(commons_gorsel.sorgu_adresi(yer)), yer, (yer,))
-        # Yer adı başlıkta ya da açıklamada geçmeyen kare alınmaz (başka yer riski).
-        aday = [a for a in aday if _uyum.norm(yer) in _uyum.norm(f"{a['baslik']} {a['aciklama']}")]
-        if not aday:
-            return None
-        a = aday[0]
-        os.makedirs(TEMSILI_KLASOR, exist_ok=True)
-        dosya = f"tools/temsili-kaynak/{slug}.jpg"
-        commons_gorsel.indir(a, os.path.join(KOK, dosya))
-        return commons_gorsel.temsili_kaydi(a, dosya, odak=0.45, rozet="temsili")
-    except Exception as e:  # noqa: BLE001  (ağ, JSON, hız sınırı)
-        print(f"  ! Commons araması başarısız ({yer}): {e}")
-        return None
 
 
 def tarih_tr(iso):
@@ -204,10 +179,8 @@ def main():
         km = kapak_metni_al(h, kaynak_metin)
         if km:
             kayit["kapak_metni"] = km
-        if (h.get("kategori_anahtari") or "") == "balikesir":
-            t = yer_fotografi(slug, (h.get("kategori_alt") or "").strip() or "Balıkesir")
-            if t:
-                kayit["temsili"] = t
+        # Konu-özel lisanslı fotoğraf haber kaydından açıkça gelmiyorsa
+        # otomatik şehir/ilçe fotoğrafı aramayız; kapak editoryal grafik kalır.
         plan.append(kayit)
         mevcut.add(slug)
         yeni.append(slug)
