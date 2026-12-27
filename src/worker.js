@@ -527,8 +527,9 @@ async function newsApi(request, env, url, ctx){
       try{snapshotCoverText=await kapakMetinleriOku(env)||{};}catch(e){console.warn('[news] snapshot cover text unavailable:',e?.message||e);}
       const snapshotItems=publishedSnapshot.items.map(n=>{
         const coverUrl=kapakSec(n,snapshotCovers),coverKind=snapshotCovers.get(n.slug)||'';
+        const coverCardUrl=kapakKareSec({...n,cover_url:coverUrl},snapshotCovers);
         const coverCredit=coverKind==='grafik'&&coverUrl?'BTMEDYA özgün editoryal grafik · gerçek fotoğraf değildir':n.cover_credit||n.archive_note||'';
-        return {...n,cover_url:coverUrl||n.cover_url||'',kapak_turu:coverKind,cover_credit:coverCredit,...(snapshotCoverText[n.slug]?{kapak_metni:snapshotCoverText[n.slug]}:{})};
+        return {...n,cover_url:coverUrl||'',cover_card_url:coverCardUrl,kapak_turu:coverKind,cover_credit:coverCredit,...(snapshotCoverText[n.slug]?{kapak_metni:snapshotCoverText[n.slug]}:{})};
       });
       const responseItems=snapshotItems.slice(0,liveOnly?liveLimit:limit);
       const cacheValue=JSON.stringify({source:'kv-snapshot',items:snapshotItems,cached_at:new Date().toISOString()});
@@ -553,8 +554,9 @@ async function newsApi(request, env, url, ctx){
         const rows=await env.DB.prepare(fields+" FROM news WHERE status='published' ORDER BY COALESCE(published_at,updated_at) DESC LIMIT ?").bind(queryLimit).all();
         d1Items=(rows.results||[]).map(n=>{
           const coverUrl=kapakSec(n,kapaklar), coverKind=kapaklar.get(n.slug)||'';
+          const coverCardUrl=kapakKareSec({...n,cover_url:coverUrl},kapaklar);
           const coverCredit=coverKind==='grafik'&&coverUrl?'BTMEDYA özgün editoryal grafik · gerçek fotoğraf değildir':n.cover_credit||n.archive_note||'';
-          return {...n,cover_url:coverUrl,kapak_turu:coverKind,cover_credit:coverCredit,...(kapakMetinleri[n.slug]?{kapak_metni:kapakMetinleri[n.slug]}:{})};
+          return {...n,cover_url:coverUrl,cover_card_url:coverCardUrl,kapak_turu:coverKind,cover_credit:coverCredit,...(kapakMetinleri[n.slug]?{kapak_metni:kapakMetinleri[n.slug]}:{})};
         });
       }catch(e){
         d1ReadOk=false;
@@ -586,23 +588,28 @@ async function newsApi(request, env, url, ctx){
       const asset=await env.ASSETS.fetch(req);
       if(!asset.ok) return listeJson({ok:true,source:d1Items.length?'d1':'static',items:d1Items.slice(0,limit)});
       const archive=await asset.json();
-      const staticItems=archive.map((n,i)=>({
-        id:n.id||i+1,
-        slug:n.slug,
-        title:n.title,
-        excerpt:n.excerpt||'',
-        body:Array.isArray(n.body)?n.body.join('\n\n'):String(n.body||''),
-        category:n.category||'Haber',
-        author:n.author||'BTMEDYA',
-        cover_url:kapakSec({...n,cover_url:n.cover_url||''},kapaklar),
-        video_url:n.video_url||null,
-        status:'published',
-        published_at:n.published_at||null,
-        source_url:n.source_url||null,
-        original_date:n.original_date||null,
-        archive_note:n.archive_note||'BTMEDYA arşiv içeriği',
-        updated_at:n.updated_at||null
-      }));
+      const staticItems=archive.map((n,i)=>{
+        const coverUrl=kapakSec({...n,cover_url:n.cover_url||''},kapaklar);
+        const coverCardUrl=kapakKareSec({...n,cover_url:coverUrl},kapaklar);
+        return {
+          id:n.id||i+1,
+          slug:n.slug,
+          title:n.title,
+          excerpt:n.excerpt||'',
+          body:Array.isArray(n.body)?n.body.join('\\n\\n'):String(n.body||''),
+          category:n.category||'Haber',
+          author:n.author||'BTMEDYA',
+          cover_url:coverUrl,
+          cover_card_url:coverCardUrl,
+          video_url:n.video_url||null,
+          status:'published',
+          published_at:n.published_at||null,
+          source_url:n.source_url||null,
+          original_date:n.original_date||null,
+          archive_note:n.archive_note||'BTMEDYA arşiv içeriği',
+          updated_at:n.updated_at||null
+        };
+      });
       const bySlug=new Map(d1Items.map(n=>[n.slug,n]));
       for(const n of staticItems) if(!bySlug.has(n.slug)) bySlug.set(n.slug,n);
       const items=[...bySlug.values()].sort((a,b)=>{
@@ -2008,18 +2015,23 @@ async function uretilmisKapaklar(env){
     if(r && r.ok) v=new Map(Object.entries(await r.json()));
   }catch{}
   v.assetSlugs=new Set();
+  v.cardSlugs=new Set();
+  v.assetExtensions=new Map();
   try{
     const r=env.ASSETS && await env.ASSETS.fetch(new Request('https://btmedya.internal/data/medya-listesi.json'));
     if(r && r.ok){
       const items=await r.json();
-      v.assetExtensions=new Map();
       for(const item of (Array.isArray(items)?items:[])){
         const match=String(item.path||'').match(/^haber-kapak\/([a-z0-9-]+)\.(webp|svg|png|jpe?g|avif)$/i);
         if(!match) continue;
-        const slug=match[1].toLowerCase(), ext=match[2].toLowerCase();
-        const once=v.assetExtensions.get(slug);
-        if(!once || ext==='webp') v.assetExtensions.set(slug,ext);
-        if(ext==='webp') v.assetSlugs.add(slug);
+        const dosyaSlug=match[1].toLowerCase(), ext=match[2].toLowerCase();
+        if(dosyaSlug.endsWith('-foto') && ext==='webp'){
+          v.cardSlugs.add(dosyaSlug.slice(0,-5));
+          continue;
+        }
+        const once=v.assetExtensions.get(dosyaSlug);
+        if(!once || ext==='webp') v.assetExtensions.set(dosyaSlug,ext);
+        if(ext==='webp') v.assetSlugs.add(dosyaSlug);
       }
     }
   }catch{}
@@ -2067,6 +2079,16 @@ function kapakSec(n,kapaklar){
   // If no story-specific asset exists, render the neutral "cover pending" state.
   if(!c || baskaHabereAit || repeated || placeholder) return ownCover || '';
   return n.cover_url;
+}
+function kapakKareSec(n,kapaklar){
+  const ana=kapakSec(n,kapaklar);
+  if(!ana) return '';
+  const slug=String(n.slug||'').toLowerCase();
+  const path=ana.replace(/^https?:\/\/btmedya\.com\.tr/i,'').split(/[?#]/)[0];
+  if(/^\/assets\/haber-kapak\//i.test(path) && kapaklar?.cardSlugs?.has(slug)){
+    return '/assets/haber-kapak/'+encodeURIComponent(slug)+'-foto.webp';
+  }
+  return ana;
 }
 
 /* Panelden atanmis yuvalar ortak KV'de 10 dakika saklanir.
