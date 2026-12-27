@@ -28,13 +28,26 @@ function homeImage(item,kapaklar){
   const placeholder=/^\/assets\/(?:kategori-kapak|paylasim)\//i.test(path);
   const repeated=Boolean(kapaklar?.tekrarSlugs?.has(item?.slug));
   const ownExt=kapaklar?.assetExtensions?.get(slug)||(kapaklar?.assetSlugs?.has(slug)?"webp":"");
+  let resolved=url;
   if(!url||wrongStory||placeholder||repeated){
-    return slug&&kapaklar?.has(slug)&&ownExt
+    resolved=slug&&kapaklar?.has(slug)&&ownExt
       ? "/assets/haber-kapak/"+encodeURIComponent(slug)+"."+ownExt
       : "";
   }
-  if(!/^\/|^https:\/\//i.test(url)) return "";
-  return url;
+  if(!resolved||!/^\/|^https:\/\//i.test(resolved)) return "";
+  const resolvedPath=resolved.replace(/^https?:\/\/btmedya\.com\.tr/i,"").split(/[?#]/)[0];
+  const resolvedFile=resolvedPath.match(/^\/assets\/haber-kapak\/([a-z0-9-]+)\.(webp|svg|png|jpe?g|avif)$/i);
+  if(resolvedFile){
+    const resolvedSlug=resolvedFile[1].toLowerCase();
+    const belongsToStory=resolvedSlug===slug||resolvedSlug===slug+"-foto"||(year&&resolvedSlug===slug+"-"+year);
+    if(!belongsToStory) return "";
+    if(resolvedSlug===slug+"-foto") return resolved;
+    if(kapaklar?.cardSlugs?.has(slug)){
+      return "/assets/haber-kapak/"+encodeURIComponent(slug)+"-foto.webp";
+    }
+    return "";
+  }
+  return resolved;
 }
 function imageLabel(item){
   const note=String(item?.archive_note||"");
@@ -55,7 +68,7 @@ export function renderHomepageNewsCard(item,index=0,kapaklar){
   const excerpt=String(item.excerpt||"").replace(/\s+/g," ").trim().slice(0,190);
   const image=cover
     ? '<img src="'+escHtml(cover)+'" alt="'+escHtml(title)+'" width="1200" height="675" loading="'+(index===0?"eager":"lazy")+'" decoding="async">'
-    : '<div class="news-archive-mark" role="img" aria-label="Bu haber için doğrulanmış kapak bulunmuyor"><span>BTMEDYA / HABER</span><b>KAPAK BEKLİYOR</b></div>';
+    : '<div class="news-archive-mark bt-editorial-cover" role="img" aria-label="'+escHtml("BTMEDYA özgün editoryal grafik: "+title)+'"><span>BTMEDYA / '+escHtml(category.toLocaleUpperCase("tr-TR"))+'</span><b>'+escHtml(title)+'</b><small>ÖZGÜN EDİTORYAL GRAFİK</small></div>';
   const badge=cover?'<span class="news-kaynak">'+escHtml(imageLabel(item))+'</span>':'';
   return '<article class="news-card'+(index===0?' featured':'')+'"><a href="'+href+'" aria-label="'+escHtml(title)+'"><div class="news-media">'+image+badge+'</div></a><div class="news-body"><small>'+escHtml(category)+(date?' · '+escHtml(date):'')+'</small><h3><a href="'+href+'">'+escHtml(title)+'</a></h3><p>'+escHtml(excerpt)+'</p><a class="news-open" href="'+href+'">HABERİ AÇ ↗</a></div></article>';
 }
@@ -66,7 +79,7 @@ export function renderHomepageStoryCards(items=[],kapaklar){
     const href="/haberler/"+encodeURIComponent(item.slug);
     const cover=homeImage(item,kapaklar);
     const date=formatHomepageDate(item.original_date)||formatHomepageDate(item.published_at)||formatHomepageDate(item.updated_at);
-    const image=cover?'<img src="'+escHtml(cover)+'" alt="'+escHtml(item.title)+'" width="1200" height="675" loading="lazy" decoding="async">':'<div class="story-card-media-fallback" role="img" aria-label="Doğrulanmış kapak görseli yok"><span>BTMEDYA / HİKÂYE</span><b>GÖRSEL KAYDI BEKLENİYOR</b></div>';
+    const image=cover?'<img src="'+escHtml(cover)+'" alt="'+escHtml(item.title)+'" width="1200" height="675" loading="lazy" decoding="async">':'<div class="story-card-media-fallback bt-editorial-cover" role="img" aria-label="'+escHtml("BTMEDYA özgün editoryal grafik: "+item.title)+'"><span>BTMEDYA / '+escHtml(String(item.category||"HABER").toLocaleUpperCase("tr-TR"))+'</span><b>'+escHtml(item.title)+'</b><small>ÖZGÜN EDİTORYAL GRAFİK</small></div>';
     return '<article class="story-card '+(index===0?'story-card-main':'story-card-side')+'">'+image+'<div class="story-card-copy"><small>'+escHtml(item.category||"HABER")+(date?' · '+escHtml(date):'')+'</small><h3>'+escHtml(item.title)+'</h3><p>'+escHtml(String(item.excerpt||"").replace(/\s+/g," ").slice(0,150))+'</p><a href="'+href+'">Haberi aç ↗</a></div></article>';
   }).join("");
 }
