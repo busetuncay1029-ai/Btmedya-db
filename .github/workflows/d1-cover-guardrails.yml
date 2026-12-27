@@ -12,6 +12,7 @@ on:
       - "tools/kapak-otomasyonu.py"
       - "tools/haber-kapagi.py"
       - "tools/kapak-automation-rights.test.mjs"
+      - "tools/sosyal-kart.py"
       - ".github/workflows/d1-cover-guardrails.yml"
   push:
     branches: [main]
@@ -22,6 +23,7 @@ on:
       - "tools/homepage-live-content.test.mjs"
       - "tools/haber-kapagi.py"
       - "tools/kapak-automation-rights.test.mjs"
+      - "tools/sosyal-kart.py"
       - ".github/workflows/d1-cover-guardrails.yml"
 
 permissions:
@@ -50,4 +52,4 @@ jobs:
       - name: Test automatic cover photo rights and relevance
         run: node tools/kapak-automation-rights.test.mjs
       - name: Check cover automation Python syntax
-        run: python3 -m py_compile tools/kapak-otomasyonu.py tools/haber-kapagi.py
+        run: python3 -m py_compile tools/kapak-otomasyonu.py tools/haber-kapagi.py tools/sosyal-kart.py

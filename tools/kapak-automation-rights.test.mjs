@@ -11,3 +11,8 @@ console.log("COVER_AUTOMATION_PHOTO_RIGHTS_GUARD_OK");
 const renderer=readFileSync(new URL("./haber-kapagi.py",import.meta.url),"utf8");
 assert.match(renderer,/etiket = \("BTMEDYA GRAFİK" if not foto else/,"photo-free covers must be labelled as BTMEDYA graphics, not AI images");
 assert.match(renderer,/else "grafik" if \(h.get\("vurgu"\) or not h.get\("foto"\)\)/,"photo-free covers must be classified as graphics in metadata");
+
+const socialCard=readFileSync(new URL("./sosyal-kart.py",import.meta.url),"utf8");
+assert.ok(socialCard.includes('if tur == "grafik":'),"photo-free graphic posts must use a dedicated social layout");
+assert.ok(socialCard.includes("grafik_panel(im, renk)"),"photo-free social cards must render a vector graphic panel");
+assert.ok(socialCard.includes('yol = gorsel(h["slug"])'),"non-graphic cards may reuse source image crops");

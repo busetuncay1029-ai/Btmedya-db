@@ -20,6 +20,7 @@ on:
       - "public/data/haber-kapak-plani.json"
       - "tools/kapak-otomasyonu.py"
       - "tools/haber-kapagi.py"
+      - "tools/sosyal-kart.py"
       - ".github/workflows/haber-kapak-otomasyonu.yml"
   schedule:
     # Sabah Masası 05:00 UTC (08:00 İstanbul) çalışır; geçmişte kapaksız
