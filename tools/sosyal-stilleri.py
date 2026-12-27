@@ -39,8 +39,9 @@ SOSYAL_STILLER = ("manset", "flas", "soru", "veri", "grafik")
 STIL_SURUMU = 1
 
 _SON_DAKIKA = re.compile(
-    r"(son dakika|fla[şs]|flash|acil|operasyon|g[öo]zalt|tutukla|deprem|yang[ıi]n|kaza|"
-    r"hayat[ıi]n[ıi] kayb|yaral[ıi]|sald[ıi]r|patlama|istifa|rekor|iddia)",
+    r"\b(son dakika|fla[şs]|flash|acil|operasyon|g[öo]zalt[ıi]?|tutukla\w*|deprem\w*|"
+    r"yang[ıi]n\w*|kaza(?:da|ya|s[ıi])?|hayat[ıi]n[ıi] kayb\w*|yaral[ıi]\w*|"
+    r"sald[ıi]r[ıi]\w*|patlama\w*|istifa\w*|rekor\w*|iddia\w*)\b",
     re.IGNORECASE)
 _SAYI = re.compile(r"(?:%\s?\d|\b\d[\d.,]*\s?(?:milyon|milyar|bin|kişi|lira|tl|gün|saat|yıl|derece|puan|marka|adet|ton|km|metre|kez|proje|il|ilçe))", re.IGNORECASE)
 
@@ -70,9 +71,9 @@ def stil_sec(h, tur="ai", kaynak_var=True):
         return "veri"
     if kaynak_var:
         return "manset"
-    if tur == "grafik":
-        return "grafik"
-    return "veri" if spot else "grafik"
+    if spot:
+        return "veri"
+    return "grafik"
 
 
 class _Boyut:
