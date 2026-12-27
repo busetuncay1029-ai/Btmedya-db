@@ -103,9 +103,10 @@ const yolKalibi = betik.match(/location\.pathname\.match\((\/.*\/)\);/);
 assert.ok(yolKalibi, 'kategori yol kalıbı bulunamadı');
 assert.ok(eval(yolKalibi[1]).test('/haberler/spor/'), 'temiz kategori adresi eşleşmiyor');
 assert.ok(!/href="\/haberler\/\?kategori=' \+/.test(betik), 'blok bağlantısı eski ?kategori= biçiminde');
-assert.match(betik, /function kapak\(n\).*haber-kapak.*encodeURIComponent\(n\.slug\)/, "kapaksız kart önce kendi haberine ait üretilmiş kapağı kullanmalı");
-assert.doesNotMatch(betik, /function kapak\(n\) \{ return n\.cover_url \|\| '\/assets\/paylasim\/haberler\.webp'/, 'haber akışı başka habere ait genel görseli kullanmamalı');
-assert.match(betik, /if \(!kapak\(n\)\) return 'GÖRSEL KAYDI YOK'/, 'kapak dosyası eksikse nötr görsel etiketi kullanılmalı');
+assert.match(betik, /function kapak\(n\) \{ return kapakYoluDogrula\(n, n\.cover_url\); \}/, "ana kapak yalnız haberle eşleştiğinde kullanılmalı");
+assert.match(betik, /function kare\(n\) \{ return kapakYoluDogrula\(n, n\.cover_card_url\); \}/, "kart fotoğrafı yalnız Worker tarafından envanterde doğrulanan kare URL'den gelmeli");
+assert.doesNotMatch(betik, /haberler\.webp|GÖRSEL KAYDI YOK|Kapak bekliyor/, "haber akışı genel yer tutucu fotoğraf veya eski kapak uyarısı kullanmamalı");
+assert.match(betik, /ÖZGÜN EDİTORYAL GRAFİK/, "kare kapak bulunamadığında haber-özel BTMEDYA editoryal grafiği gösterilmeli");
 
 // 4) Kategori eşlemesi: betiğin kendi işleviyle, gerçek kategori yazımlarıyla.
 const kum = { document: { querySelector: () => null }, matchMedia: () => ({ matches: false }) };
