@@ -16,3 +16,6 @@ const socialCard=readFileSync(new URL("./sosyal-kart.py",import.meta.url),"utf8"
 assert.ok(socialCard.includes('if tur == "grafik":'),"photo-free graphic posts must use a dedicated social layout");
 assert.ok(socialCard.includes("grafik_panel(im, renk)"),"photo-free social cards must render a vector graphic panel");
 assert.ok(socialCard.includes('yol = gorsel(h["slug"])'),"non-graphic cards may reuse source image crops");
+assert.ok(socialCard.includes('panel = Image.new("RGBA", (W, GORSEL_H), (*ZEMIN, 255))'),"graphic overlay base must match the upper panel dimensions");
+assert.ok(socialCard.includes("Image.alpha_composite(panel, katman)"),"graphic overlay must composite with matching dimensions");
+assert.ok(socialCard.includes('im.paste(panel.convert("RGB"), (0, 0))'),"composited panel must be pasted into the full social card");
