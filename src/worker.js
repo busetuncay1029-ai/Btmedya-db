@@ -469,9 +469,11 @@ async function newsApi(request, env, url, ctx){
     let directSocial={publisher:String(env.BTMEDYA_SOCIAL_PUBLISHER||'direct'),connections:[],queue:{queued:0,publishing:0,published:0,errors:0,next_at:null}};
     try{
       if(env.DB){
-        const c=await env.DB.prepare("SELECT provider,workspace_type,workspace_id,COUNT(*) AS total,SUM(CASE WHEN status='active' THEN 1 ELSE 0 END) AS active FROM social_direct_connections GROUP BY provider,workspace_type,workspace_id ORDER BY provider,workspace_id").all();
+        const c=await env.DB.prepare("SELECT provider,workspace_type,workspace_id,external_id,account_name,status,last_error FROM social_direct_connections ORDER BY provider,workspace_id").all();
         const jq=await env.DB.prepare("SELECT SUM(CASE WHEN status='queued' THEN 1 ELSE 0 END) AS queued,SUM(CASE WHEN status='publishing' THEN 1 ELSE 0 END) AS publishing,SUM(CASE WHEN status='published' THEN 1 ELSE 0 END) AS published,SUM(CASE WHEN status='error' THEN 1 ELSE 0 END) AS errors,MIN(CASE WHEN status='queued' THEN scheduled_at END) AS next_at FROM social_direct_jobs").first().catch(()=>null);
-        directSocial.connections=(c.results||[]).map(x=>({provider:x.provider,workspace_type:x.workspace_type,workspace_id:x.workspace_id,total:Number(x.total||0),active:Number(x.active||0)}));
+        const rows=c.results||[];
+        directSocial.connections=rows.map(x=>({provider:x.provider,workspace_type:x.workspace_type,workspace_id:x.workspace_id,external_id:x.external_id||'',account_name:x.account_name||'',status:x.status||'',last_error:String(x.last_error||'').slice(0,160)}));
+        directSocial.summary=rows.reduce((a,x)=>{const k=x.provider+':'+x.workspace_id;a[k]=a[k]||{total:0,active:0};a[k].total++;if(x.status==='active')a[k].active++;return a;},{});
         directSocial.queue={queued:Number(jq?.queued||0),publishing:Number(jq?.publishing||0),published:Number(jq?.published||0),errors:Number(jq?.errors||0),next_at:jq?.next_at||null};
       }
     }catch(e){directSocial.error=String(e?.message||e).slice(0,120);}
