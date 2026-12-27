@@ -89,7 +89,7 @@
   }
   function kapak(n) { return kapakYoluDogrula(n, n.cover_url); }
   // Kare sürüm yalnız medya envanterinde gerçekten bulunan dosyadan gelir.
-  // Eski API önbelleğinde cover_card_url yoksa başlık kapağı kullanılır.
+  // Kare varyant yoksa başlıklı ana kapak yerine haber-özel editoryal grafik kullanılır.
   function kare(n) { return kapakYoluDogrula(n, n.cover_card_url); }
   function gorsel(n, kareMi, alt, width, height, loading) {
     var src = kareMi ? kare(n) : kapak(n);
