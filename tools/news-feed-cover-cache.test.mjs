@@ -31,4 +31,7 @@ assert.match(worker, /const items=await cachedNewsWithCovers\(hot\.items\)/, "bo
 assert.match(worker, /const snapshotItems=await cachedNewsWithCovers\(publishedSnapshot\.items\)/, "last-good snapshot must use the same cover enrichment");
 assert.match(worker, /cover_card_url:kapakKareSec\(n,inventory\)/, "cached news responses must expose verified textless cover variants");
 assert.match(worker, /v\.cardSlugs=new Set\(\)/, "worker must inventory actual -foto.webp files before using them");
+assert.match(worker, /const yedekGorsel=\(n,kompakt=false\)/, "server-rendered category cards must have a story-specific visual fallback");
+assert.match(worker, /cover_card_url:kapakKareSec/, "D1 and static news items must include the verified card image URL");
+assert.doesNotMatch(worker, /haberler\.webp|Kapak bekliyor · genel yer tutucu|genel haber yer tutucusu/, "server-rendered category pages must not reuse generic placeholders");
 console.log("NEWS_FEED_COVER_CACHE_ENRICHMENT_TESTS_OK");
