@@ -149,9 +149,11 @@ def main():
             # Fotoğrafsız editoryal kapakların -foto.webp kare sürümü eski
             # planlarda bulunmayabilir. Eksikse yalnızca bu varlığı bir kez üret.
             plan_kaydi = mevcut_kayit[slug]
+            kapak_dosyasi = os.path.join(KOK, "public", "assets", "haber-kapak", slug + ".webp")
             kart_varyanti = os.path.join(KOK, "public", "assets", "haber-kapak", slug + "-foto.webp")
             if (not plan_kaydi.get("foto") and not plan_kaydi.get("temsili")
-                    and (not os.path.isfile(kart_varyanti)
+                    and (not os.path.isfile(kapak_dosyasi)
+                         or not os.path.isfile(kart_varyanti)
                          or str(plan_kaydi.get("kare_varyant_surumu") or "") != str(KARE_VARYANT_SURUMU))):
                 kart_varyanti_eksik.append(slug)
             # Eski planlarda spot yoksa canlı haber özetinden bir kez al.
