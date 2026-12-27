@@ -250,7 +250,9 @@ def kapak(baslik, kategori, altbilgi, cikti, foto=None, video=False, ust=0.30,
     # Kaynak/tarih satiri. AGENTS.md geregi her kare AI URETIMI yada GERCEK
     # CEKIM etiketi tasir; etiket sayfa notunda degil karenin kendisinde
     # duruyor, boylece gorsel paylasildiginda da kaynagi belli oluyor.
-    kaynak = f"{altbilgi} · {'GERÇEK ÇEKİM' if gercek else 'AI ÜRETİMİ'}"
+    etiket = ("BTMEDYA GRAFİK" if not foto else
+              "GERÇEK ÇEKİM" if gercek else "AI ÜRETİMİ")
+    kaynak = f"{altbilgi} · {etiket}"
     d.text((KEN, y + 14), kaynak, font=f_mr(21), fill=GRI)
 
     # Alt kunye bandi: muhabir solda, alan adi sagda.
@@ -1071,7 +1073,7 @@ def kaynak_dosyasi(kareler, plan_kayitlari):
         # Bilgi karti fotograf icermeyen bir grafiktir; ne AI uretimi ne
         # gercek cekim diye etiketlenebilir.
         kayit[h["slug"]] = (h["temsili"].get("rozet", "temsili") if h.get("temsili")
-                            else "grafik" if h.get("vurgu")
+                            else "grafik" if (h.get("vurgu") or not h.get("foto"))
                             else "gercek" if (kare and kare.get("gercek")) else "ai")
     yol = os.path.join(KOK, "public", "data", "haber-kapak-kaynagi.json")
     with open(yol, "w", encoding="utf-8") as f:
