@@ -73,10 +73,39 @@
     for (var i = 0; i < aliased.length; i++) if (aliased[i][1].test(metin)) return aliased[i][0];
     return bul(norm(c.split('·')[0])) || bul(norm(c)) || bul(metin) || 'gundem';
   }
-  // Cache'de cover_url eksikse yalnızca aynı haberin üretilmiş kapağını dene; başka habere ait genel görseli kullanma.
-  function kapak(n) { return n.cover_url || (n.slug ? '/assets/haber-kapak/' + encodeURIComponent(n.slug) + '.webp' : ''); }
-  // Kartlarda metinsiz/sade kare; manşette başlığı basılı tam kapak.
-  function kare(n) { return kapak(n).replace(/(\/assets\/haber-kapak\/[^/]+)\.webp$/, '$1-foto.webp'); }
+  function kapakYoluDogrula(n, aday) {
+    var url = String(aday || '').trim();
+    if (!url) return '';
+    var path = url.replace(/^https?:\/\/btmedya\.com\.tr/i, '').split(/[?#]/)[0];
+    if (/^\/assets\/(?:kategori-kapak|paylasim)\//i.test(path)) return '';
+    var file = path.match(/^\/assets\/haber-kapak\/([a-z0-9-]+)\.(?:webp|svg|png|jpe?g|avif)$/i);
+    if (file) {
+      var slug = String(n.slug || '').toLowerCase();
+      var name = file[1].toLowerCase();
+      var year = String(n.published_at || n.original_date || '').slice(0, 4);
+      if (name !== slug && name !== slug + '-foto' && !(year && name === slug + '-' + year)) return '';
+    }
+    return /^\/|^https:\/\//i.test(url) ? url : '';
+  }
+  function kapak(n) { return kapakYoluDogrula(n, n.cover_url); }
+  // Kare sürüm yalnız Worker'ın medya envanterinde doğruladığı cover_card_url alanından gelir.
+  function kare(n) { return kapakYoluDogrula(n, n.cover_card_url); }
+  function gorsel(n, kareMi, alt, width, height, loading) {
+    var src = kareMi ? kare(n) : kapak(n);
+    if (src) return '<img src="' + esc(src) + '" alt="' + esc(alt || n.title || '') + '" width="' + width + '" height="' + height + '"' +
+      (loading ? ' loading="' + loading + '"' : '') + ' decoding="async">';
+    var compact = Number(width) <= 120;
+    var style = 'box-sizing:border-box;width:100%;height:100%;min-height:' + (compact ? '72px' : '150px') +
+      ';padding:' + (compact ? '7px' : 'clamp(16px,3vw,30px)') +
+      ';display:flex;flex-direction:column;justify-content:flex-end;gap:5px;overflow:hidden;color:#fff;text-align:left;background:linear-gradient(135deg,#101d2b 0%,#263f55 58%,#111827 100%)';
+    var baslik = String(n.title || 'BTMEDYA Haber').slice(0, compact ? 42 : 110);
+    return '<div class="hm-kapak-yedegi" role="img" aria-label="' + esc('BTMEDYA özgün editoryal grafik: ' + baslik) + '" style="' + style + '">' +
+      '<span style="font:700 ' + (compact ? '7px' : '9px') + ' Arial,sans-serif;letter-spacing:.12em;color:#9fdff0">BTMEDYA / ' +
+      esc(String(n.category || 'HABER').toLocaleUpperCase('tr-TR')) + '</span>' +
+      '<b style="font:800 ' + (compact ? '9px' : 'clamp(15px,2vw,25px)') + ' /1.08 Arial,sans-serif;display:-webkit-box;-webkit-line-clamp:' +
+      (compact ? '3' : '4') + ';-webkit-box-orient:vertical;overflow:hidden">' + esc(baslik) + '</b>' +
+      '<small style="font:700 ' + (compact ? '6px' : '8px') + ' Arial,sans-serif;letter-spacing:.1em;color:#ffcf54">ÖZGÜN EDİTORYAL GRAFİK</small></div>';
+  }
   function adres(n) { return '/haberler/' + encodeURIComponent(n.slug); }
   function zaman(n) { var t = Date.parse(n.published_at || ''); return isNaN(t) ? null : t; }
   function onceYaz(n) {
@@ -91,7 +120,7 @@
   function tamTarih(n) { var t = zaman(n); return t ? new Date(t).toISOString() : ''; }
   var gorselTuru = {};
   function kaynakEtiketi(n) {
-    if (!kapak(n)) return 'GÖRSEL KAYDI YOK';
+    if (!kare(n)) return 'BTMEDYA özgün editoryal grafik';
     var k = gorselTuru[n.slug];
     return k === 'gercek' ? 'Gerçek çekim' : k === 'arsiv' ? 'Arşiv fotoğrafı' : k === 'grafik' ? 'BTMEDYA grafik' : k === 'harita' ? 'Harita' : n.cover_url ? 'Temsili görsel' : 'BTMEDYA HABER KAPAĞI';
   }
@@ -117,18 +146,21 @@
   kok.addEventListener('error', function (event) {
     var img = event.target;
     if (!img || img.tagName !== 'IMG' || !/\/assets\/haber-kapak\//.test(img.getAttribute('src') || '')) return;
-    var figure = img.closest('figure');
+    var figure = img.closest('figure') || img.parentElement;
     if (!figure) return;
     img.remove();
     var fallback = document.createElement('div');
-    fallback.className = 'news-archive-mark';
+    fallback.className = 'hm-kapak-yedegi';
     fallback.setAttribute('role', 'img');
-    fallback.setAttribute('aria-label', 'Bu haber için doğrulanmış kapak görseli bulunmuyor');
+    fallback.setAttribute('aria-label', 'BTMEDYA özgün editoryal grafik: ' + String(img.alt || 'BTMEDYA Haber'));
+    fallback.style.cssText = 'box-sizing:border-box;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;width:100%;height:100%;min-height:150px;padding:clamp(16px,3vw,30px);overflow:hidden;color:#fff;background:linear-gradient(135deg,#101d2b 0%,#263f55 58%,#111827 100%)';
     var brand = document.createElement('span');
     brand.textContent = 'BTMEDYA / HABER';
-    var label = document.createElement('b');
-    label.textContent = 'GÖRSEL KAYDI YOK';
-    fallback.append(brand, label);
+    var title = document.createElement('b');
+    title.textContent = String(img.alt || 'BTMEDYA Haber').slice(0, 110);
+    var label = document.createElement('small');
+    label.textContent = 'ÖZGÜN EDİTORYAL GRAFİK';
+    fallback.append(brand, title, label);
     figure.prepend(fallback);
   }, true);
 
@@ -136,13 +168,13 @@
   function kart(n, s, sinif, altli) {
     var k = n._kat;
     return '<a class="hm-kart hm-gor ' + (sinif || '') + '" style="--s:' + (s || 0) + '" data-kat="' + k + '"' + (altli ? ' data-konu="' + esc(konuYaz(n)) + '"' : '') + ' href="' + adres(n) + '">' +
-      '<figure><img src="' + esc(kare(n)) + '" alt="' + esc(n.title) + '" loading="lazy" decoding="async" width="600" height="450"><span class="hm-kaynak">' + esc(kaynakEtiketi(n)) + '</span></figure>' +
+      '<figure>' + gorsel(n, true, n.title, 600, 450, 'lazy') + '<span class="hm-kaynak">' + esc(kaynakEtiketi(n)) + '</span></figure>' +
       '<span class="hm-ust-bilgi"><span class="hm-kat">' + esc(altli ? etiketYaz(n) : AD[k]) + '</span><span class="hm-format">' + esc(formatEtiketi(n)) + '</span><time class="hm-zaman" datetime="' + tamTarih(n) + '">' + esc(onceYaz(n)) + '</time></span>' +
       '<h3>' + esc(n.title) + '</h3></a>';
   }
   function satir(n, s) {
     return '<a class="hm-satir hm-gor" style="--s:' + (s || 0) + '" data-kat="' + n._kat + '" href="' + adres(n) + '">' +
-      '<img src="' + esc(kare(n)) + '" alt="' + esc(n.title) + '" loading="lazy" decoding="async" width="96" height="72">' +
+      gorsel(n, true, n.title, 96, 72, 'lazy') +
       '<span><h3>' + esc(n.title) + '</h3><time class="hm-zaman" datetime="' + tamTarih(n) + '">' + esc(onceYaz(n)) + '</time></span></a>';
   }
 
@@ -163,12 +195,12 @@
   // iki başlık üst üste biniyordu (10 Ekim, mobil). Yazısız "-foto" kare esas.
   function mansetKartBuyuk(n) {
     return '<a class="hm-manset-buyuk" data-kat="' + n._kat + '" href="' + adres(n) + '">' +
-      '<figure><img src="' + esc(kare(n)) + '" alt="' + esc(n.title) + '" width="1200" height="675" fetchpriority="high" decoding="async"><span class="hm-manset-etiket">' + esc(AD[n._kat]) + '</span><span class="hm-manset-karartma"></span><figcaption><small>' + esc(formatEtiketi(n)) + ' · ' + esc(onceYaz(n)) + '</small><h3>' + esc(n.title) + '</h3><p>' + esc(n.excerpt || '') + '</p></figcaption></figure></a>';
+      '<figure>' + gorsel(n, true, n.title, 1200, 675, null) + '<span class="hm-manset-etiket">' + esc(AD[n._kat]) + '</span><span class="hm-manset-karartma"></span><figcaption><small>' + esc(formatEtiketi(n)) + ' · ' + esc(onceYaz(n)) + '</small><h3>' + esc(n.title) + '</h3><p>' + esc(n.excerpt || '') + '</p></figcaption></figure></a>';
   }
 
   function mansetKartYan(n) {
     return '<a class="hm-manset-yan-kart" data-kat="' + n._kat + '" href="' + adres(n) + '">' +
-      '<figure><img src="' + esc(kare(n)) + '" alt="' + esc(n.title) + '" width="600" height="450" loading="lazy" decoding="async"></figure>' +
+      '<figure>' + gorsel(n, true, n.title, 600, 450, 'lazy') + '</figure>' +
       '<span><span class="hm-kat">' + esc(AD[n._kat]) + '</span><time class="hm-zaman" datetime="' + tamTarih(n) + '">' + esc(onceYaz(n)) + '</time><h3>' + esc(n.title) + '</h3></span></a>';
   }
 
@@ -195,14 +227,14 @@
     yer.innerHTML = '<div class="hm-mt"><div class="hm-mt-sahne">' +
       '<div class="hm-mt-slaytlar">' + slaytlar.map(function (n, i) {
         return '<a class="hm-mt-slayt' + (i ? '' : ' is-acik') + '" data-kat="' + n._kat + '" href="' + adres(n) + '"' + (i ? ' tabindex="-1" aria-hidden="true"' : '') + '>' +
-          '<img src="' + esc(kapak(n)) + '" alt="" width="1200" height="675" ' + (i ? 'loading="lazy"' : 'fetchpriority="high"') + ' decoding="async">' +
+          gorsel(n, false, '', 1200, 675, i ? 'lazy' : null) +
           '<span class="hm-gizli">' + esc(n.title) + '</span></a>';
       }).join('') + '</div>' +
       '<div class="hm-mt-numaralar" role="tablist" aria-label="Manşetler">' + slaytlar.map(function (n, i) {
         return '<button type="button" role="tab" class="hm-mt-no' + (i ? '' : ' is-acik') + '" aria-selected="' + (i ? 'false' : 'true') + '" aria-label="' + (i + 1) + '. manşet: ' + esc(n.title) + '" data-i="' + i + '">' + (i + 1) + '</button>';
       }).join('') + '</div></div>' +
       (yan.length ? '<div class="hm-mt-yan">' + yan.map(function (n) {
-        return '<a class="hm-mt-yan-kart" data-kat="' + n._kat + '" href="' + adres(n) + '"><img src="' + esc(kapak(n)) + '" alt="" width="1200" height="675" loading="lazy" decoding="async"><span class="hm-gizli">' + esc(n.title) + '</span></a>';
+        return '<a class="hm-mt-yan-kart" data-kat="' + n._kat + '" href="' + adres(n) + '">' + gorsel(n, false, '', 1200, 675, 'lazy') + '<span class="hm-gizli">' + esc(n.title) + '</span></a>';
       }).join('') + '</div>' : '') + '</div>';
     var kutu = yer.querySelector('.hm-mt'), aslar = kutu.querySelectorAll('.hm-mt-slayt'), nolar = kutu.querySelectorAll('.hm-mt-no');
     var etkin = 0, zamanlayici = 0, durdu = false;
@@ -280,7 +312,7 @@
   function ilcede(n, ilce) { return new RegExp('\\b' + ilce + '\\b').test(ilceMetni(n)); }
   function kategoriManset(n) {
     return '<article class="hm-kat-manset" data-konu="' + esc(konuYaz(n)) + '"><a href="' + adres(n) + '" data-kat="' + n._kat + '">' +
-      '<figure><img src="' + esc(kapak(n)) + '" alt="' + esc(n.title) + '" decoding="async" fetchpriority="high" width="1200" height="675"></figure>' +
+      '<figure>' + gorsel(n, false, n.title, 1200, 675, null) + '</figure>' +
       '<div class="hm-kat-manset-metin"><span class="hm-ust-bilgi"><span class="hm-kat">' + esc(etiketYaz(n)) + '</span><span class="hm-format">' + esc(kaynakEtiketi(n)) + '</span><time class="hm-zaman" datetime="' + tamTarih(n) + '">' + esc(onceYaz(n)) + '</time></span>' +
       '<h3>' + esc(n.title) + '</h3><p>' + esc(n.excerpt || '') + '</p></div></a></article>';
   }

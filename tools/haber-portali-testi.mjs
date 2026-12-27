@@ -103,9 +103,10 @@ const yolKalibi = betik.match(/location\.pathname\.match\((\/.*\/)\);/);
 assert.ok(yolKalibi, 'kategori yol kalıbı bulunamadı');
 assert.ok(eval(yolKalibi[1]).test('/haberler/spor/'), 'temiz kategori adresi eşleşmiyor');
 assert.ok(!/href="\/haberler\/\?kategori=' \+/.test(betik), 'blok bağlantısı eski ?kategori= biçiminde');
-assert.match(betik, /function kapak\(n\).*haber-kapak.*encodeURIComponent\(n\.slug\)/, "kapaksız kart önce kendi haberine ait üretilmiş kapağı kullanmalı");
-assert.doesNotMatch(betik, /function kapak\(n\) \{ return n\.cover_url \|\| '\/assets\/paylasim\/haberler\.webp'/, 'haber akışı başka habere ait genel görseli kullanmamalı');
-assert.match(betik, /if \(!kapak\(n\)\) return 'GÖRSEL KAYDI YOK'/, 'kapak dosyası eksikse nötr görsel etiketi kullanılmalı');
+assert.match(betik, /function kapak\(n\) \{ return kapakYoluDogrula\(n, n\.cover_url\); \}/, "ana kapak yalnız haberle eşleştiğinde kullanılmalı");
+assert.match(betik, /function kare\(n\) \{ return kapakYoluDogrula\(n, n\.cover_card_url\); \}/, "kart fotoğrafı yalnız Worker tarafından envanterde doğrulanan kare URL'den gelmeli");
+assert.doesNotMatch(betik, /haberler\.webp|GÖRSEL KAYDI YOK|Kapak bekliyor/, "haber akışı genel yer tutucu fotoğraf veya eski kapak uyarısı kullanmamalı");
+assert.match(betik, /ÖZGÜN EDİTORYAL GRAFİK/, "kare kapak bulunamadığında haber-özel BTMEDYA editoryal grafiği gösterilmeli");
 
 // 4) Kategori eşlemesi: betiğin kendi işleviyle, gerçek kategori yazımlarıyla.
 const kum = { document: { querySelector: () => null }, matchMedia: () => ({ matches: false }) };
@@ -187,7 +188,8 @@ const taxonomySource=readFileSync('src/kategori-sistemi.js','utf8');
 assert.match(taxonomySource,/maxAgeMs = 14 \* 24 \* 60 \* 60 \* 1000/,'shared category classifier must preserve the 14-day current-news window');
 assert.match(workerSource,/haberleriGuncellikteAyir/,'server category pages must use the shared current/archive classifier');
 assert.match(workerSource,/news:category-index:v1:last-good/,'category page D1 quota fallback must use a cached last-good index');
-assert.match(workerSource,/Kapak bekliyor · genel yer tutucu/,'category pages must label unverified generic covers');
+assert.match(workerSource,/const yedekGorsel=\(n,kompakt=false\)/,'category pages must render a story-specific branded editorial graphic when no verified cover exists');
+assert.doesNotMatch(workerSource,/Kapak bekliyor · genel yer tutucu|assets\/paylasim\/haberler\.webp/,'category pages must not expose a generic shared cover placeholder');
 
 // API hata/boş sonuç halinde manşet yer tutucuları kalıcı olmamalı; RSS ve arşiv erişilebilir kalmalı.
 assert.match(betik, /function akisYuklenemedi\(/, 'akış yedek fonksiyonu eksik');
