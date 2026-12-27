@@ -596,7 +596,7 @@ async function newsApi(request, env, url, ctx){
           slug:n.slug,
           title:n.title,
           excerpt:n.excerpt||'',
-          body:Array.isArray(n.body)?n.body.join('\\n\\n'):String(n.body||''),
+          body:Array.isArray(n.body)?n.body.join('\n\n'):String(n.body||''),
           category:n.category||'Haber',
           author:n.author||'BTMEDYA',
           cover_url:coverUrl,
