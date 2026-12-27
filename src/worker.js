@@ -476,7 +476,7 @@ async function newsApi(request, env, url, ctx){
         directSocial.summary=rows.reduce((a,x)=>{const k=x.provider+':'+x.workspace_id;a[k]=a[k]||{total:0,active:0};a[k].total++;if(x.status==='active')a[k].active++;return a;},{});
         directSocial.queue={queued:Number(jq?.queued||0),publishing:Number(jq?.publishing||0),published:Number(jq?.published||0),errors:Number(jq?.errors||0),next_at:jq?.next_at||null,last_published_at:jq?.last_published_at||null};
         try{
-          const son=await env.DB.prepare("SELECT title,last_error,updated_at FROM social_direct_jobs WHERE status='error' ORDER BY updated_at DESC LIMIT 3").all();
+          const son=await env.DB.prepare("SELECT title,last_error,updated_at FROM social_direct_jobs WHERE status='error' AND updated_at>=? ORDER BY updated_at DESC LIMIT 3").bind(new Date(Date.now()-86400000).toISOString()).all();
           directSocial.queue.last_errors=(son.results||[]).map(x=>({title:String(x.title||'').slice(0,100),error:String(x.last_error||'').slice(0,240),at:x.updated_at||null}));
         }catch{}
       }
