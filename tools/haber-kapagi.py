@@ -428,7 +428,8 @@ def bilgi_karti(h, cikti):
 
 
 KART_VURGU_DUR = {
-    "balikesir", "buyuksehir", "belediye", "belediyesi", "heyet", "heyeti",
+    "balikesir", "buyuksehir", "belediye", "belediyesi", "turkiye", "bilecik", "sogut",
+    "heyet", "heyeti",
     "proje", "projesi", "projesiyle", "projesinden", "ziyaret", "ziyareti",
     "etti", "edildi", "oldu", "olarak", "bir", "dort", "pilot",
     "belediyesinden", "biri", "uzman", "icin", "yilinda", "basarili",
