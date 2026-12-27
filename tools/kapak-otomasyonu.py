@@ -139,11 +139,18 @@ def main():
     yeni = []
     guncellenecek = []
     yeniden_uretilecek = []
+    kart_varyanti_eksik = []
     for h in haberler:
         slug = (h.get("slug") or "").strip()
         if not slug:
             continue
         if slug in mevcut:
+            # Fotoğrafsız editoryal kapakların -foto.webp kare sürümü eski
+            # planlarda bulunmayabilir. Eksikse yalnızca bu varlığı bir kez üret.
+            plan_kaydi = mevcut_kayit[slug]
+            kart_varyanti = os.path.join(KOK, "public", "assets", "haber-kapak", slug + "-foto.webp")
+            if not plan_kaydi.get("foto") and not plan_kaydi.get("temsili") and not os.path.isfile(kart_varyanti):
+                kart_varyanti_eksik.append(slug)
             # Eski planlarda spot yoksa canlı haber özetinden bir kez al.
             # force_regenerate açık olan kayıtlar için, lisans/kaynak verisini
             # değiştirmeden ayrı BTMEDYA editoryal grafik yeniden üretilir.
@@ -185,7 +192,7 @@ def main():
         mevcut.add(slug)
         yeni.append(slug)
 
-    hedefler = list(dict.fromkeys(yeni + guncellenecek + yeniden_uretilecek))
+    hedefler = list(dict.fromkeys(yeni + guncellenecek + yeniden_uretilecek + kart_varyanti_eksik))
     if not hedefler:
         print("Kapak planı güncel; yeni spot veya kapaksız haber yok.")
         return 0
@@ -193,11 +200,13 @@ def main():
     with open(PLAN, "w", encoding="utf-8") as f:
         json.dump(plan, f, ensure_ascii=False, indent=1)
         f.write("\n")
-    print(f"{len(yeni)} yeni plan girişi, {len(guncellenecek)} eski plan spot güncellemesi:")
+    print(f"{len(yeni)} yeni plan girişi, {len(guncellenecek)} eski plan spot güncellemesi, {len(kart_varyanti_eksik)} eksik kare varyantı:")
     for s in yeni:
         print("  +", s)
     for s in guncellenecek:
-        print("  ~", s)
+        print("  ~ spot:", s)
+    for s in kart_varyanti_eksik:
+        print("  ~ kare varyantı:", s)
 
     # Yenileme işareti yalnız bütün kapaklar başarılı üretildikten sonra silinir.
     # Üretim hatası halinde saatlik iş bir sonraki döngüde yeniden dener.
