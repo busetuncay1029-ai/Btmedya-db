@@ -46,7 +46,9 @@ cardVariantInventory.cardSlugs=new Set([news.slug]);
 const cardVariant=renderHomepageNewsCard(news,0,cardVariantInventory);
 assert.match(cardVariant,/tcdd-77-isci-alimi-foto\.webp/,"homepage must use a square cover only when it exists in the media inventory");
 const dateSuffixedCover=renderHomepageNewsCard(news,0);
-assert.match(dateSuffixedCover,/tcdd-77-isci-alimi-2026\.svg/,"date-suffixed generated cover remains attached to its story");
+assert.match(dateSuffixedCover,/ÖZGÜN EDİTORYAL GRAFİK/,"a composed headline cover is not used as a textless news-card photo when no square asset exists");
+const verifiedDateCover=renderHomepageNewsCard({...news,cover_url:"/assets/haber-kapak/tcdd-77-isci-alimi-2026.webp"},0,cardVariantInventory);
+assert.match(verifiedDateCover,/tcdd-77-isci-alimi-foto\.webp/,"date-suffixed main cover may use only its separately inventoried textless variant");
 
 // KV hot cache avoids repeated D1 reads; last-good data survives temporary D1 quota failures.
 const cache=new Map();
