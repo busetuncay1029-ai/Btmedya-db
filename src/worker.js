@@ -3008,11 +3008,17 @@ export default { async scheduled(controller, env, ctx){
     const guncelBolum=bolum.filter(x=>guncelSluglar.has(x.n.slug));
     const eskiBolum=bolum.filter(x=>arsivSluglar.has(x.n.slug));
     items=guncelBolum.filter(ilceEslesir).slice(0,30)
-      .map(x=>({...x.n,cover_url:kapakSec(x.n,kapaklar),_c:x.c}));
+      .map(x=>{
+        const coverUrl=kapakSec(x.n,kapaklar);
+        return {...x.n,cover_url:coverUrl,cover_card_url:kapakKareSec({...x.n,cover_url:coverUrl},kapaklar),_c:x.c};
+      });
     // Son 14 günde yeni yayın yoksa kategori boş bırakılmaz: eski haberler
     // açıkça ARŞİV etiketiyle listelenir, güncel haber gibi sunulmaz.
     const archiveItems=eskiBolum.filter(ilceEslesir).slice(0,8)
-      .map(x=>({...x.n,cover_url:kapakSec(x.n,kapaklar),_c:x.c,_arsiv:true}));
+      .map(x=>{
+        const coverUrl=kapakSec(x.n,kapaklar);
+        return {...x.n,cover_url:coverUrl,cover_card_url:kapakKareSec({...x.n,cover_url:coverUrl},kapaklar),_c:x.c,_arsiv:true};
+      });
 
     let coverMap={};
     try{
@@ -3021,23 +3027,31 @@ export default { async scheduled(controller, env, ctx){
     }catch{}
 
     const tarih=n=>n.published_at?new Date(n.published_at).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}):'';
-    const gorselEtiketi=n=>!n.cover_url?'Kapak bekliyor · genel yer tutucu':(coverMap[n.slug]==='gercek'?'Gerçek çekim':coverMap[n.slug]==='arsiv'?'Arşiv fotoğrafı':coverMap[n.slug]==='grafik'?'BTMEDYA grafik':coverMap[n.slug]==='harita'?'Harita':'Temsili görsel');
+    const gorselEtiketi=n=>!n.cover_card_url?'BTMEDYA özgün editoryal grafik':(coverMap[n.slug]==='gercek'?'Gerçek çekim':coverMap[n.slug]==='arsiv'?'Arşiv fotoğrafı':coverMap[n.slug]==='grafik'?'BTMEDYA grafik':coverMap[n.slug]==='harita'?'Harita':'Temsili görsel');
     // Kart etiketi: haberin kendi ana bölümü + alt konu (EKONOMİ · EMLAK).
     const etiket=n=>htmlKac(n._c.ad+(n._c.alt?' · '+n._c.alt:''));
     const konu=n=>n._c.ana===key?n._c.alt:n._c.ad;
-    const kare=img=>img.replace(/(\/assets\/haber-kapak\/[^/]+)\.webp$/,'$1-foto.webp');
+    const yedekGorsel=(n,kompakt=false)=>{
+      const baslik=String(n.title||'BTMEDYA Haber').slice(0,kompakt?42:110);
+      return '<div class="hm-kapak-yedegi" role="img" aria-label="'+htmlKac('BTMEDYA özgün editoryal grafik: '+baslik)+'" style="box-sizing:border-box;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;width:100%;height:100%;min-height:'+(kompakt?'72px':'150px')+';padding:'+(kompakt?'7px':'20px')+';overflow:hidden;color:#fff;background:linear-gradient(135deg,#101d2b 0%,#263f55 58%,#111827 100%)"><span style="font:700 9px Arial,sans-serif;letter-spacing:.12em;color:#9fdff0">BTMEDYA / '+htmlKac(String(n._c?.ad||'HABER').toLocaleUpperCase('tr-TR'))+'</span><b style="font:800 '+(kompakt?'9px':'clamp(15px,2vw,25px)')+' /1.08 Arial,sans-serif">'+htmlKac(baslik)+'</b><small style="font:700 8px Arial,sans-serif;letter-spacing:.1em;color:#ffcf54">ÖZGÜN EDİTORYAL GRAFİK</small></div>';
+    };
     const kartHtml=(n)=>{
-      const img=kare(n.cover_url || '/assets/paylasim/haberler.webp');
+      const img=n.cover_card_url
+        ? '<img src="'+htmlKac(n.cover_card_url)+'" alt="'+htmlKac(n.title)+'" loading="lazy" decoding="async" width="600" height="450">'
+        : yedekGorsel(n,true);
       return '<article class="hm-kat-sunucu-kart" data-konu="'+htmlKac(konu(n))+'">'+
         '<a class="hm-kart" data-kat="'+n._c.ana+'" href="/haberler/'+encodeURIComponent(n.slug)+'">'+
-        '<figure><img src="'+htmlKac(img)+'" alt="'+htmlKac(n.cover_url?n.title:'BTMEDYA genel haber yer tutucusu')+'" loading="lazy" decoding="async" width="600" height="450"><span class="hm-kaynak">'+htmlKac(gorselEtiketi(n))+'</span></figure>'+
+        '<figure>'+img+'<span class="hm-kaynak">'+htmlKac(gorselEtiketi(n))+'</span></figure>'+
         '<span class="hm-ust-bilgi"><span class="hm-kat">'+etiket(n)+'</span>'+(n._arsiv?'<span class="hm-format">ARŞİV</span>':'')+'<time class="hm-zaman" datetime="'+htmlKac(n.published_at||'')+'">'+htmlKac(tarih(n))+'</time></span>'+
         '<h3>'+htmlKac(n.title)+'</h3><p class="hm-kat-spot">'+htmlKac(n.excerpt||'')+'</p></a></article>';
     };
-    // Bölüm manşeti: en yeni haber geniş kartta, başlığı basılı tam kapakla.
+    // Bölüm manşeti: en yeni haber geniş kartta, yalnız doğrulanmış ana kapakla.
     const lider=items[0];
+    const liderGorsel=lider?.cover_url
+      ? '<img src="'+htmlKac(lider.cover_url)+'" alt="'+htmlKac(lider.title)+'" decoding="async" fetchpriority="high" width="1200" height="675">'
+      : (lider?yedekGorsel(lider):'');
     const manset=lider?'<article class="hm-kat-manset" data-konu="'+htmlKac(konu(lider))+'"><a href="/haberler/'+encodeURIComponent(lider.slug)+'" data-kat="'+lider._c.ana+'">'+
-      '<figure><img src="'+htmlKac(lider.cover_url || '/assets/paylasim/haberler.webp')+'" alt="'+htmlKac(lider.cover_url?lider.title:'BTMEDYA genel haber yer tutucusu')+'" decoding="async" fetchpriority="high" width="1200" height="675"></figure>'+
+      '<figure>'+liderGorsel+'</figure>'+
       '<div class="hm-kat-manset-metin"><span class="hm-ust-bilgi"><span class="hm-kat">'+etiket(lider)+'</span><span class="hm-format">'+htmlKac(gorselEtiketi(lider))+'</span><time class="hm-zaman" datetime="'+htmlKac(lider.published_at||'')+'">'+htmlKac(tarih(lider))+'</time></span>'+
       '<h3>'+htmlKac(lider.title)+'</h3><p>'+htmlKac(lider.excerpt||'')+'</p></div></a></article>':'';
     const cards=items.slice(1).map(kartHtml).join('');
