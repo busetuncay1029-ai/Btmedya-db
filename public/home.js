@@ -331,7 +331,7 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
     const card = (n, extra) => {
       const media = storyMedia(n);
       const visual = media
-        ? `<img src="${esc(media)}" alt="${esc(n.title || 'BTMEDYA haber görseli')}" loading="lazy" decoding="async">`
+        ? `<img src="${esc(media)}" alt="${esc(n.title || 'BTMEDYA haber görseli')}" loading="lazy" decoding="async" data-kapak-yedegi="1">`
         : '<div class="story-card-media-fallback bt-editorial-cover" role="img" aria-label="' + esc('BTMEDYA özgün editoryal grafik: ' + String(n.title || 'BTMEDYA Haber')) + '"><span>BTMEDYA / ' + esc(String(n.category || 'HABER').toLocaleUpperCase('tr-TR')) + '</span><b>' + esc(n.title || 'BTMEDYA Haber') + '</b><small>ÖZGÜN EDİTORYAL GRAFİK</small></div>';
       return `<article class="story-card ${extra}">
         ${visual}
@@ -339,6 +339,7 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
       </article>`;
     };
     root.innerHTML = card(main, 'story-card-main') + (side ? card(side, 'story-card-side') : '');
+    kapakYedegiKur(root);
   };
   /* Homepage media safety: video hatası kartı/görseli bozmasın; poster görünür kalsın. */
   document.querySelectorAll('.cinematic-video video').forEach(v=>{
@@ -441,12 +442,31 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
   const kapakYedegiKur = (kok) => {
     kok.querySelectorAll('img[data-kapak-yedegi]').forEach(img => {
       img.addEventListener('error', () => {
+        const title = String(img.alt || 'BTMEDYA Haber');
+        const story = img.closest('.story-card');
         const kutu = img.closest('.news-media');
-        if (!kutu) return;
-        const not = kutu.nextElementSibling;
-        if (not && not.classList.contains('reference-note')) not.remove();
-        kutu.classList.add('news-no-cover');
-        kutu.innerHTML = '<div class="news-archive-mark bt-editorial-cover" role="img" aria-label="' + esc('BTMEDYA özgün editoryal grafik: ' + String(img.alt || 'BTMEDYA Haber')) + '"><span>BTMEDYA / HABER</span><b>' + esc(img.alt || 'BTMEDYA Haber') + '</b><small>ÖZGÜN EDİTORYAL GRAFİK</small></div><div class="news-scrim"></div>';
+        const fallback = document.createElement('div');
+        fallback.className = 'news-archive-mark bt-editorial-cover';
+        fallback.setAttribute('role', 'img');
+        fallback.setAttribute('aria-label', 'BTMEDYA özgün editoryal grafik: ' + title);
+        const source = story?.querySelector('.story-card-copy small')?.textContent || 'HABER';
+        const category = document.createElement('span');
+        category.textContent = source.split('·')[0].trim().toLocaleUpperCase('tr-TR');
+        const heading = document.createElement('b');
+        heading.textContent = title;
+        const label = document.createElement('small');
+        label.textContent = 'ÖZGÜN EDİTORYAL GRAFİK';
+        fallback.append(category, heading, label);
+        if (kutu) {
+          const not = kutu.nextElementSibling;
+          if (not && not.classList.contains('reference-note')) not.remove();
+          kutu.classList.add('news-no-cover');
+          kutu.innerHTML = '';
+          kutu.append(fallback, Object.assign(document.createElement('div'), {className:'news-scrim'}));
+        } else if (story) {
+          img.replaceWith(fallback);
+          fallback.classList.add('story-card-media-fallback');
+        }
       }, {once:true});
     });
   };
