@@ -23,9 +23,15 @@ assert.equal(items[2].cover_url, "", "missing cover must not retain an old or ge
 
 const worker = readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
 const liveFeed = readFileSync(new URL("../public/haberler-akisi.js", import.meta.url), "utf8");
-assert.match(liveFeed, /function kapak\(n\).*haber-kapak.*encodeURIComponent\(n\.slug\)/, "live feed must prefer a story-specific generated cover over a generic image");
-assert.doesNotMatch(liveFeed, /function kapak\(n\) \{ return n\.cover_url \|\| '\/assets\/paylasim\/haberler\.webp'/, "live feed must not reuse a generic share placeholder");
-assert.match(liveFeed, /GÖRSEL KAYDI YOK/, "missing image files must degrade to a neutral editorial placeholder");
+assert.match(liveFeed, /function kapak\(n\) \{ return kapakYoluDogrula\(n, n\.cover_url\); \}/, "live feed must validate story cover URLs instead of guessing a default");
+assert.match(liveFeed, /function kare\(n\) \{ return kapakYoluDogrula\(n, n\.cover_card_url\); \}/, "square cards must only use the inventory-verified API field");
+assert.doesNotMatch(liveFeed, /haberler\.webp|GÖRSEL KAYDI YOK|Kapak bekliyor/, "live feed must not use shared cover placeholders");
+assert.match(liveFeed, /ÖZGÜN EDİTORYAL GRAFİK/, "missing photos must render a branded story-specific editorial graphic");
 assert.match(worker, /const items=await cachedNewsWithCovers\(hot\.items\)/, "both KV hot-cache paths must re-enrich covers");
 assert.match(worker, /const snapshotItems=await cachedNewsWithCovers\(publishedSnapshot\.items\)/, "last-good snapshot must use the same cover enrichment");
+assert.match(worker, /cover_card_url:kapakKareSec\(n,inventory\)/, "cached news responses must expose verified textless cover variants");
+assert.match(worker, /v\.cardSlugs=new Set\(\)/, "worker must inventory actual -foto.webp files before using them");
+assert.match(worker, /const yedekGorsel=\(n,kompakt=false\)/, "server-rendered category cards must have a story-specific visual fallback");
+assert.match(worker, /cover_card_url:kapakKareSec/, "D1 and static news items must include the verified card image URL");
+assert.doesNotMatch(worker, /haberler\.webp|Kapak bekliyor · genel yer tutucu|genel haber yer tutucusu/, "server-rendered category pages must not reuse generic placeholders");
 console.log("NEWS_FEED_COVER_CACHE_ENRICHMENT_TESTS_OK");
