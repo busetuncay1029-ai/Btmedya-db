@@ -18,6 +18,32 @@ import { join } from 'node:path';
 const bulgular = [];
 const worker = readFileSync('src/worker.js', 'utf8');
 
+/* 4e) Haber kartı görselleri doğrulanmış dosya envanterinden gelmeli.
+   Genel haberler.webp veya tahmin edilmiş -foto.webp adresleri başka haberin
+   görselini göstermesin; eksik karede haber-özel BTMEDYA grafiği kullanılsın. */
+{
+  const akis = readFileSync('public/haberler-akisi.js', 'utf8');
+  const home = readFileSync('public/home.js', 'utf8');
+  const liveHome = readFileSync('src/homepage-live-content.js', 'utf8');
+  const kapakOto = readFileSync('tools/kapak-otomasyonu.py', 'utf8');
+  if (/haberler\.webp/.test(akis)) bulgular.push('public/haberler-akisi.js genel haberler.webp görselini tekrar kullanıyor.');
+  if (!worker.includes('cardSlugs') || !worker.includes('cover_card_url')) {
+    bulgular.push('src/worker.js doğrulanmış -foto.webp kare varyantını API üzerinden iletmiyor.');
+  }
+  if (!kapakOto.includes('not os.path.isfile(kapak_dosyasi)') || !kapakOto.includes('not os.path.isfile(kart_varyanti)')) {
+    bulgular.push('tools/kapak-otomasyonu.py mevcut planlarda eksik ana/kare kapağı onarmıyor.');
+  }
+  for (const [ad, kod] of [['public/home.js', home], ['src/homepage-live-content.js', liveHome], ['public/haberler-akisi.js', akis]]) {
+    if (/KAPAK BEKL[Iİ]YOR|GÖRSEL KAYDI BEKLENİYOR|GÖRSEL KAYDI YOK/.test(kod)) {
+      bulgular.push(`${ad} tamamlanmamış kapak yer tutucusu gösteriyor; haber-özel editoryal grafik kullanılmalı.`);
+    }
+    if (!kod.includes('ÖZGÜN EDİTORYAL GRAFİK')) {
+      bulgular.push(`${ad} kapaksız haber için BTMEDYA editoryal grafik yedeği taşımıyor.`);
+    }
+  }
+}
+
+
 /* 1) Medya kasasinin kaynagi dosya sistemi olmali.
       Elle yazili dizi geri gelirse depoya konan dosya sitede gorunmez. */
 if (/const\s+STATIC_REAL_MEDIA\s*=/.test(worker)) {
