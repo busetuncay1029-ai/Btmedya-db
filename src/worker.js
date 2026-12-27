@@ -2085,8 +2085,10 @@ function kapakKareSec(n,kapaklar){
   if(!ana) return '';
   const slug=String(n.slug||'').toLowerCase();
   const path=ana.replace(/^https?:\/\/btmedya\.com\.tr/i,'').split(/[?#]/)[0];
-  if(/^\/assets\/haber-kapak\//i.test(path) && kapaklar?.cardSlugs?.has(slug)){
-    return '/assets/haber-kapak/'+encodeURIComponent(slug)+'-foto.webp';
+  if(/^\/assets\/haber-kapak\//i.test(path)){
+    return kapaklar?.cardSlugs?.has(slug)
+      ? '/assets/haber-kapak/'+encodeURIComponent(slug)+'-foto.webp'
+      : '';
   }
   return ana;
 }
