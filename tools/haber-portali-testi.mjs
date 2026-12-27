@@ -103,8 +103,9 @@ const yolKalibi = betik.match(/location\.pathname\.match\((\/.*\/)\);/);
 assert.ok(yolKalibi, 'kategori yol kalıbı bulunamadı');
 assert.ok(eval(yolKalibi[1]).test('/haberler/spor/'), 'temiz kategori adresi eşleşmiyor');
 assert.ok(!/href="\/haberler\/\?kategori=' \+/.test(betik), 'blok bağlantısı eski ?kategori= biçiminde');
-assert.match(betik, /function kapak\(n\) \{ return n\.cover_url \|\| '\/assets\/paylasim\/haberler\.webp'; \}/, 'kapaksız kart boş src yerine genel yer tutucu kullanmalı');
-assert.match(betik, /if \(!n\.cover_url\) return 'Kapak bekliyor/, 'yer tutucu görsel gerçek haber fotoğrafı gibi etiketlenmemeli');
+assert.match(betik, /function kapak\(n\).*haber-kapak.*encodeURIComponent\(n\.slug\)/, "kapaksız kart önce kendi haberine ait üretilmiş kapağı kullanmalı");
+assert.doesNotMatch(betik, /function kapak\(n\) \{ return n\.cover_url \|\| '\/assets\/paylasim\/haberler\.webp'/, 'haber akışı başka habere ait genel görseli kullanmamalı');
+assert.match(betik, /if \(!kapak\(n\)\) return 'GÖRSEL KAYDI YOK'/, 'kapak dosyası eksikse nötr görsel etiketi kullanılmalı');
 
 // 4) Kategori eşlemesi: betiğin kendi işleviyle, gerçek kategori yazımlarıyla.
 const kum = { document: { querySelector: () => null }, matchMedia: () => ({ matches: false }) };

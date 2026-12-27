@@ -3,6 +3,7 @@ import { BtmedyaWorkflow } from "./btmedya-workflow.js";
 import { WorkflowStatusDO } from "./workflow-status-do.js";
 import { renderNewsPage } from "./news-page.js";
 import { renderLiveHomepage } from "./homepage-live-content.js";
+import { enrichNewsCoverItems } from "./news-cover-enrichment.js";
 import { icerikStudyosuApi } from "./icerik-studyosu.js";
 import { socialProviderStatus, metricoolConnectedNetworks } from "./social-platforms.js";
 import { ensureContentTaxonomy, normalizeContentTaxonomy, saveContentTaxonomy } from "./content-taxonomy.js";
@@ -504,15 +505,22 @@ async function newsApi(request, env, url, ctx){
     const liveHotKey='news:live-feed:v2';
     const archiveHotKey='news:archive-feed:v2:'+(compact?'compact':'full');
     let lastGood=null,archiveLastGood=null;
+    const cachedNewsWithCovers=async(items)=>{
+      let inventory=new Map();
+      try{inventory=await uretilmisKapaklar(env)||new Map();}catch(e){console.warn('[news] cached feed cover inventory unavailable:',e?.message||e);}
+      let coverText={};
+      try{coverText=await kapakMetinleriOku(env)||{};}catch(e){console.warn('[news] cached feed cover text unavailable:',e?.message||e);}
+      return enrichNewsCoverItems(items,inventory,kapakSec,coverText);
+    };
     if(env.KV){
       try{
         if(liveOnly){
           const hot=await env.KV.get(liveHotKey,'json');
-          if(hot&&Array.isArray(hot.items)) return listeJson({ok:true,source:'kv',items:hot.items.slice(0,liveLimit)});
+          if(hot&&Array.isArray(hot.items)){const items=await cachedNewsWithCovers(hot.items);return listeJson({ok:true,source:'kv',items:items.slice(0,liveLimit)});}
           lastGood=await env.KV.get('news:live-feed:v1:last-good','json');
         }else{
           const hot=await env.KV.get(archiveHotKey,'json');
-          if(hot&&Array.isArray(hot.items)) return listeJson({ok:true,source:hot.source||'kv',cache:'kv',items:hot.items.slice(0,limit)});
+          if(hot&&Array.isArray(hot.items)){const items=await cachedNewsWithCovers(hot.items);return listeJson({ok:true,source:hot.source||'kv',cache:'kv',items:items.slice(0,limit)});}
           archiveLastGood=await env.KV.get('news:archive-feed:v1:last-good:'+(compact?'compact':'full'),'json');
         }
       }catch(e){console.warn('[news] feed KV read failed:',e?.message||e);}
@@ -521,15 +529,7 @@ async function newsApi(request, env, url, ctx){
     // This keeps the site readable after D1's free daily row-read budget is exhausted.
     const publishedSnapshot=await readPublishedNewsSnapshot(env);
     if(publishedSnapshot&&Array.isArray(publishedSnapshot.items)&&publishedSnapshot.items.length){
-      let snapshotCovers=new Map();
-      try{snapshotCovers=await uretilmisKapaklar(env)||new Map();}catch(e){console.warn('[news] snapshot cover inventory unavailable:',e?.message||e);}
-      let snapshotCoverText={};
-      try{snapshotCoverText=await kapakMetinleriOku(env)||{};}catch(e){console.warn('[news] snapshot cover text unavailable:',e?.message||e);}
-      const snapshotItems=publishedSnapshot.items.map(n=>{
-        const coverUrl=kapakSec(n,snapshotCovers),coverKind=snapshotCovers.get(n.slug)||'';
-        const coverCredit=coverKind==='grafik'&&coverUrl?'BTMEDYA özgün editoryal grafik · gerçek fotoğraf değildir':n.cover_credit||n.archive_note||'';
-        return {...n,cover_url:coverUrl||n.cover_url||'',kapak_turu:coverKind,cover_credit:coverCredit,...(snapshotCoverText[n.slug]?{kapak_metni:snapshotCoverText[n.slug]}:{})};
-      });
+      const snapshotItems=await cachedNewsWithCovers(publishedSnapshot.items);
       const responseItems=snapshotItems.slice(0,liveOnly?liveLimit:limit);
       const cacheValue=JSON.stringify({source:'kv-snapshot',items:snapshotItems,cached_at:new Date().toISOString()});
       if(env.KV){
