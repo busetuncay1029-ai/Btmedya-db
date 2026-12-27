@@ -25,6 +25,9 @@ KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _spec = importlib.util.spec_from_file_location("kapak", os.path.join(KOK, "tools", "haber-kapagi.py"))
 kapak = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(kapak)
+_s2 = importlib.util.spec_from_file_location("sosyal_stilleri", os.path.join(KOK, "tools", "sosyal-stilleri.py"))
+stiller = importlib.util.module_from_spec(_s2)
+_s2.loader.exec_module(stiller)
 
 W, H = 1080, 1350
 GORSEL_H = 820                 # ustteki gorsel alani
@@ -195,8 +198,14 @@ if __name__ == "__main__":
         # ornekleri). Manset kaynagi cozulemeyen kayit eski karta duser.
         kaynak = kapak.manset_kaynagi(h, kareler)
         cikti = os.path.join(hedef, h["slug"] + ".jpg")
-        boyut = (kapak.manset_sosyal(h, cikti, **kaynak) if kaynak is not None
-                 else kart(h, turler.get(h["slug"], "ai"), cikti, spot))
+        tur = turler.get(h["slug"], "ai")
+        stil = stiller.stil_sec({**h, "spot": h.get("spot") or spot}, tur, kaynak is not None)
+        if stil == "manset" and kaynak is not None:
+            boyut = kapak.manset_sosyal(h, cikti, **kaynak)
+        elif stil == "manset" or stil == "grafik":
+            boyut = kart(h, tur, cikti, spot)
+        else:
+            boyut = stiller.ciz(stil, h, cikti, spot, tur)
         n += 1
-        print(f"  {h['slug'][:56]:58} {boyut/1024:>5.0f} KB")
+        print(f"  {h['slug'][:56]:58} {boyut/1024:>5.0f} KB  [{stil}]")
     print(f"\n  {n} sosyal kart uretildi -> public/assets/sosyal-kart/")

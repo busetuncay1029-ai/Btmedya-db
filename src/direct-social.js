@@ -586,7 +586,7 @@ async function sonrakiDogruYuva(env, simdi=Date.now()){
 
 export async function queueAutopilotSocial(env,{
   title="",body="",mediaKey="",sourceSlug="",networks=[],
-  workspace_type="agency",workspace_id="btmedya-haber",targetConnections=[]
+  workspace_type="agency",workspace_id="btmedya",targetConnections=[]
 }={}){
   if(!env.DB) return {ok:false,connected:false,queued:0,reason:"D1 bağlantısı yok"};
   await ensureNewsSourcePublicationSchema(env);

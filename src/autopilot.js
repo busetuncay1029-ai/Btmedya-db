@@ -613,8 +613,8 @@ async function createSocialDraft(env,news,media,policy,runId){
       // dışındaki BThaber/kişisel bağlantılar bu otomatik haber hattına dahil edilmez.
       workspace_type:"agency",
       targetConnections:[
-        {provider:"facebook",external_id:"1485951311258323",workspace_id:"btmedya-haber"},
-        {provider:"instagram",external_id:"17841472055154668",workspace_id:"btmedya-haber"}
+        {provider:"facebook",external_id:"1485951311258323",workspace_id:"btmedya"},
+        {provider:"instagram",external_id:"17841472055154668",workspace_id:"btmedya"}
       ]
     }).catch(e=>({ok:false,connected:false,queued:0,reason:String(e?.message||e).slice(0,300)}));
     if(direct?.created&&direct.queued){

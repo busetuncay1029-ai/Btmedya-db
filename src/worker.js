@@ -463,12 +463,25 @@ async function newsApi(request, env, url, ctx){
       archiveSyncBackoffUntil:archiveSync>nowMs?new Date(archiveSync).toISOString():null,
       snapshotOverlayBackoffUntil:overlayRetry>nowMs?new Date(overlayRetry).toISOString():null
     };
+    // Direct Social durumu: Metricool aboneliği olmadan haber paylaşımının
+    // nerede durduğunu panel girişi olmadan da görebilmek için yalnız sayım
+    // ve hedef bilgisi (token, ad, erişim bilgisi yok).
+    let directSocial={publisher:String(env.BTMEDYA_SOCIAL_PUBLISHER||'direct'),connections:[],queue:{queued:0,publishing:0,published:0,errors:0,next_at:null}};
+    try{
+      if(env.DB){
+        const c=await env.DB.prepare("SELECT provider,workspace_type,workspace_id,COUNT(*) AS total,SUM(CASE WHEN status='active' THEN 1 ELSE 0 END) AS active FROM social_direct_connections GROUP BY provider,workspace_type,workspace_id ORDER BY provider,workspace_id").all();
+        const jq=await env.DB.prepare("SELECT SUM(CASE WHEN status='queued' THEN 1 ELSE 0 END) AS queued,SUM(CASE WHEN status='publishing' THEN 1 ELSE 0 END) AS publishing,SUM(CASE WHEN status='published' THEN 1 ELSE 0 END) AS published,SUM(CASE WHEN status='error' THEN 1 ELSE 0 END) AS errors,MIN(CASE WHEN status='queued' THEN scheduled_at END) AS next_at FROM social_direct_jobs").first().catch(()=>null);
+        directSocial.connections=(c.results||[]).map(x=>({provider:x.provider,workspace_type:x.workspace_type,workspace_id:x.workspace_id,total:Number(x.total||0),active:Number(x.active||0)}));
+        directSocial.queue={queued:Number(jq?.queued||0),publishing:Number(jq?.publishing||0),published:Number(jq?.published||0),errors:Number(jq?.errors||0),next_at:jq?.next_at||null};
+      }
+    }catch(e){directSocial.error=String(e?.message||e).slice(0,120);}
     return json({
       ok:true,service:'btmedya',cms:!!env.DB,r2:!!env.MEDIA,
       mediaSchema,
       r2Objects:!!r2Probe?.objects?.length,
       r2MediaObjects:mediaCount(r2Probe),
       admin:!!env.ADMIN_PASSWORD_SECRET && !!env.ADMIN_SESSION_SECRET_SECRET,mail:!!env.RESEND_API_KEY,
+      directSocial,
       otomasyon,
       // Dagitim bekcisi (.github/workflows/dagitim-bekcisi.yml) bu zamani
       // commit zamaniyla karsilastirir: derleme sessizce duserse canli
@@ -2245,10 +2258,10 @@ async function autoPrepareSocialDrafts(env, limit=3){
           // Haber yayınları yalnızca BThaber editoryal hesaplarına gider.
           // BTMEDYA kurumsal sayfası ve Buse Tuncay kişisel profilleri ayrı kalır.
           workspace_type:"agency",
-          workspace_id:"btmedya-haber",
+          workspace_id:"btmedya",
           targetConnections:[
-            {provider:"facebook",external_id:"1485951311258323",workspace_id:"btmedya-haber"},
-            {provider:"instagram",external_id:"17841472055154668",workspace_id:"btmedya-haber"}
+            {provider:"facebook",external_id:"1485951311258323",workspace_id:"btmedya"},
+            {provider:"instagram",external_id:"17841472055154668",workspace_id:"btmedya"}
           ]
         });
         if(native.queued>0 || native.duplicate){

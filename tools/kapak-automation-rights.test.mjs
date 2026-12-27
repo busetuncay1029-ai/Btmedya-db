@@ -28,3 +28,12 @@ assert.match(renderer,/deger_raw, etiket_raw = kare_vurgusu\(h\)/,"square covers
 assert.match(generator,/KARE_VARYANT_SURUMU = 2/,"square-card design updates must have an explicit version");
 assert.match(generator,/str\(plan_kaydi\.get\("kare_varyant_surumu"\) or ""\) != str\(KARE_VARYANT_SURUMU\)/,"existing generic squares must be regenerated once after the design version changes");
 console.log("COVER_STORY_SPECIFIC_SQUARE_GUARD_OK");
+
+const stiller=readFileSync(new URL("./sosyal-stilleri.py",import.meta.url),"utf8");
+assert.match(stiller,/SOSYAL_STILLER = \("manset", "flas", "soru", "veri", "grafik"\)/,"social card style set must be explicit");
+assert.match(stiller,/def stil_sec\(/,"every post must get a deterministic per-text style selection");
+assert.match(socialCard,/stiller\.stil_sec/,"social card generator must route through the style engine");
+assert.match(stiller,/def flas_karti\(/,"flash-news style must exist");
+assert.match(stiller,/def soru_karti\(/,"question style must exist");
+assert.match(stiller,/def veri_karti\(/,"data/list style must exist");
+console.log("SOCIAL_CARD_STYLE_ENGINE_OK");
