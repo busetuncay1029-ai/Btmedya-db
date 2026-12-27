@@ -98,9 +98,8 @@ def grafik_panel(im, renk):
         fill=(*renk, 105),
         width=3,
     )
-    im_rgba = im.convert("RGBA")
-    im_rgba = Image.alpha_composite(im_rgba, katman)
-    im.paste(im_rgba.convert("RGB"))
+    panel = im.crop((0, 0, W, GORSEL_H)).convert("RGBA")
+    im.paste(Image.alpha_composite(panel, katman).convert("RGB"), (0, 0))
 
 def kart(h, tur, cikti, spot=""):
     im = Image.new("RGB", (W, H), ZEMIN)
