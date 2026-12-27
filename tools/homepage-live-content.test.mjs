@@ -39,6 +39,10 @@ const wrongCoverCard=renderHomepageNewsCard({...news,cover_url:"/assets/haber-ka
 assert.match(wrongCoverCard,/ÖZGÜN EDİTORYAL GRAFİK/,"homepage must not show a cover whose filename belongs to another story");
 const missingCoverCard=renderHomepageNewsCard({...news,cover_url:""});
 assert.match(missingCoverCard,/ÖZGÜN EDİTORYAL GRAFİK/,"a story without an image must use its own editorial graphic fallback");
+const missingStoryCards=renderHomepageStoryCards([{...news,cover_url:""}]);
+assert.match(missingStoryCards,/ÖZGÜN EDİTORYAL GRAFİK/,"story cards without photos must render a branded per-story graphic");
+assert.match(missingStoryCards,/TCDD 77 işçi alacak/,"story-card fallback must preserve the story headline");
+assert.doesNotMatch(missingStoryCards,/GÖRSEL KAYDI BEKLENİYOR/,"story cards must not show an unresolved cover placeholder");
 const cardVariantInventory=new Map([[news.slug,"grafik"]]);
 cardVariantInventory.assetExtensions=new Map([[news.slug,"webp"]]);
 cardVariantInventory.assetSlugs=new Set([news.slug]);
