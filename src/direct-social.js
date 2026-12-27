@@ -207,7 +207,10 @@ function metaRedirect(env,request){
 }
 export function validWorkspaceType(x){return x==="agency"||x==="client";}
 export async function workspaceExists(env,type,id){
-  if(type==="agency")return id==="btmedya";
+  // Haber otomasyonu BThaber editoryal hesaplarını ayrı çalışma alanında
+  // (agency/btmedya-haber) tutar; BTMEDYA kurumsal alanı agency/btmedya'dır.
+  // Meta OAuth bağlantısı ve token yenileme iki ajans alanında da açılmalı.
+  if(type==="agency")return id==="btmedya"||id==="btmedya-haber";
   return Boolean(env.DB && await env.DB.prepare("SELECT id FROM client_workspaces WHERE id=? AND status='active'").bind(id).first().catch(()=>null));
 }
 
@@ -586,7 +589,7 @@ async function sonrakiDogruYuva(env, simdi=Date.now()){
 
 export async function queueAutopilotSocial(env,{
   title="",body="",mediaKey="",sourceSlug="",networks=[],
-  workspace_type="agency",workspace_id="btmedya",targetConnections=[]
+  workspace_type="agency",workspace_id="btmedya-haber",targetConnections=[]
 }={}){
   if(!env.DB) return {ok:false,connected:false,queued:0,reason:"D1 bağlantısı yok"};
   await ensureNewsSourcePublicationSchema(env);

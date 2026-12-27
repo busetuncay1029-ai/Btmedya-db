@@ -475,6 +475,10 @@ async function newsApi(request, env, url, ctx){
         directSocial.connections=rows.map(x=>({provider:x.provider,workspace_type:x.workspace_type,workspace_id:x.workspace_id,external_id:x.external_id||'',account_name:x.account_name||'',status:x.status||'',last_error:String(x.last_error||'').slice(0,160)}));
         directSocial.summary=rows.reduce((a,x)=>{const k=x.provider+':'+x.workspace_id;a[k]=a[k]||{total:0,active:0};a[k].total++;if(x.status==='active')a[k].active++;return a;},{});
         directSocial.queue={queued:Number(jq?.queued||0),publishing:Number(jq?.publishing||0),published:Number(jq?.published||0),errors:Number(jq?.errors||0),next_at:jq?.next_at||null};
+        try{
+          const son=await env.DB.prepare("SELECT title,last_error,updated_at FROM social_direct_jobs WHERE status='error' ORDER BY updated_at DESC LIMIT 3").all();
+          directSocial.queue.last_errors=(son.results||[]).map(x=>({title:String(x.title||'').slice(0,100),error:String(x.last_error||'').slice(0,240),at:x.updated_at||null}));
+        }catch{}
       }
     }catch(e){directSocial.error=String(e?.message||e).slice(0,120);}
     return json({
@@ -2260,10 +2264,10 @@ async function autoPrepareSocialDrafts(env, limit=3){
           // Haber yayınları yalnızca BThaber editoryal hesaplarına gider.
           // BTMEDYA kurumsal sayfası ve Buse Tuncay kişisel profilleri ayrı kalır.
           workspace_type:"agency",
-          workspace_id:"btmedya",
+          workspace_id:"btmedya-haber",
           targetConnections:[
-            {provider:"facebook",external_id:"1485951311258323",workspace_id:"btmedya"},
-            {provider:"instagram",external_id:"17841472055154668",workspace_id:"btmedya"}
+            {provider:"facebook",external_id:"1485951311258323",workspace_id:"btmedya-haber"},
+            {provider:"instagram",external_id:"17841472055154668",workspace_id:"btmedya-haber"}
           ]
         });
         if(native.queued>0 || native.duplicate){

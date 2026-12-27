@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { buildDirectSocialTargetFilter } from "../src/direct-social.js";
+import { buildDirectSocialTargetFilter, workspaceExists } from "../src/direct-social.js";
 
 const targets=[
   {provider:"facebook",external_id:"575215109000565",workspace_id:"btmedya"},
@@ -15,4 +15,7 @@ assert.deepEqual(filter.params,[
 ]);
 assert.equal(buildDirectSocialTargetFilter([]).sql,"");
 assert.deepEqual(buildDirectSocialTargetFilter([]).params,[]);
+assert.equal(await workspaceExists({},"agency","btmedya"),true,"BTMEDYA corporate workspace may connect Meta");
+assert.equal(await workspaceExists({},"agency","btmedya-haber"),true,"BThaber news workspace may connect Meta");
+assert.equal(await workspaceExists({},"agency","buse-tuncay"),false,"personal workspace cannot be used through agency OAuth");
 console.log("DIRECT_SOCIAL_BTMEDYA_TARGET_FILTER_TESTS_OK");
