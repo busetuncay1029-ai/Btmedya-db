@@ -63,19 +63,63 @@ def gorsel(slug):
     return None
 
 
+
+def grafik_panel(im, renk):
+    """Fotoğrafsız BTMEDYA grafik haberleri için 4:5 kartın görsel alanını
+    özgün vektör dokusuyla doldurur. 16:9 manşet kapağını kırpıp başlığı
+    kesmez; gerçek fotoğraf veya haber dışı görsel de eklemez."""
+    katman = Image.new("RGBA", (W, GORSEL_H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(katman)
+
+    # İnce veri ızgarası: metinsiz ve düşük kontrastlı, dikkat dağıtmaz.
+    for x in range(36, W, 48):
+        d.line([(x, 0), (x, GORSEL_H)], fill=(106, 126, 150, 18), width=1)
+    for y in range(28, GORSEL_H, 48):
+        d.line([(0, y), (W, y)], fill=(106, 126, 150, 18), width=1)
+
+    # Sağ tarafta katmanlı daireler ve köşeli formlar; kategori renginden
+    # türetilir, haber metnine yeni bilgi veya sayı eklemez.
+    cx, cy = int(W * 0.72), int(GORSEL_H * 0.48)
+    for i, radius in enumerate((310, 255, 200, 145, 90)):
+        alpha = 25 + i * 7
+        d.ellipse(
+            [cx - radius, cy - radius, cx + radius, cy + radius],
+            outline=(*renk, alpha),
+            width=3 if i < 3 else 2,
+        )
+    d.polygon(
+        [(0, GORSEL_H - 150), (0, GORSEL_H), (360, GORSEL_H),
+         (510, GORSEL_H - 54), (260, GORSEL_H - 54)],
+        fill=(*renk, 22),
+    )
+    d.line(
+        [(KEN, GORSEL_H - 84), (int(W * 0.58), GORSEL_H - 84),
+         (int(W * 0.72), GORSEL_H - 210), (W - KEN, GORSEL_H - 210)],
+        fill=(*renk, 105),
+        width=3,
+    )
+    im_rgba = im.convert("RGBA")
+    im_rgba = Image.alpha_composite(im_rgba, katman)
+    im.paste(im_rgba.convert("RGB"))
+
 def kart(h, tur, cikti, spot=""):
     im = Image.new("RGB", (W, H), ZEMIN)
     renk = kapak.kategori_rengi(h["kategori"])
-    yol = gorsel(h["slug"])
-    if yol:
-        g = Image.open(yol).convert("RGB")
-        if g.width == g.height:
-            g = g.resize((W, W), Image.LANCZOS).crop((0, KIRP_UST, W, KIRP_UST + GORSEL_H))
-        else:
-            g = kapak.kapla(g, W, GORSEL_H, 0.40)
-        # Gorselin alti panele yumusak gecsin; baslik ayri zeminde okunur.
-        g = kapak.alt_gecis(g, 0.78, 255)
-        im.paste(g, (0, 0))
+    if tur == "grafik":
+        # Fotoğrafsız BTMEDYA grafik: kapak manşetini üst panelde kırpıp
+        # ikinci kez göstermeyiz; başlık aşağıdaki kart alanında tam okunur.
+        grafik_panel(im, renk)
+    else:
+        yol = gorsel(h["slug"])
+        if yol:
+            g = Image.open(yol).convert("RGB")
+            if g.width == g.height:
+                g = g.resize((W, W), Image.LANCZOS).crop((0, KIRP_UST, W, KIRP_UST + GORSEL_H))
+            else:
+                g = kapak.kapla(g, W, GORSEL_H, 0.40)
+            # Gorselin alti panele yumusak gecsin; baslik ayri zeminde okunur.
+            g = kapak.alt_gecis(g, 0.78, 255)
+            im.paste(g, (0, 0))
     d = ImageDraw.Draw(im)
 
     # Logo: acik fotograflarda da okunsun diye koyu yari saydam zeminde.
