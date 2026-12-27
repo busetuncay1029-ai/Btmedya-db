@@ -243,17 +243,33 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
     return Number.isNaN(d.getTime()) ? t : d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Istanbul' });
   };
   const dateText = item => tarihOku(item.original_date) || (item.published_at ? tarihOku(item.published_at) : '');
-  /* Kapak kurali haber detay sayfasiyla ayni olmali (src/news-page.js:57).
-     Haberlerin cogunda cover_url bos ama kapak gorseli
-     /assets/haber-kapak/<slug>.webp olarak zaten depoda duruyor; slug'dan
-     turetmezsek 27 gercek kapak hic kullanilmaz ve kart "KAPAK BEKLIYOR"
-     kutusunda kalir. */
-  const kapakYolu = n => n.cover_url || (n.slug ? '/assets/haber-kapak/' + encodeURIComponent(n.slug) + '.webp' : '');
-  /* Haber kapaginin metinsiz kart varyanti. Uretici her kapagin yaninda
-     bir de "-foto" dosyasi biraktigi icin yol turetmek yeterli. */
-  const kartGorseli = (yol) => String(yol || '').replace(/(\/assets\/haber-kapak\/[^/]+)\.webp$/, '$1-foto.webp');
+  /* Kapak URL'leri Worker tarafinda medya envanteriyle dogrulanir.
+     Tarayici dosya adi tahmin etmez; kare varyant yalniz API'nin bildirdigi
+     cover_card_url alanindan kullanilir. */
+  const kapakGecerli = (n, aday) => {
+    const url = String(aday || '').trim();
+    if (!url) return '';
+    const path = url.replace(/^https?:\/\/btmedya\.com\.tr/i, '').split(/[?#]/)[0];
+    if (/^\/assets\/(?:kategori-kapak|paylasim)\//i.test(path)) return '';
+    const file = path.match(/^\/assets\/haber-kapak\/([a-z0-9-]+)\.(?:webp|svg|png|jpe?g|avif)$/i);
+    if (file) {
+      const slug = String(n.slug || '').toLowerCase();
+      const name = file[1].toLowerCase();
+      const year = String(n.published_at || n.original_date || '').slice(0, 4);
+      if (name !== slug && name !== slug + '-foto' && !(year && name === slug + '-' + year)) return '';
+    }
+    return /^\/|^https:\/\//i.test(url) ? url : '';
+  };
+  const kapakYolu = n => kapakGecerli(n, n.cover_url);
+  const kartGorseli = n => kapakGecerli(n, n.cover_card_url);
+  const editoryalGorsel = (n) => {
+    const title = String(n.title || 'BTMEDYA Haber').slice(0, 110);
+    const category = String(n.category || 'HABER').toLocaleUpperCase('tr-TR');
+    return '<div class="news-archive-mark bt-editorial-cover" role="img" aria-label="' + esc('BTMEDYA özgün editoryal grafik: ' + title) + '">' +
+      '<span>BTMEDYA / ' + esc(category) + '</span><b>' + esc(title) + '</b><small>ÖZGÜN EDİTORYAL GRAFİK</small></div>';
+  };
   const cardMedia = (n, featured = false) => {
-    const cover = kapakYolu(n);
+    const src = kartGorseli(n);
     const yt = String(n.video_url || '').match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
     if (yt) return `<div class="news-media news-video"><img src="https://i.ytimg.com/vi/${yt[1]}/hqdefault.jpg" alt="${esc(n.title)} — video kapağı" loading="lazy"><div class="news-scrim"></div><span class="video-badge">▶ VİDEO</span></div>`;
     /* data-kapak-yedegi: gorsel gercekten yoksa kirik <img> yerine arsiv
@@ -266,7 +282,7 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
        kapagin uzerindeki baslik kartin kendi basligiyla ust uste binip
        ikisini de okunmaz hale getiriyordu. Bestelenmis kapak paylasim
        gorseli (og:image) ve makale sayfasi kunyesi olarak kaliyor. */
-    if (cover) {
+    if (src) {
       const kaynak = kapakKaynagi[n.slug] === 'ai' ? 'AI ÜRETİMİ'
         : kapakKaynagi[n.slug] === 'gercek' ? 'GERÇEK ÇEKİM'
         : kapakKaynagi[n.slug] === 'grafik' ? 'BTMEDYA GRAFİK'
@@ -278,19 +294,17 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
          paylaşım kapağı burada kartın kendi başlığıyla iki kez basılıyor ve
          geniş kutuda kırpılınca kategori etiketi kesiliyordu. Başlıklı kapak
          og:image ve makale sayfası künyesi olarak kalır. */
-      const src = kartGorseli(cover);
       const badge = kaynak ? `<span class="news-kaynak">${esc(kaynak)}</span>` : '';
       const overlay = '';
       const grafik = kapakKaynagi[n.slug] === 'grafik' ? ' news-media-grafik' : '';
       return `<div class="news-media${featured?' news-media-editorial':''}${grafik}"><img src="${esc(src)}" alt="${esc(n.title)}" loading="${featured?'eager':'lazy'}" decoding="async" data-kapak-yedegi="1"><div class="news-scrim"></div>${badge}${overlay}</div>`;
     }
-    return `<div class="news-media news-no-cover"><div class="news-archive-mark"><span>BTMEDYA / ARŞİV</span><b>GÖRSEL KAYDI BEKLENİYOR</b></div><div class="news-scrim"></div></div><span class="reference-note">KAPAK BEKLİYOR</span>`;
+    return `<div class="news-media news-no-cover">${editoryalGorsel(n)}<div class="news-scrim"></div></div>`;
   };
   const storyMedia = n => {
     const yt = String(n.video_url || '').match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
     if (yt) return `https://i.ytimg.com/vi/${yt[1]}/hqdefault.jpg`;
-    const cover = kartGorseli(kapakYolu(n));
-    return cover || '';
+    return kartGorseli(n);
   };
   const renderStoryLab = items => {
     const root = d.getElementById('storyCards');
@@ -318,7 +332,7 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
       const media = storyMedia(n);
       const visual = media
         ? `<img src="${esc(media)}" alt="${esc(n.title || 'BTMEDYA haber görseli')}" loading="lazy" decoding="async">`
-        : '<div class="story-card-media-fallback" role="img" aria-label="Bu haber için doğrulanmış kapak görseli bulunmuyor"><span>BTMEDYA / HİKÂYE</span><b>GÖRSEL KAYDI BEKLENİYOR</b></div>';
+        : '<div class="story-card-media-fallback bt-editorial-cover" role="img" aria-label="' + esc('BTMEDYA özgün editoryal grafik: ' + String(n.title || 'BTMEDYA Haber')) + '"><span>BTMEDYA / ' + esc(String(n.category || 'HABER').toLocaleUpperCase('tr-TR')) + '</span><b>' + esc(n.title || 'BTMEDYA Haber') + '</b><small>ÖZGÜN EDİTORYAL GRAFİK</small></div>';
       return `<article class="story-card ${extra}">
         ${visual}
         <div class="story-card-copy"><small>${esc(n.category || 'HABER')} · ${esc(dateText(n))}</small><h3>${esc(n.title || '')}</h3><p>${esc(String(n.excerpt || '').replace(/\s+/g, ' ').slice(0, 150))}</p><a href="/haberler/${encodeURIComponent(n.slug)}">Haberi aç ↗</a></div>
@@ -432,7 +446,7 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
         const not = kutu.nextElementSibling;
         if (not && not.classList.contains('reference-note')) not.remove();
         kutu.classList.add('news-no-cover');
-        kutu.innerHTML = '<div class="news-archive-mark"><span>BTMEDYA / ARŞİV</span><b>GERÇEK HABER</b></div><div class="news-scrim"></div>';
+        kutu.innerHTML = '<div class="news-archive-mark bt-editorial-cover" role="img" aria-label="' + esc('BTMEDYA özgün editoryal grafik: ' + String(img.alt || 'BTMEDYA Haber')) + '"><span>BTMEDYA / HABER</span><b>' + esc(img.alt || 'BTMEDYA Haber') + '</b><small>ÖZGÜN EDİTORYAL GRAFİK</small></div><div class="news-scrim"></div>';
       }, {once:true});
     });
   };
