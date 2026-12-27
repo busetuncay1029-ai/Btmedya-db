@@ -75,6 +75,8 @@ assert.match(guard,/paragraphs >= 3/,"short-form news paragraph gate must be con
 
 assert.match(worker,/overlayStaticArchiveOnPublishedSnapshot\(env\)/,"static archive corrections must overlay last-good KV snapshot while D1 quota is unavailable");
 assert.match(worker,/news:published-snapshot:archive-overlay:refresh-after/,"static archive overlay must be rate limited through KV");
-assert.match(worker,/assets\/paylasim\/haberler\.webp/,"neutral generic placeholder must not be replaced by a stale mismatched cover");
+assert.match(worker,/if\(!c \|\| baskaHabereAit \|\| repeated \|\| placeholder\) return ownCover \|\| ''/,"mismatched, repeated, or generic covers must be hidden unless a story-specific asset exists");
+assert.match(worker,/const yedekGorsel=\(n,kompakt=false\)/,"missing category covers must use a story-specific editorial graphic instead of a shared placeholder");
+assert.doesNotMatch(worker,/cover_url\s*\|\|\s*['"]\/assets\/paylasim\/haberler\.webp/,"category rendering must not reuse a generic share image for unrelated stories");
 assert.match(worker,/Object\.prototype\.hasOwnProperty\.call\(item,'cover_url'\)/,"D1 sync must support explicit cover clearing");
 console.log("D1_READ_OPTIMIZATION_TESTS_OK");
