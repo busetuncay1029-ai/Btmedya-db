@@ -362,6 +362,14 @@ function mediaFailure(msg){
 /* Meta still-image publishing must use a story-specific JPEG.
    Autopilot is never silently converted to a generic category graphic. */
 const META_KAPAKLARI=["balikesir","dunya","egitim","ekonomi","gundem","kultur","saglik","spor","teknoloji","turkiye","yasam"];
+/* Habere özel BTMEDYA kartı (static/sosyal-kart/<slug>.jpg) kendi grafiğimizdir. */
+export function haberKartiAnahtari(slug){return "static/sosyal-kart/"+String(slug||"")+".jpg";}
+async function haberKartiTuruUygun(env,slug){
+  const r=await env.ASSETS?.fetch(new Request("https://btmedya.internal/data/haber-kapak-kaynagi.json")).catch(()=>null);
+  const d=r?.ok?await r.json().catch(()=>null):null;
+  return ["grafik","gercek","temsili","arsiv","harita"].includes(d?.[String(slug||"")]);
+}
+
 export async function metaUyumluIs(env,job){
   if(!/\.svg$/i.test(String(job.media_key||""))) return job;
   if(String(job.kind||"")==="autopilot"){
@@ -508,6 +516,17 @@ export async function processDirectSocialQueue(env,limit=10){
       if(!news) reason="Kaynak haber bulunamadı; otomatik paylaşım iptal edildi.";
       else if(news.status!=="published") reason="Kaynak haber yayında değil; otomatik paylaşım iptal edildi.";
       else if(!fresh.ok) reason=fresh.reason;
+      else if(job.media_key===haberKartiAnahtari(job.source_slug)){
+        // Kart saatlik iş akışında üretilir; henüz yoksa iptal etmeden bekle.
+        if(!(await mediaExists(env,job.media_key))){
+          if(Date.now()-Date.parse(job.created_at||"")<24*3600000){
+            await env.DB.prepare("UPDATE social_direct_jobs SET status='queued',attempts=?,scheduled_at=?,last_error=?,updated_at=? WHERE id=?")
+              .bind(attempts-1,new Date(Date.now()+30*60000).toISOString(),"Haber kartı bekleniyor.",new Date().toISOString(),job.id).run();
+            result.skipped++; continue;
+          }
+          reason="Haber kartı 24 saat içinde üretilmedi; otomatik paylaşım iptal edildi.";
+        } else if(!(await haberKartiTuruUygun(env,job.source_slug))) reason="Haber kartının türü doğrulanamadı; otomatik paylaşım durduruldu.";
+      }
       else reason=autopilotCoverRightsError(job,{...news,cover_url:newsCover?.cover_url||""},credit);
       if(!reason && !(await mediaExists(env,job.media_key)))
         reason="Haber kapağı artık erişilebilir değil; otomatik paylaşım iptal edildi.";
@@ -588,7 +607,7 @@ export async function queueAutopilotSocial(env,{
   const connections=q.results||[];
   if(!connections.length) return {ok:false,connected:false,queued:0,reason:"Doğrudan bağlı sosyal hesap bulunamadı"};
   const key=clean(mediaKey,500);
-  if(key && !(await mediaExists(env,key)))
+  if(key && key!==haberKartiAnahtari(sourceSlug) && !(await mediaExists(env,key)))
     return {ok:false,connected:true,queued:0,reason:"Sosyal medya dosyası medya kasasında bulunamadı; iş kuyruğa alınmadı."};
   const eligible=connections.filter(c=>{
     if((c.provider==="instagram"||c.provider==="facebook")&&!key) return false;
