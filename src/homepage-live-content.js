@@ -41,9 +41,11 @@ function homeImage(item,kapaklar){
     const resolvedSlug=resolvedFile[1].toLowerCase();
     const belongsToStory=resolvedSlug===slug||resolvedSlug===slug+"-foto"||(year&&resolvedSlug===slug+"-"+year);
     if(!belongsToStory) return "";
-    if(kapaklar?.cardSlugs?.has(slug) && resolvedSlug!==slug+"-foto"){
+    if(resolvedSlug===slug+"-foto") return resolved;
+    if(kapaklar?.cardSlugs?.has(slug)){
       return "/assets/haber-kapak/"+encodeURIComponent(slug)+"-foto.webp";
     }
+    return "";
   }
   return resolved;
 }
