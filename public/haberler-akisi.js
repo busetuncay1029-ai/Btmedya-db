@@ -90,7 +90,7 @@
   function kapak(n) { return kapakYoluDogrula(n, n.cover_url); }
   // Kare sürüm yalnız medya envanterinde gerçekten bulunan dosyadan gelir.
   // Eski API önbelleğinde cover_card_url yoksa başlık kapağı kullanılır.
-  function kare(n) { return kapakYoluDogrula(n, n.cover_card_url) || kapak(n); }
+  function kare(n) { return kapakYoluDogrula(n, n.cover_card_url); }
   function gorsel(n, kareMi, alt, width, height, loading) {
     var src = kareMi ? kare(n) : kapak(n);
     if (src) return '<img src="' + esc(src) + '" alt="' + esc(alt || n.title || '') + '" width="' + width + '" height="' + height + '"' +
