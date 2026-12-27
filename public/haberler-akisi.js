@@ -73,7 +73,8 @@
     for (var i = 0; i < aliased.length; i++) if (aliased[i][1].test(metin)) return aliased[i][0];
     return bul(norm(c.split('·')[0])) || bul(norm(c)) || bul(metin) || 'gundem';
   }
-  function kapak(n) { return n.cover_url || '/assets/paylasim/haberler.webp'; }
+  // Cache'de cover_url eksikse yalnızca aynı haberin üretilmiş kapağını dene; başka habere ait genel görseli kullanma.
+  function kapak(n) { return n.cover_url || (n.slug ? '/assets/haber-kapak/' + encodeURIComponent(n.slug) + '.webp' : ''); }
   // Kartlarda metinsiz/sade kare; manşette başlığı basılı tam kapak.
   function kare(n) { return kapak(n).replace(/(\/assets\/haber-kapak\/[^/]+)\.webp$/, '$1-foto.webp'); }
   function adres(n) { return '/haberler/' + encodeURIComponent(n.slug); }
@@ -90,9 +91,9 @@
   function tamTarih(n) { var t = zaman(n); return t ? new Date(t).toISOString() : ''; }
   var gorselTuru = {};
   function kaynakEtiketi(n) {
-    if (!n.cover_url) return 'Kapak bekliyor · genel yer tutucu';
+    if (!kapak(n)) return 'GÖRSEL KAYDI YOK';
     var k = gorselTuru[n.slug];
-    return k === 'gercek' ? 'Gerçek çekim' : k === 'arsiv' ? 'Arşiv fotoğrafı' : k === 'grafik' ? 'BTMEDYA grafik' : k === 'harita' ? 'Harita' : 'Temsili görsel';
+    return k === 'gercek' ? 'Gerçek çekim' : k === 'arsiv' ? 'Arşiv fotoğrafı' : k === 'grafik' ? 'BTMEDYA grafik' : k === 'harita' ? 'Harita' : n.cover_url ? 'Temsili görsel' : 'BTMEDYA HABER KAPAĞI';
   }
   function formatEtiketi(n) {
     var k = gorselTuru[n.slug];
@@ -110,6 +111,26 @@
   var kok = document.querySelector('.hm');
   if (!kok) return;
   var azHareket = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Kapağın dosyası gerçekten yoksa kırık görsel bırakma; haber başlığı ve
+  // kart yerleşimi korunurken nötr BTMEDYA görsel alanına dön.
+  kok.addEventListener('error', function (event) {
+    var img = event.target;
+    if (!img || img.tagName !== 'IMG' || !/\\/assets\\/haber-kapak\\//.test(img.getAttribute('src') || '')) return;
+    var figure = img.closest('figure');
+    if (!figure) return;
+    img.remove();
+    var fallback = document.createElement('div');
+    fallback.className = 'news-archive-mark';
+    fallback.setAttribute('role', 'img');
+    fallback.setAttribute('aria-label', 'Bu haber için doğrulanmış kapak görseli bulunmuyor');
+    var brand = document.createElement('span');
+    brand.textContent = 'BTMEDYA / HABER';
+    var label = document.createElement('b');
+    label.textContent = 'GÖRSEL KAYDI YOK';
+    fallback.append(brand, label);
+    figure.prepend(fallback);
+  }, true);
 
   /* ---- Kart kalıpları ---- */
   function kart(n, s, sinif, altli) {
