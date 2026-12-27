@@ -23,8 +23,8 @@ assert.equal(items[2].cover_url, "", "missing cover must not retain an old or ge
 
 const worker = readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
 const liveFeed = readFileSync(new URL("../public/haberler-akisi.js", import.meta.url), "utf8");
-assert.match(liveFeed, /function kapak\\(n\\).*encodeURIComponent\\(n\\.slug\\).*haber-kapak/, "live feed must prefer a story-specific generated cover over a generic image");
-assert.doesNotMatch(liveFeed, /function kapak\\(n\\) \\{ return n\\.cover_url \\|\\| '\\/assets\\/paylasim\\/haberler\\.webp'/, "live feed must not reuse a generic share placeholder");
+assert.match(liveFeed, /function kapak\(n\).*encodeURIComponent\(n\.slug\).*haber-kapak/, "live feed must prefer a story-specific generated cover over a generic image");
+assert.doesNotMatch(liveFeed, /function kapak\(n\) \{ return n\.cover_url \|\| '\/assets\/paylasim\/haberler\.webp'/, "live feed must not reuse a generic share placeholder");
 assert.match(liveFeed, /GÖRSEL KAYDI YOK/, "missing image files must degrade to a neutral editorial placeholder");
 assert.match(worker, /const items=await cachedNewsWithCovers\(hot\.items\)/, "both KV hot-cache paths must re-enrich covers");
 assert.match(worker, /const snapshotItems=await cachedNewsWithCovers\(publishedSnapshot\.items\)/, "last-good snapshot must use the same cover enrichment");
