@@ -2204,7 +2204,8 @@ async function autoPrepareSocialDrafts(env, limit=3){
       const storyJpeg=/\.jpe?g(?:[?#].*)?$/i.test(cover) && !genericCover;
       const mediaKey=(await varlikVar(env,kart)) ? 'static/sosyal-kart/'+n.slug+'.jpg'
         : storyJpeg && cover.startsWith('/gorsel/otomasyon/') ? cover.slice('/gorsel/'.length)
-        : storyJpeg && cover.startsWith('/assets/') ? 'static/'+cover.slice('/assets/'.length) : '';
+        : storyJpeg && cover.startsWith('/assets/') && !cover.startsWith('/assets/kategori-kapak/') ? 'static/'+cover.slice('/assets/'.length)
+        : 'static/sosyal-kart/'+n.slug+'.jpg';
       const body=altyazi(n,await kapakKunyesi(env,n.slug),new Date(),ayar.sablon,mediaKey?await statikGorselAiMi(env,mediaKey):null);
       const platformlar=sosyalPlatformlariMedyaIleUyumla(platformSluglari(ayar),mediaKey);
       // Metricool aboneliği olmadan, bağlı resmi hesaplara doğrudan kuyruğa al.
@@ -2234,7 +2235,7 @@ async function autoPrepareSocialDrafts(env, limit=3){
       }
       const fresh=newsFreshness(n,{now:Date.now(),maxAgeHours:48,sourceOnly:true});
       const sosyalAglar=platformlar.filter(p=>p!=='instagram-post' || /\.jpe?g$/i.test(mediaKey));
-      const otomatik=Boolean(mediaKey) && fresh.ok && ayar.otomatikPlanla && Boolean(env.METRICOOL_USER_TOKEN) && sosyalAglar.length>0;
+      const otomatik=Boolean(mediaKey) && (mediaKey!=='static/sosyal-kart/'+n.slug+'.jpg' || await varlikVar(env,kart)) && fresh.ok && ayar.otomatikPlanla && Boolean(env.METRICOOL_USER_TOKEN) && sosyalAglar.length>0;
       const yuva=otomatik ? await sonrakiYuva(env,ayar) : null;
       const status=yuva ? 'planlandi' : 'onayda';
       const now=new Date().toISOString();
