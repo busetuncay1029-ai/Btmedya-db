@@ -26,8 +26,10 @@ const worker = readFileSync('src/worker.js', 'utf8');
   const home = readFileSync('public/home.js', 'utf8');
   const liveHome = readFileSync('src/homepage-live-content.js', 'utf8');
   const kapakOto = readFileSync('tools/kapak-otomasyonu.py', 'utf8');
-  if (/haberler\.webp/.test(akis)) bulgular.push('public/haberler-akisi.js genel haberler.webp görselini tekrar kullanıyor.');
-  if (!worker.includes('cardSlugs') || !worker.includes('cover_card_url')) {
+  if (/haberler\.webp/.test(akis) || /Kapak bekliyor · genel yer tutucu|genel haber yer tutucusu/.test(worker)) {
+    bulgular.push('Haber akışı veya sunucu renderı genel haber görselini tekrar kullanıyor.');
+  }
+  if (!worker.includes('cardSlugs') || !worker.includes('cover_card_url') || !worker.includes('yedekGorsel')) {
     bulgular.push('src/worker.js doğrulanmış -foto.webp kare varyantını API üzerinden iletmiyor.');
   }
   if (!kapakOto.includes('not os.path.isfile(kapak_dosyasi)') || !kapakOto.includes('not os.path.isfile(kart_varyanti)')) {
