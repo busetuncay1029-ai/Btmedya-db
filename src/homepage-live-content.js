@@ -16,6 +16,7 @@ export function formatHomepageDate(value){
   if(!raw||Number.isNaN(date.getTime())) return "";
   return new Intl.DateTimeFormat("tr-TR",{day:"numeric",month:"long",year:"numeric",timeZone:"Europe/Istanbul"}).format(date);
 }
+/* Kare kart görseli, yalnız medya envanterinde bu haber için bulunan -foto.webp dosyasından seçilir. */
 function homeImage(item,kapaklar){
   const url=String(item?.cover_url||"").trim();
   const slug=String(item?.slug||"").toLowerCase();
