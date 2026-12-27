@@ -1,0 +1,62 @@
+name: BTMEDYA kapak kalite kontrolü
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/worker.js"
+      - "src/homepage-live-content.js"
+      - "public/home.js"
+      - "public/home.css"
+      - "public/haberler-akisi.js"
+      - "tools/kapak-otomasyonu.py"
+      - "tools/homepage-live-content.test.mjs"
+      - "tools/news-feed-cover-cache.test.mjs"
+      - "tools/gerileme-denetimi.mjs"
+      - "package.json"
+      - ".github/workflows/kapak-kalite-kontrol.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: btmedya-kapak-kalite-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cover-quality:
+    name: Kapak ve haber kartı doğrulaması
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: JavaScript sözdizimini doğrula
+        run: |
+          node --check src/worker.js
+          node --check src/homepage-live-content.js
+          node --check public/home.js
+          node --check public/haberler-akisi.js
+
+      - name: Haber kapak ve ana sayfa testlerini çalıştır
+        run: |
+          node tools/news-feed-cover-cache.test.mjs
+          node tools/homepage-live-content.test.mjs
+
+      - name: Depo doğrulama paketini çalıştır
+        run: npm run ci:verify
+
+      - name: Kapak otomasyonu Python sözdizimini doğrula
+        run: python -m py_compile tools/kapak-otomasyonu.py
