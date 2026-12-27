@@ -50,6 +50,7 @@ _uyum = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_uyum)
 VARSAYILAN_KAYNAK = "https://btmedya.com.tr/api/news?limit=400&ozet=1"
 PLAKA = re.compile(r"/assets/kategori-kapak/")
+KARE_VARYANT_SURUMU = 2
 
 AYLAR = ["", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz",
          "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
@@ -149,7 +150,9 @@ def main():
             # planlarda bulunmayabilir. Eksikse yalnızca bu varlığı bir kez üret.
             plan_kaydi = mevcut_kayit[slug]
             kart_varyanti = os.path.join(KOK, "public", "assets", "haber-kapak", slug + "-foto.webp")
-            if not plan_kaydi.get("foto") and not plan_kaydi.get("temsili") and not os.path.isfile(kart_varyanti):
+            if (not plan_kaydi.get("foto") and not plan_kaydi.get("temsili")
+                    and (not os.path.isfile(kart_varyanti)
+                         or str(plan_kaydi.get("kare_varyant_surumu") or "") != str(KARE_VARYANT_SURUMU))):
                 kart_varyanti_eksik.append(slug)
             # Eski planlarda spot yoksa canlı haber özetinden bir kez al.
             # force_regenerate açık olan kayıtlar için, lisans/kaynak verisini
@@ -212,14 +215,22 @@ def main():
     # Üretim hatası halinde saatlik iş bir sonraki döngüde yeniden dener.
     cmd = [sys.executable, os.path.join(KOK, "tools", "haber-kapagi.py"), *hedefler]
     code = subprocess.run(cmd, check=False).returncode
-    if code == 0 and yeniden_uretilecek:
+    if code == 0:
+        hedef_seti = set(hedefler)
         for h in plan:
-            if h.get("slug") in yeniden_uretilecek:
+            slug = h.get("slug")
+            if slug not in hedef_seti:
+                continue
+            if not h.get("foto") and not h.get("temsili"):
+                h["kare_varyant_surumu"] = KARE_VARYANT_SURUMU
+            if slug in yeniden_uretilecek:
                 h.pop("force_regenerate", None)
         with open(PLAN, "w", encoding="utf-8") as f:
             json.dump(plan, f, ensure_ascii=False, indent=1)
             f.write("\n")
-        print(f"{len(yeniden_uretilecek)} tekrar kullanılan arşiv kapağı, özgün BTMEDYA grafik kapağıyla değiştirildi.")
+        if yeniden_uretilecek:
+            print(f"{len(yeniden_uretilecek)} tekrar kullanılan arşiv kapağı, özgün BTMEDYA grafik kapağıyla değiştirildi.")
+
     return code
 
 
