@@ -598,11 +598,16 @@ async function createSocialDraft(env,news,media,policy,runId){
   const format=isVideo?"9:16":"4:5";
   await ensureSocialPostKind(env);
 
+  // Haber fotoğrafı yoksa habere özel BTMEDYA kartı kuyruğa alınır; kart hazır olunca yayımlanır.
+  const kartGerek=Boolean(news.slug) && !isVideo && (!storyMediaReady || !isJpeg || mediaKey.includes("kategori-kapak/"));
+  const directKey=kartGerek?"static/sosyal-kart/"+news.slug+".jpg":mediaKey;
+  const directHedef=kartGerek?["facebook","instagram"]:directNetworks;
+
   // OAuth ile Cloudflare'a bağlanan hesaplar önce denenir; Metricool zorunlu değildir.
-  if(policy.autoScheduleSocial && storyMediaReady && directNetworks.length){
+  if(policy.autoScheduleSocial && (storyMediaReady || kartGerek) && directHedef.length){
     const direct=await queueAutopilotSocial(env,{
-      title:String(news.title||"").slice(0,240),body,mediaKey,
-      sourceSlug:String(news.slug||""),networks:directNetworks,
+      title:String(news.title||"").slice(0,240),body,mediaKey:directKey,
+      sourceSlug:String(news.slug||""),networks:directHedef,
       // Kullanıcının önceki açık hedef düzeltmesi: BThaber değil BTMEDYA.
       // Facebook BTmedya sayfası ve doğrulanmış busetuncayy10 Instagram bağlantısı
       // dışındaki BThaber/kişisel bağlantılar bu otomatik haber hattına dahil edilmez.
