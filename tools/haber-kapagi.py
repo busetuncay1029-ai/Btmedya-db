@@ -1089,7 +1089,7 @@ if __name__ == "__main__":
         raise SystemExit(0)
     istenen = set(sys.argv[1:])
     hedef = os.path.join(KOK, "public", "assets", "haber-kapak")
-    n = fotolu = 0
+    n = fotolu = kartli = 0
     kareler = havuz()
     for h in plan():
         if istenen and h["slug"] not in istenen:
@@ -1099,12 +1099,14 @@ if __name__ == "__main__":
             boyut = manset_karti(h, os.path.join(hedef, h["slug"] + ".webp"), temsili_yolu=foto)
             fb = kanal_karti_foto(h, foto, os.path.join(hedef, h["slug"] + "-foto.webp"))
             n += 1
+            kartli += 1
             print(f"  T {h['slug'][:40]:42} {boyut/1024:>5.0f} KB + kart {fb/1024:>4.0f} KB")
             continue
         if h.get("vurgu"):
             boyut = manset_karti(h, os.path.join(hedef, h["slug"] + ".webp"))
             fb = bilgi_karti_foto(h, os.path.join(hedef, h["slug"] + "-foto.webp"))
             n += 1
+            kartli += 1
             print(f"  B {h['slug'][:40]:42} {boyut/1024:>5.0f} KB + kart {fb/1024:>4.0f} KB")
             continue
         kare = kareler.get(h.get("foto") or "")
@@ -1125,16 +1127,21 @@ if __name__ == "__main__":
                       # ajans ve kurum kaynakli haberler plandan
                       # "BTMEDYA HABER MERKEZİ" imzasi alir.
                       imza=h.get("imza", "HABER: BUSE TUNCAY"))
-        kb = ""
         if foto:
             fb = kart_fotografi(foto, os.path.join(hedef, h["slug"] + "-foto.webp"),
                                 kare.get("ust", 0.30))
-            kb = f" + kart {fb/1024:>4.0f} KB"
+        else:
+            # Fotoğrafsız editoryal kapakların da haber akışı için kare
+            # sürümü bulunmalı. Başlık kartta HTML ile gösterilir; bu kare
+            # yalnız haber kategorisini/veri vurgusunu taşır.
+            fb = bilgi_karti_foto(h, os.path.join(hedef, h["slug"] + "-foto.webp"))
+        kartli += 1
+        kb = f" + kart {fb/1024:>4.0f} KB"
         n += 1
         if foto: fotolu += 1
         print(f"  {'F' if foto else ' '} {h['slug'][:40]:42} {boyut/1024:>5.0f} KB{kb}")
     print(f"\n  {n} kapak uretildi ({fotolu} fotografli, {n-fotolu} bilgi karti/editoryal).")
-    print(f"  {fotolu} metinsiz kart gorseli uretildi.")
+    print(f"  {kartli} kare haber karti varyanti uretildi.")
     toplam, gercek = kaynak_dosyasi(kareler, plan())
     # Temsili fotograflarin atif kaydi: sitede ve paylasimda kunyenin
     # makine tarafindan okunabilir karsiligi.
