@@ -261,7 +261,7 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
     return /^\/|^https:\/\//i.test(url) ? url : '';
   };
   const kapakYolu = n => kapakGecerli(n, n.cover_url);
-  const kartGorseli = n => kapakGecerli(n, n.cover_card_url) || kapakYolu(n);
+  const kartGorseli = n => kapakGecerli(n, n.cover_card_url);
   const editoryalGorsel = (n, compact = false) => {
     const title = String(n.title || 'BTMEDYA Haber').slice(0, compact ? 48 : 110);
     const category = String(n.category || 'HABER').toLocaleUpperCase('tr-TR');
@@ -269,7 +269,7 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
       '<span>BTMEDYA / ' + esc(category) + '</span><b>' + esc(title) + '</b><small>ÖZGÜN EDİTORYAL GRAFİK</small></div>';
   };
   const cardMedia = (n, featured = false) => {
-    const cover = kapakYolu(n);
+    const src = kartGorseli(n);
     const yt = String(n.video_url || '').match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
     if (yt) return `<div class="news-media news-video"><img src="https://i.ytimg.com/vi/${yt[1]}/hqdefault.jpg" alt="${esc(n.title)} — video kapağı" loading="lazy"><div class="news-scrim"></div><span class="video-badge">▶ VİDEO</span></div>`;
     /* data-kapak-yedegi: gorsel gercekten yoksa kirik <img> yerine arsiv
@@ -282,7 +282,7 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
        kapagin uzerindeki baslik kartin kendi basligiyla ust uste binip
        ikisini de okunmaz hale getiriyordu. Bestelenmis kapak paylasim
        gorseli (og:image) ve makale sayfasi kunyesi olarak kaliyor. */
-    if (cover) {
+    if (src) {
       const kaynak = kapakKaynagi[n.slug] === 'ai' ? 'AI ÜRETİMİ'
         : kapakKaynagi[n.slug] === 'gercek' ? 'GERÇEK ÇEKİM'
         : kapakKaynagi[n.slug] === 'grafik' ? 'BTMEDYA GRAFİK'
@@ -294,7 +294,6 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
          paylaşım kapağı burada kartın kendi başlığıyla iki kez basılıyor ve
          geniş kutuda kırpılınca kategori etiketi kesiliyordu. Başlıklı kapak
          og:image ve makale sayfası künyesi olarak kalır. */
-      const src = kartGorseli(n);
       const badge = kaynak ? `<span class="news-kaynak">${esc(kaynak)}</span>` : '';
       const overlay = '';
       const grafik = kapakKaynagi[n.slug] === 'grafik' ? ' news-media-grafik' : '';
