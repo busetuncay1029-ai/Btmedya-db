@@ -427,13 +427,51 @@ def bilgi_karti(h, cikti):
     return os.path.getsize(cikti)
 
 
-def bilgi_karti_foto(h, cikti):
-    """Metinsiz kart gorselinin bilgi karti karsiligi, manset dilinde: baslik
-    yok (kartin kendi basligi HTML'de), ortada dev sari rakam. Kare kaynak
-    liste kucuk resminde ve genis kartta kirpildigi icin her sey ortada;
-    eski surumde kirpilan yazi parcalari ("MERKE GERCE") gorunuyordu."""
-    global W, H
+KART_VURGU_DUR = {
+    "balikesir", "buyuksehir", "belediye", "belediyesi", "heyet", "heyeti",
+    "proje", "projesi", "projesiyle", "projesinden", "ziyaret", "ziyareti",
+    "etti", "edildi", "oldu", "olarak", "bir", "dort", "pilot",
+    "belediyesinden", "biri", "uzman", "icin", "yilinda", "basarili",
+    "basariyla", "tamamlayarak", "egitici", "yetkinligi", "kazandi",
+    "ulasildi", "cocuga", "cocugu", "programinda", "hizmetleri",
+    "genisletilecek", "ortakligiyla", "yurutulen", "agirla",
+    "itfaiyesi", "egitmeni", "egitmen", "kursunu", "defansif"
+}
+
+
+def kare_vurgusu(h):
+    """Kare kartta kategori yerine haberin başlık/spotundan ayırt edici ipucu seç."""
     vurgu = h.get("vurgu") or {}
+    deger = re.sub(r"\s+", " ", str(vurgu.get("deger") or "")).strip()
+    etiket = re.sub(r"\s+", " ", str(vurgu.get("etiket") or "")).split("·")[0].strip()
+    baslik = str(h.get("baslik") or "")
+    spot = str(h.get("spot") or "")
+    metin = baslik + " " + spot
+    kelimeler = []
+    gorulen = set()
+    for kelime in re.findall(r"[0-9A-Za-zÇĞİÖŞÜçğıöşü]+", metin):
+        normal = kapak_norm(kelime)
+        if len(normal) < 4 or normal in KART_VURGU_DUR or normal in gorulen:
+            continue
+        if re.fullmatch(r"\d+", normal):
+            continue
+        gorulen.add(normal)
+        kelimeler.append(kelime)
+    sayi = re.search(r"(?<!\w)\d[\d.,]*(?:\s*%)?", metin)
+    if not deger and sayi:
+        deger = sayi.group(0).strip()
+    if not deger and kelimeler:
+        deger = kelimeler.pop(0)
+    if not etiket and kelimeler:
+        etiket = " ".join(kelimeler[:2])
+    if not deger:
+        deger = str(h.get("kategori") or "BTMEDYA").split("·")[0].strip()
+    return deger, etiket
+
+
+def bilgi_karti_foto(h, cikti):
+    """Başlıksız kare haber görseli: sayı veya konu anahtar sözcüğü + kısa bağlam."""
+    global W, H
     eski = (W, H)
     W, H = FOTO, FOTO
     try:
@@ -442,11 +480,12 @@ def bilgi_karti_foto(h, cikti):
         W, H = eski
     d = ImageDraw.Draw(im)
     gen = FOTO - 200
-    deger = buyuk(vurgu.get("deger") or h["kategori"].split("·")[0].strip())
+    deger_raw, etiket_raw = kare_vurgusu(h)
+    deger = buyuk(deger_raw)
     vf = f_baslik(330)
     while vf.size > 90 and d.textlength(deger, font=vf) > gen:
         vf = f_baslik(vf.size - 10)
-    etiket = buyuk(vurgu.get("etiket", "").split("·")[0].strip())
+    etiket = buyuk(etiket_raw)
     ef = sigdir(d, etiket, f_baslik, gen, 64, 34) if etiket else None
     db = d.textbbox((0, 0), deger, font=vf)
     eh = (d.textbbox((0, 0), etiket, font=ef)[3] + 34) if etiket else 0
