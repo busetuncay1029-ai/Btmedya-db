@@ -248,7 +248,11 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
      /assets/haber-kapak/<slug>.webp olarak zaten depoda duruyor; slug'dan
      turetmezsek 27 gercek kapak hic kullanilmaz ve kart "KAPAK BEKLIYOR"
      kutusunda kalir. */
-  const kapakYolu = n => n.cover_url || (n.slug ? '/assets/haber-kapak/' + encodeURIComponent(n.slug) + '.webp' : '');
+  /* Var olmayan slug turetimi 404 istegi ve konsol hatasi uretiyordu:
+     yalniz kapak havuzunda (haber-kapak-kaynagi.json) kaydi olan slug'dan
+     yol turet; olmayan haber kapaksiz kutuyla cizilir. */
+  const kapakVar = slug => !!slug && Object.prototype.hasOwnProperty.call(kapakKaynagi, slug);
+  const kapakYolu = n => n.cover_url || (kapakVar(n.slug) ? '/assets/haber-kapak/' + encodeURIComponent(n.slug) + '.webp' : '');
   /* Haber kapaginin metinsiz kart varyanti. Uretici her kapagin yaninda
      bir de "-foto" dosyasi biraktigi icin yol turetmek yeterli. */
   const kartGorseli = (yol) => String(yol || '').replace(/(\/assets\/haber-kapak\/[^/]+)\.webp$/, '$1-foto.webp');
@@ -426,14 +430,24 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
      kaldirilir, cunku ortada gorsel yok ve o etiket yanlis beyan olurdu. */
   const kapakYedegiKur = (kok) => {
     kok.querySelectorAll('img[data-kapak-yedegi]').forEach(img => {
-      img.addEventListener('error', () => {
+      const yedekle = () => {
+        const src = img.getAttribute('src') || '';
+        /* Metinsiz "-foto.webp" varyanti olmayan kapaklarda (42 kapak) bir
+           kez temel .webp dosyasina don; o da yoksa arsiv kutusuna gec. */
+        if (!img.dataset.kapakTemel && /-foto\.webp$/.test(src)) {
+          img.dataset.kapakTemel = '1';
+          img.addEventListener('error', yedekle, {once:true});
+          img.src = src.replace(/-foto\.webp$/, '.webp');
+          return;
+        }
         const kutu = img.closest('.news-media');
         if (!kutu) return;
         const not = kutu.nextElementSibling;
         if (not && not.classList.contains('reference-note')) not.remove();
         kutu.classList.add('news-no-cover');
         kutu.innerHTML = '<div class="news-archive-mark"><span>BTMEDYA / ARŞİV</span><b>GERÇEK HABER</b></div><div class="news-scrim"></div>';
-      }, {once:true});
+      };
+      img.addEventListener('error', yedekle, {once:true});
     });
   };
 

@@ -189,9 +189,6 @@ export function renderNewsPage(n, origin, vlib, related=[]){
   const coverSizeAttributes=coverWidth>0&&coverHeight>0
     ? ` width="${coverWidth}" height="${coverHeight}"`
     : coverIsPublishedMedia ? '' : ' width="1200" height="675"';
-  const coverImageMeta=coverWidth>0&&coverHeight>0
-    ? `<meta property="og:image:width" content="${coverWidth}"/><meta property="og:image:height" content="${coverHeight}"/>`
-    : coverIsPublishedMedia ? '' : '<meta property="og:image:width" content="1200"/><meta property="og:image:height" content="675"/>';
   // ISO tarih-saat, boşluklu ISO ve yalnız gün biçimlerini Türkçe göster.
   // Tanınmayan özgün metinler değiştirilmeden korunur.
   const hamTarih=String(n.original_date||'').trim();
@@ -219,7 +216,17 @@ export function renderNewsPage(n, origin, vlib, related=[]){
   // Paylasim kapagi sirasi: haberin kendi kapagi > video kucuk resmi >
   // o haber icin uretilmis plaka > kurumsal jenerik gorsel.
   const mutlak = (y) => !y ? '' : (/^https?:\/\//.test(y) ? y : origin + (y.startsWith('/') ? y : '/' + y));
-  const ogImg = mutlak(kapak) || (vid?`https://i.ytimg.com/vi/${vid}/hqdefault.jpg`:'');
+  // Paylasim kapagi bos kalmasin: kendi kapagi/video karesi yoksa jenerik
+  // BTMEDYA paylasim gorseline dus. Bos og:image etiketi üreten eski durum
+  // sosyal medya kartlarini gorselsiz birakiyordu.
+  const varsayilanOg = origin + '/assets/paylasim/btmedya-og-v2.jpg';
+  const ogKendi = mutlak(kapak) || (vid?`https://i.ytimg.com/vi/${vid}/hqdefault.jpg`:'');
+  const ogImg = ogKendi || varsayilanOg;
+  const coverImageMeta = !ogKendi
+    ? '<meta property="og:image:width" content="1200"/><meta property="og:image:height" content="630"/>'
+    : coverWidth>0&&coverHeight>0
+      ? `<meta property="og:image:width" content="${coverWidth}"/><meta property="og:image:height" content="${coverHeight}"/>`
+      : coverIsPublishedMedia ? '' : '<meta property="og:image:width" content="1200"/><meta property="og:image:height" content="675"/>';
 
   const ld={
     "@context":"https://schema.org","@type":"NewsArticle",
@@ -241,7 +248,7 @@ export function renderNewsPage(n, origin, vlib, related=[]){
         // yoksa kart yazili kalir (kirik gorsel basilmaz).
         const gorsel = String(x.cover_url || '').replace(/(\/assets\/haber-kapak\/[^/]+)\.webp$/, '$1-foto.webp');
         const tur = KAPAK_TURU[x.kapak_turu] || (/\/kategori-kapak\//.test(gorsel) ? 'BTMEDYA grafik' : 'Temsili görsel');
-        const resim = gorsel ? '<figure><img src="' + esc(gorsel) + '" alt="' + esc(x.title || '') + '" loading="lazy" decoding="async" width="640" height="360"><span>' + esc(tur) + '</span></figure>' : '';
+        const resim = gorsel ? '<figure><img src="' + esc(gorsel) + '" alt="' + esc(x.title || '') + '" loading="lazy" decoding="async" width="640" height="360" data-kapak-yedegi="1"><span>' + esc(tur) + '</span></figure>' : '';
         return '<a href="/haberler/' + encodeURIComponent(x.slug || '') + '"' + (resim ? ' class="has-img"' : '') + '>' + resim + '<div><small>' + esc(x.category || 'HABER') + '</small><strong>' + esc(x.title || '') + '</strong></div></a>';
       }).join('') +
       '</div></section>'
@@ -342,16 +349,7 @@ ${ldYaz(videoLd)}
 <link rel="stylesheet" href="/kategori-menu.css?v=20261011-v4c">
 <link rel="stylesheet" href="/tipografi-v2.css?v=20261006-1">
 <script src="/kategori-menu.js?v=20261011-v4c" defer></script>
-<script>
-document.addEventListener('error',function(event){
-  var img=event.target;
-  if(!img||img.tagName!=='IMG'||!String(img.getAttribute('src')||'').includes('/gorsel/otomasyon/'))return;
-  if(img.dataset.neutralFallback==='1')return;
-  img.dataset.neutralFallback='1';img.src='/assets/paylasim/haberler.webp';img.alt='BTMEDYA genel haber görseli — temsili';
-  var figure=img.closest('figure');
-  if(figure){var caption=figure.querySelector('figcaption');if(caption)caption.textContent='BTMEDYA · Genel haber görseli (temsili)';var badge=figure.querySelector('span');if(badge)badge.textContent='Temsili görsel';}
-},true);
-</script>
+<script src="/haber-sayfasi.js?v=20261227-1"></script>
 </head>
 <body>
 <a class="skip-link" href="#main">İçeriğe geç</a>
@@ -412,42 +410,7 @@ ${relatedHtml}</article>
   <div class="footer-contact"><a href="/iletisim/">İletişim</a><a href="/hakkimizda/">Hakkımızda</a></div>
   <div class="footer-legal">© ${new Date().getUTCFullYear()} BTMEDYA</div>
 </footer>
-<script>
-/* MENU — bu sayfa script.js yuklemiyor; anasayfanin tum davranisini buraya
-   tasimak gereksiz agirlik olurdu. Menunun ihtiyaci olan kadari burada. */
-(function(){
-  var d=document.querySelector('.menu-toggle'), m=document.getElementById('anaMenu');
-  if(!d||!m)return;
-  function ayarla(acik){
-    m.classList.toggle('open',acik);
-    d.setAttribute('aria-expanded',acik?'true':'false');
-    d.setAttribute('aria-label',acik?'Menüyü kapat':'Menüyü aç');
-    document.body.classList.toggle('menu-acik',acik);
-  }
-  d.addEventListener('click',function(){ ayarla(!m.classList.contains('open')); });
-  m.addEventListener('click',function(e){ if(e.target.tagName==='A') ayarla(false); });
-  document.addEventListener('keydown',function(e){
-    if(e.key==='Escape'&&m.classList.contains('open')){ ayarla(false); d.focus(); }
-  });
-})();
 
-/* Kapak karesine dokununca gercek oynatici gelir; oncesinde YouTube'dan
-   hicbir sey inmez. autoplay=1 yalnizca kullanici tikladigi icin verilir. */
-document.querySelectorAll('.yt-lite').forEach(function(el){
-  el.addEventListener('click',function(){
-    var id=el.dataset.yt; if(!id||el.dataset.on)return; el.dataset.on='1';
-    var f=document.createElement('iframe');
-    f.src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&rel=0';
-    f.title='Haber videosu';
-    f.allow='accelerometer; autoplay; encrypted-media; picture-in-picture';
-    f.allowFullscreen=true; f.loading='lazy';
-    el.replaceChildren(f);
-  });
-});
-/* R2'de bulunamayan eski otomasyon görsellerinde gerçek fotoğraf yerine
-   açıkça temsili olduğu belirtilen nötr BTMEDYA haber görselini göster. */
-
-</script>
 <script src="/editorial-cover-system.js?v=20261004-1" defer></script>
 <script src="/olcum.js?v=20261003-2" defer></script><script src="/yonetim-cubugu.js?v=20261011-1" defer></script></body>
 </html>`;

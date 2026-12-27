@@ -174,6 +174,10 @@ const undatedNewsPage=renderNewsPage({slug:'undated',title:'Tarihi belirsiz habe
 assert.match(undatedNewsPage,/<span class="archive-badge">TARİHİ DOĞRULANAMADI<\/span>/,'undated news must not look current');
 const noCoverPage=renderNewsPage({slug:'no-cover',title:'Kapak bekleyen haber',body:'Gövde'},'https://btmedya.com.tr');
 assert.match(noCoverPage,/article-cover-missing/,'unverified covers should be replaced by an editorial placeholder');
+assert.match(noCoverPage,/<meta property="og:image" content="https:\/\/btmedya\.com\.tr\/assets\/paylasim\/btmedya-og-v2\.jpg"\/>/,'kapaksız haberde paylaşım görseli jenerik görsele düşmeli');
+assert.doesNotMatch(noCoverPage,/content=""\/>\s*<meta property="og:image:alt"/,'boş og:image etiketi kalmamalı');
+assert.ok(!/<script(?![^>]*\bsrc=)(?![^>]*application\/ld\+json)[^>]*>/.test(noCoverPage),'dinamik haber sayfasında satır içi betik olmamalı (CSP)');
+assert.match(noCoverPage,/<script src="\/haber-sayfasi\.js\?v=[^"]+"><\/script>/,'haber sayfası etkileşimleri dış betikten gelmeli');
 assert.doesNotMatch(noCoverPage,/<img class="article-cover" src="https:\/\/btmedya\.com\.tr\/assets\/haber-kapak\/no-cover\.webp"/,'missing cover must not become a guessed URL');
 assert.match(plainPage, /@media\(max-width:680px\)\{\.article-page\{padding:30px 15px 64px\}/, 'mobil haber sayfası başlık, gövde ve dokunma alanları için ayrı düzen taşımalı');
 const workerSource=readFileSync('src/worker.js','utf8');
