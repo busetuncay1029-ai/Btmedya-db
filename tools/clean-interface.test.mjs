@@ -26,7 +26,7 @@ for(const [name,source] of [
   ["homepage stylesheet",homeCss],["mobile polish stylesheet",mobilePolish],
   ["clean interface stylesheet",css]
 ]){
-  assert.doesNotMatch(source,/bt-world|nextgen-proof-section|revenue-section|story-lab|\.ticker\b|\.manifesto\b/i,
+  assert.doesNotMatch(source,/bt-world|nextgen-proof-section|revenue-section|story-lab|story-stage|story-copy|story-cards|story-card(?![\w-])|story-progress|story-scroll|\.ticker\b|\.manifesto\b/i,
     name+" must not retain removed legacy homepage sections or styling/controllers");
 }
 assert.doesNotMatch(home,/class="ticker"|class="manifesto"|class="bt-world"|class="section nextgen-proof-section"|class="revenue-section"/,
