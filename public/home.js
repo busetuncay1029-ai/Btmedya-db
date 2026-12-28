@@ -401,15 +401,12 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
     kok.querySelectorAll('img[data-kapak-yedegi]').forEach(img => {
       const yedekle = () => {
         const title = String(img.alt || 'BTMEDYA Haber');
-        const story = img.closest('.story-card');
         const kutu = img.closest('.news-media');
         if (kutu) {
           const not = kutu.nextElementSibling;
           if (not && not.classList.contains('reference-note')) not.remove();
           kutu.classList.add('news-no-cover');
           kutu.innerHTML = editoryalGorsel({title,category:'HABER'}) + '<div class="news-scrim"></div>';
-        } else if (story) {
-          img.replaceWith(document.createRange().createContextualFragment(editoryalGorsel({title,category:'HABER'},'story-card-media-fallback')));
         }
       };
       img.addEventListener('error', yedekle, {once:true});
