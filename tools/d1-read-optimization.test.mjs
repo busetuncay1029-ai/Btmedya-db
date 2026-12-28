@@ -61,7 +61,7 @@ assert.match(worker,/cover_url NOT LIKE '\/assets\/paylasim\/%'/,"generic share 
 assert.ok(worker.includes("if(!c || baskaHabereAit || repeated || placeholder) return ownCover || ''"),"mismatched or repeated covers must be hidden when no story-specific replacement exists");
 assert.match(worker,/expirationTtl:300/,"public news hot cache must reduce repeated D1 reads");
 assert.match(worker,/if\(items\.length\) writes\.push\(env\.KV\.put\('news:live-feed:v1:last-good'/,"empty news responses must not overwrite live last-good data");
-assert.match(homepage,/if\(news\.length\) writes\.push\(env\.KV\.put\(HOMEPAGE_STALE_KEY/,"empty homepage responses must not overwrite last-good data");
+assert.ok(homepage.includes("if(news.length && (!stale || JSON.stringify(homepageFreshData(stale))!==value))"),"empty or unchanged homepage responses must not overwrite last-good data");
 assert.match(worker,/category=\? AND slug<>\? ORDER BY published_at DESC LIMIT 3/,"related news must use category index");
 assert.doesNotMatch(worker,/ORDER BY CASE WHEN category=\? THEN 0 ELSE 1 END/,"related news must not sort the entire published table");
 assert.match(worker,/duplicatePlaceholders/,"admin cover filters must use cached duplicate slugs");
