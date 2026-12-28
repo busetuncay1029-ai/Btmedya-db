@@ -3344,7 +3344,7 @@ export default { async scheduled(controller, env, ctx){
         }
       }
       const staticResponse=await servisEt(request,env);
-      return cacheArticleResponse(staticResponse);
+      return staticResponse;
     }
     return servisEt(request, env);
   }
