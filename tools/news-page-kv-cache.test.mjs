@@ -27,8 +27,12 @@ assert.ok(hotCacheAt >= 0 && hotCacheAt < d1QueryAt,
   'hot KV cache must be checked before reading D1');
 assert.ok(route.includes("expirationTtl:60"),
   'hot page cache must stay short-lived to preserve freshness');
-assert.ok(route.includes("expirationTtl:21600"),
-  'last-good article HTML must survive the daily D1 quota window');
+assert.ok(route.includes("env.KV.get(stalePageCacheKey)"),
+  'existing last-good article HTML remains readable during migration');
+assert.ok(!route.includes("KV.put(stalePageCacheKey"),
+  'legacy stale HTML entries must be read-only and allowed to expire naturally');
+assert.ok(worker.includes("news:published-snapshot:v1:last-good"),
+  'the combined published-news snapshot remains the durable fallback source');
 const staleCacheAt = route.indexOf('env.KV.get(stalePageCacheKey)');
 const staticFallbackAt = route.indexOf('if(!n && env.ASSETS)');
 assert.ok(staleCacheAt >= 0 && staleCacheAt < staticFallbackAt,
@@ -44,7 +48,7 @@ assert.ok(route.includes('staticResponse.clone().text()'),
 assert.ok(route.includes('static HTML KV cache write failed'),
   'static archive cache failures must not break article rendering');
 
-console.log('Public news page cache: D1 reads are reduced and last-good pages survive quota failures.');
+console.log('Public news page cache: hot entries stay short-lived; legacy stale entries remain readable while no longer being rewritten; published snapshot remains the durable fallback.');
 
 assert.ok(worker.includes('newsPageKvWriteGuard.canWrite()'),
   'article HTML cache writes must consult the daily KV write guard');

@@ -40,8 +40,11 @@ assert.match(worker,/invalidateStaticArchivePageCaches\(env\)/,"scheduled job mu
 assert.match(worker,/public-news-page-stale:v3:/,"stale article HTML cache key must be invalidated");
 assert.match(worker,/news:archive-page-cache-invalidation:v2/,"article cache invalidation must run once");
 assert.match(worker,/news:archive-corrections-sync:v2:complete/,"archive-to-D1 sync must use the upgraded idempotency key");
-assert.match(worker,/overlayStaticArchiveOnPublishedSnapshot\(env\)/,"static archive corrections must overlay last-good KV snapshot while D1 quota is unavailable");
-assert.match(worker,/news:published-snapshot:archive-overlay:refresh-after/,"static archive overlay must be rate limited through KV");
+assert.match(worker,/archiveAvailable=true/,"static archive data must be merged into the combined last-good snapshot");
+assert.ok(worker.includes("source:'last-good+static-archive'"),"static archive must remain available when D1 quota is unavailable");
+assert.match(worker,/refresh_after:nextRefreshAt/,"combined snapshot must carry its own refresh cooldown");
+assert.doesNotMatch(worker,/overlayStaticArchiveOnPublishedSnapshot/,"standalone overlay KV job must be removed after merging into the snapshot refresh");
+assert.doesNotMatch(worker,/news:published-snapshot:archive-overlay:refresh-after/,"legacy overlay marker must not be queried by the public health endpoint or scheduler");
 assert.match(worker,/if\(!c \|\| baskaHabereAit \|\| repeated \|\| placeholder\) return ownCover \|\| ''/,"mismatched, repeated, or generic covers must be hidden unless a story-specific asset exists");
 assert.match(worker,/const yedekGorsel=\(n,kompakt=false\)/,"missing category covers must use a story-specific editorial graphic instead of a shared placeholder");
 assert.doesNotMatch(worker,/cover_url\s*\|\|\s*['"]\/assets\/paylasim\/haberler\.webp/,"category rendering must not reuse a generic share image for unrelated stories");
@@ -58,7 +61,7 @@ assert.match(worker,/cover_url NOT LIKE '\/assets\/paylasim\/%'/,"generic share 
 assert.ok(worker.includes("if(!c || baskaHabereAit || repeated || placeholder) return ownCover || ''"),"mismatched or repeated covers must be hidden when no story-specific replacement exists");
 assert.match(worker,/expirationTtl:300/,"public news hot cache must reduce repeated D1 reads");
 assert.match(worker,/if\(items\.length\) writes\.push\(env\.KV\.put\('news:live-feed:v1:last-good'/,"empty news responses must not overwrite live last-good data");
-assert.match(homepage,/if\(news\.length\) writes\.push\(env\.KV\.put\(HOMEPAGE_STALE_KEY/,"empty homepage responses must not overwrite last-good data");
+assert.ok(homepage.includes("if(news.length && (!stale || JSON.stringify(homepageFreshData(stale))!==value))"),"empty or unchanged homepage responses must not overwrite last-good data");
 assert.match(worker,/category=\? AND slug<>\? ORDER BY published_at DESC LIMIT 3/,"related news must use category index");
 assert.doesNotMatch(worker,/ORDER BY CASE WHEN category=\? THEN 0 ELSE 1 END/,"related news must not sort the entire published table");
 assert.match(worker,/duplicatePlaceholders/,"admin cover filters must use cached duplicate slugs");
@@ -73,8 +76,11 @@ assert.match(intel,/news-intelligence:status:v1/,"news intelligence dashboard st
 assert.match(guard,/words >= 120/,"short-form news word count gate must be consistent");
 assert.match(guard,/paragraphs >= 3/,"short-form news paragraph gate must be consistent");
 
-assert.match(worker,/overlayStaticArchiveOnPublishedSnapshot\(env\)/,"static archive corrections must overlay last-good KV snapshot while D1 quota is unavailable");
-assert.match(worker,/news:published-snapshot:archive-overlay:refresh-after/,"static archive overlay must be rate limited through KV");
+assert.match(worker,/archiveAvailable=true/,"static archive data must be merged into the combined last-good snapshot");
+assert.ok(worker.includes("source:'last-good+static-archive'"),"static archive fallback must stay available while D1 quota is unavailable");
+assert.match(worker,/refresh_after:nextRefreshAt/,"combined snapshot must carry its own refresh cooldown");
+assert.doesNotMatch(worker,/overlayStaticArchiveOnPublishedSnapshot/,"standalone overlay KV job must be removed after merging into the snapshot refresh");
+assert.doesNotMatch(worker,/news:published-snapshot:archive-overlay:refresh-after/,"legacy overlay marker must not be queried by the public health endpoint or scheduler");
 assert.match(worker,/if\(!c \|\| baskaHabereAit \|\| repeated \|\| placeholder\) return ownCover \|\| ''/,"mismatched, repeated, or generic covers must be hidden unless a story-specific asset exists");
 assert.match(worker,/const yedekGorsel=\(n,kompakt=false\)/,"missing category covers must use a story-specific editorial graphic instead of a shared placeholder");
 assert.doesNotMatch(worker,/cover_url\s*\|\|\s*['"]\/assets\/paylasim\/haberler\.webp/,"category rendering must not reuse a generic share image for unrelated stories");

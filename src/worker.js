@@ -1,6 +1,7 @@
 /* BTMEDYA live newsroom automation: category intelligence + admin alarm center enabled. */
 import { BtmedyaWorkflow } from "./btmedya-workflow.js";
 import { WorkflowStatusDO } from "./workflow-status-do.js";
+import { shouldRunKvMaintenance } from "./kv-maintenance-schedule.js";
 import { renderNewsPage } from "./news-page.js";
 import { renderLiveHomepage } from "./homepage-live-content.js";
 import { enrichNewsCoverItems } from "./news-cover-enrichment.js";
@@ -452,7 +453,6 @@ async function newsApi(request, env, url, ctx){
     const aiQuota=await kvNum('autopilot:workers-ai-quota-until:v1');
     const d1Idx=await kvNum('btmedya:d1-read-indexes:retry-after');
     const archiveSync=await kvNum('news:archive-corrections-sync:v2:retry-after');
-    const overlayRetry=await kvNum('news:published-snapshot:archive-overlay:refresh-after');
     const otomasyon={
       heartbeat:await kvJson('automation:heartbeat'),
       autopilot:await kvJson('automation:autopilot:last'),
@@ -461,7 +461,7 @@ async function newsApi(request, env, url, ctx){
       aiQuotaUntil:aiQuota>nowMs?new Date(aiQuota).toISOString():null,
       d1IndexBackoffUntil:d1Idx>nowMs?new Date(d1Idx).toISOString():null,
       archiveSyncBackoffUntil:archiveSync>nowMs?new Date(archiveSync).toISOString():null,
-      snapshotOverlayBackoffUntil:overlayRetry>nowMs?new Date(overlayRetry).toISOString():null
+      snapshotOverlayBackoffUntil:null
     };
     // Direct Social durumu: Metricool aboneliği olmadan haber paylaşımının
     // nerede durduğunu panel girişi olmadan da görebilmek için yalnız sayım
@@ -2496,46 +2496,6 @@ async function syncCuratedArchiveCorrections(env){
   }
 }
 
-const PUBLISHED_ARCHIVE_OVERLAY_RETRY_KEY='news:published-snapshot:archive-overlay:refresh-after';
-async function overlayStaticArchiveOnPublishedSnapshot(env){
-  if(!env.KV||!env.ASSETS) return {ok:false,reason:'KV/ASSETS binding missing'};
-  try{
-    const retryAt=Number(await env.KV.get(PUBLISHED_ARCHIVE_OVERLAY_RETRY_KEY)||0);
-    if(retryAt>Date.now()) return {ok:true,skipped:true,retryAt};
-  }catch{}
-  try{
-    const response=await env.ASSETS.fetch(new Request(new URL('/data/haberler.json','https://btmedya.com.tr')));
-    if(!response.ok) throw new Error('static archive unavailable: HTTP '+response.status);
-    const archive=await response.json();
-    const current=await readPublishedNewsSnapshot(env);
-    const bySlug=new Map((current?.items||[]).filter(x=>x?.slug).map(x=>[x.slug,x]));
-    let changed=0;
-    for(const item of (Array.isArray(archive)?archive:[])){
-      if(!item?.slug) continue;
-      const old=bySlug.get(item.slug)||{};
-      const merged={...old,...item,id:old.id??item.id,status:old.status||'published'};
-      if(JSON.stringify(old)!==JSON.stringify(merged)) changed++;
-      bySlug.set(item.slug,merged);
-    }
-    const items=[...bySlug.values()].sort((a,b)=>{
-      const ad=Date.parse(a.published_at||a.updated_at||0)||0;
-      const bd=Date.parse(b.published_at||b.updated_at||0)||0;
-      return bd-ad;
-    }).slice(0,550);
-    if(changed||!current){
-      await env.KV.put(PUBLISHED_NEWS_SNAPSHOT_KEY,JSON.stringify({at:new Date().toISOString(),items}),{expirationTtl:PUBLISHED_NEWS_SNAPSHOT_TTL});
-      console.log('[news-snapshot] static archive overlay merged',changed,'records');
-    }
-    await env.KV.put(PUBLISHED_ARCHIVE_OVERLAY_RETRY_KEY,String(Date.now()+15*60*1000),{expirationTtl:172800});
-    return {ok:true,changed,items:items.length};
-  }catch(error){
-    const message=String(error?.message||error);
-    await env.KV.put(PUBLISHED_ARCHIVE_OVERLAY_RETRY_KEY,String(Date.now()+15*60*1000),{expirationTtl:172800}).catch(()=>{});
-    console.warn('[news-snapshot] archive overlay deferred:',message.slice(0,220));
-    return {ok:false,error:message.slice(0,220)};
-  }
-}
-
 const PUBLISHED_NEWS_SNAPSHOT_KEY='news:published-snapshot:v1:last-good';
 const PUBLISHED_NEWS_REFRESH_KEY='news:published-snapshot:v1:refresh-after';
 const PUBLISHED_NEWS_SNAPSHOT_TTL=7*24*60*60;
@@ -2550,32 +2510,98 @@ async function readPublishedNewsSnapshot(env){
   }
 }
 async function refreshPublishedNewsSnapshot(env){
-  if(!env.DB||!env.KV) return {ok:false,reason:'DB/KV binding missing'};
-  try{
-    const retryAt=Number(await env.KV.get(PUBLISHED_NEWS_REFRESH_KEY)||0);
-    if(retryAt>Date.now()) return {ok:false,skipped:true,retryAt};
-  }catch{}
-  try{
-    const result=await env.DB.prepare(
-      "SELECT id,slug,title,excerpt,body,category,author,cover_url,video_url,published_at,source_url,original_date,archive_note,updated_at FROM news WHERE status='published' AND COALESCE(slug,'')<>'' ORDER BY published_at DESC LIMIT 500"
-    ).all();
-    const items=Array.isArray(result?.results)?result.results:[];
-    const snapshot={at:new Date().toISOString(),items};
-    await env.KV.put(PUBLISHED_NEWS_SNAPSHOT_KEY,JSON.stringify(snapshot),{expirationTtl:PUBLISHED_NEWS_SNAPSHOT_TTL});
-    await env.KV.put(PUBLISHED_NEWS_REFRESH_KEY,String(Date.now()+15*60*1000),{expirationTtl:172800});
-    console.log('[news-snapshot] refreshed',items.length,'published articles');
-    return {ok:true,count:items.length};
-  }catch(error){
-    const message=String(error?.message||error);
-    const quota=/row read limit|exceeded d1|7500/i.test(message);
-    const now=new Date();
-    const retry=quota
-      ? Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()+1,0,5,0)
-      : Date.now()+15*60*1000;
-    await env.KV.put(PUBLISHED_NEWS_REFRESH_KEY,String(retry),{expirationTtl:172800}).catch(()=>{});
-    console.warn('[news-snapshot] refresh deferred:',message.slice(0,220));
-    return {ok:false,error:message.slice(0,220),retryAt:retry};
+  if(!env.KV) return {ok:false,reason:'KV binding missing'};
+  const current=await readPublishedNewsSnapshot(env);
+  const now=Date.now();
+  let retryAt=Number(current?.refresh_after||0);
+  // Read the old cooldown key only for snapshots written by the previous version.
+  if(!retryAt){
+    try{retryAt=Number(await env.KV.get(PUBLISHED_NEWS_REFRESH_KEY)||0);}catch{}
   }
+  if(retryAt>now) return {ok:true,skipped:true,retryAt};
+
+  let d1Items=null;
+  let d1Error=null;
+  if(env.DB){
+    try{
+      const result=await env.DB.prepare(
+        "SELECT id,slug,title,excerpt,body,category,author,cover_url,video_url,published_at,source_url,original_date,archive_note,updated_at FROM news WHERE status='published' AND COALESCE(slug,'')<>'' ORDER BY published_at DESC LIMIT 500"
+      ).all();
+      d1Items=Array.isArray(result?.results)?result.results:[];
+    }catch(error){
+      d1Error=error;
+      console.warn('[news-snapshot] D1 refresh deferred; retaining last-good records:',String(error?.message||error).slice(0,220));
+    }
+  }else{
+    d1Error=new Error('D1 binding missing');
+  }
+
+  // Compose the D1 snapshot and the repository archive in memory, then write
+  // the final combined snapshot once. Previously this ran as two independent
+  // jobs and rewrote the snapshot twice plus two separate cooldown keys.
+  const bySlug=new Map();
+  const baseItems=Array.isArray(d1Items)?d1Items:(current?.items||[]);
+  for(const item of baseItems){
+    if(item?.slug) bySlug.set(item.slug,{...item});
+  }
+
+  let archiveMerged=0;
+  let archiveAvailable=false;
+  if(env.ASSETS){
+    try{
+      const response=await env.ASSETS.fetch(new Request(new URL('/data/haberler.json','https://btmedya.com.tr')));
+      if(!response.ok) throw new Error('static archive unavailable: HTTP '+response.status);
+      const archive=await response.json();
+      archiveAvailable=true;
+      for(const item of (Array.isArray(archive)?archive:[])){
+        if(!item?.slug) continue;
+        const old=bySlug.get(item.slug)||{};
+        const merged={...old,...item,id:old.id??item.id,status:old.status||'published'};
+        if(JSON.stringify(old)!==JSON.stringify(merged)) archiveMerged++;
+        bySlug.set(item.slug,merged);
+      }
+    }catch(error){
+      console.warn('[news-snapshot] static archive overlay unavailable:',String(error?.message||error).slice(0,220));
+    }
+  }
+
+  if(d1Error&&!current&&!archiveAvailable){
+    return {ok:false,reason:'D1 and static archive are unavailable'};
+  }
+
+  const items=[...bySlug.values()].sort((a,b)=>{
+    const ad=Date.parse(a.published_at||a.updated_at||0)||0;
+    const bd=Date.parse(b.published_at||b.updated_at||0)||0;
+    return bd-ad;
+  }).slice(0,550);
+
+  let nextRefreshAt=Date.now()+15*60*1000;
+  if(d1Error){
+    const message=String(d1Error?.message||d1Error);
+    if(/row read limit|exceeded d1|7500/i.test(message)){
+      const date=new Date();
+      nextRefreshAt=Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),date.getUTCDate()+1,0,5,0);
+    }
+  }
+
+  const snapshot={
+    at:new Date().toISOString(),
+    refresh_after:nextRefreshAt,
+    items
+  };
+  try{
+    await env.KV.put(PUBLISHED_NEWS_SNAPSHOT_KEY,JSON.stringify(snapshot),{expirationTtl:PUBLISHED_NEWS_SNAPSHOT_TTL});
+  }catch(error){
+    console.warn('[news-snapshot] combined snapshot write failed:',String(error?.message||error).slice(0,220));
+    return {ok:false,error:String(error?.message||error).slice(0,220),retryAt:nextRefreshAt};
+  }
+
+  if(d1Error){
+    console.warn('[news-snapshot] retained merged last-good snapshot',items.length,'records; retry at',new Date(nextRefreshAt).toISOString());
+    return {ok:true,source:'last-good+static-archive',count:items.length,archiveMerged,retryAt:nextRefreshAt};
+  }
+  console.log('[news-snapshot] refreshed combined snapshot',items.length,'records; archive merged',archiveMerged);
+  return {ok:true,source:'d1+static-archive',count:items.length,archiveMerged};
 }
 
 /* 15 dakikalık izleme döngüsü (site OS, ajans süpervizörü, merak radarı).
@@ -2600,24 +2626,21 @@ async function onbesDakikaTuru(env, minute){
 
 /* production-reconcile: keep GitHub main as the sole Cloudflare Workers Builds source of truth. */
 export default { async scheduled(controller, env, ctx){
-  // Additive read-optimized indexes are installed once after D1's daily free
-  // quota window reopens. If quota is exhausted, KV backoff avoids retry spam.
-  await ensureD1ReadIndexes(env);
-  // Curated archive fixes are copied to matching published D1 rows once.
-  // Failed attempts back off until the daily free quota opens again.
-  await syncCuratedArchiveCorrections(env);
-  // Store a bounded last-good list, then merge corrected static archive
-  // records even while D1 is still over its daily free read quota.
-  await refreshPublishedNewsSnapshot(env);
-  await overlayStaticArchiveOnPublishedSnapshot(env);
-  // Clear old rendered HTML only after the source, copy and cover fields are
-  // present in KV; the next page request renders from repaired records.
-  await invalidateStaticArchivePageCaches(env);
   const cron=String(controller?.cron||"");
   const scheduledRaw=Number(controller?.scheduledTime||0);
   const scheduledAt=new Date(scheduledRaw>1e12?scheduledRaw:(scheduledRaw?scheduledRaw*1000:Date.now()));
   const minute=scheduledAt.getUTCMinutes();
   const hour=scheduledAt.getUTCHours();
+
+  // KV-backed maintenance already has a 15-minute retry window. Running all
+  // five guards on every 5-minute event caused needless KV reads; align them
+  // with their own retry cadence without changing the news/social job cadence.
+  if(shouldRunKvMaintenance(cron,minute)){
+    await ensureD1ReadIndexes(env);
+    await syncCuratedArchiveCorrections(env);
+    await refreshPublishedNewsSnapshot(env);
+    await invalidateStaticArchivePageCaches(env);
+  }
 
   if(cron==="0 5 * * *"||cron==="0 11 * * *"){
     const ogle=cron==="0 11 * * *";
@@ -2998,14 +3021,26 @@ export default { async scheduled(controller, env, ctx){
           "SELECT slug,title,excerpt,category,cover_url,published_at,updated_at FROM news WHERE status='published' AND slug<>'' ORDER BY published_at DESC LIMIT 500"
         ).all();
         rows=result?.results||[];
-        if(env.KV) await Promise.all([
-          env.KV.put(categoryHotKey,JSON.stringify({rows,cached_at:new Date().toISOString()}),{expirationTtl:60}).catch(()=>{}),
-          env.KV.put(categoryStaleKey,JSON.stringify({rows,cached_at:new Date().toISOString()}),{expirationTtl:21600}).catch(()=>{})
-        ]);
+        if(env.KV) await env.KV.put(
+          categoryHotKey,
+          JSON.stringify({rows,cached_at:new Date().toISOString()}),
+          {expirationTtl:60}
+        ).catch(()=>{});
       }catch(e){
         console.warn('[category] D1 unavailable; trying last-good category index:',e?.message||e);
         if(env.KV){
           try{const stale=await env.KV.get(categoryStaleKey,'json');if(stale&&Array.isArray(stale.rows)) rows=stale.rows;}catch{}
+        }
+        if(!rows && env.KV){
+          try{
+            const snapshot=await env.KV.get('news:published-snapshot:v1:last-good','json');
+            if(snapshot&&Array.isArray(snapshot.items)){
+              rows=snapshot.items.map(item=>({
+                slug:item.slug,title:item.title,excerpt:item.excerpt,category:item.category,
+                cover_url:item.cover_url,published_at:item.published_at,updated_at:item.updated_at
+              }));
+            }
+          }catch{}
         }
         if(!rows) rows=[];
       }
@@ -3278,8 +3313,10 @@ export default { async scheduled(controller, env, ctx){
           const html=renderNewsPage(n, url.origin, vlib, related);
           if(env.KV && newsPageKvWriteGuard.canWrite()){
             try{
+              // Keep the hot HTML response in KV. Legacy stale HTML entries remain
+              // readable as fallback but are no longer refreshed; the combined
+              // published-news snapshot is the durable fallback source.
               await env.KV.put(pageCacheKey,html,{expirationTtl:60});
-              await env.KV.put(stalePageCacheKey,html,{expirationTtl:21600});
             }catch(e){
               const kvWriteState=newsPageKvWriteGuard.recordError(e);
               if(kvWriteState==='daily-limit') console.warn('[news-page] KV daily write limit reached; article-page cache writes paused until 00:00 UTC');
@@ -3293,8 +3330,9 @@ export default { async scheduled(controller, env, ctx){
       if(slug && env.KV && newsPageKvWriteGuard.canWrite() && staticResponse.ok && (staticResponse.headers.get('content-type')||'').includes('text/html')){
         try{
           const staticHtml=await staticResponse.clone().text();
+          // Do not refresh the legacy long-lived HTML copy; retain only the
+          // short hot entry and use the published snapshot/static archive fallback.
           await env.KV.put(pageCacheKey,staticHtml,{expirationTtl:60});
-          await env.KV.put(stalePageCacheKey,staticHtml,{expirationTtl:21600});
         }catch(e){
           const kvWriteState=newsPageKvWriteGuard.recordError(e);
           if(kvWriteState==='daily-limit') console.warn('[news-page] KV daily write limit reached; article-page cache writes paused until 00:00 UTC');

@@ -43,6 +43,8 @@ jobs:
         run: node tools/admin-giris-testi.mjs
       - name: Site OS migration and taxonomy regression
         run: python3 tools/site-os-migration-test.py
+      - name: KV maintenance schedule regression
+        run: node tools/kv-usage-optimization.test.mjs
       - name: Core wiring
         run: |
           grep -q 'btmedya-core' src/worker.js
