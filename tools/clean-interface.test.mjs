@@ -9,6 +9,8 @@ const mobilePolish=fs.readFileSync("public/mobile-polish-v4.css","utf8");
 const portal=fs.readFileSync("public/haberler/index.html","utf8");
 const pkg=JSON.parse(fs.readFileSync("package.json","utf8"));
 const navigation=fs.readFileSync("public/navigation-simplification.css","utf8");
+const menuJs=fs.readFileSync("public/kategori-menu.js","utf8");
+const menuCss=fs.readFileSync("public/kategori-menu.css","utf8");
 
 assert.match(home,/btmedya-clean-interface-v1\.css\?v=20261224-1/,"homepage must load the clean interface stylesheet");
 assert.match(portal,/btmedya-clean-interface-v1\.css\?v=20261224-1/,"newsroom and category pages must load the same interface stylesheet");
@@ -42,6 +44,12 @@ for(const id of ["news","medya","programlar","hizli-baslangic","portfoy","sosyal
 assert.match(home,/data-giris-v5/,"current v10 intro experience must remain");
 assert.match(home,/class="hero-paths-static"/,"primary three-path navigation must remain");
 assert.match(home,/class="mobile-quick-nav"/,"mobile quick navigation must remain");
+assert.match(home,/id="menuToggle"[^>]*aria-controls="siteMenu"/,"hamburger must retain its accessible menu target");
+assert.match(home,/kategori-menu\\.js\\?v=20261011-v4c/,"the simplified category menu controller must remain loaded");
+assert.match(menuJs,/role=['"]tablist['"]/,"the category menu must retain its accessible tab list");
+assert.match(menuJs,/aria-selected=/,"category menu tabs must retain their selection state");
+assert.match(menuJs,/const SIRA=\['haber','tanitim','sosyal'\]/,"the three primary menu groups must remain in editorial order");
+assert.match(menuCss,/\.btkm-sekmeler/,"the simplified menu tab strip must remain styled");
 assert.doesNotMatch(navigation,/\.mobile-quick-nav\s*\{\s*display\s*:\s*none\s*!important\s*\}/,
   "navigation simplification must not globally hide mobile quick navigation");
 assert.match(pkg.scripts["ci:verify"],/clean-interface\.test\.mjs/,"clean interface regression test must run in CI");
