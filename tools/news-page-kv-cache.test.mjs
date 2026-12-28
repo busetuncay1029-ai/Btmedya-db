@@ -31,7 +31,7 @@ assert.ok(route.includes("env.KV.get(stalePageCacheKey)"),
   'existing last-good article HTML remains readable during migration');
 assert.ok(!route.includes("KV.put(stalePageCacheKey"),
   'legacy stale HTML entries must be read-only and allowed to expire naturally');
-assert.ok(route.includes("news:published-snapshot:v1:last-good"),
+assert.ok(worker.includes("news:published-snapshot:v1:last-good"),
   'the combined published-news snapshot remains the durable fallback source');
 const staleCacheAt = route.indexOf('env.KV.get(stalePageCacheKey)');
 const staticFallbackAt = route.indexOf('if(!n && env.ASSETS)');
