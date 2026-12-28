@@ -1386,12 +1386,11 @@ function normalizeSocialPlatforms(input){
   return [...new Set(raw.map(x=>String(x||'').trim().toLowerCase()).filter(Boolean))].slice(0,20);
 }
 function socialPlatformCheck(env,platforms){
-  const connected=metricoolConnectedNetworks(env);
   const unknown=platforms.filter(p=>!SOCIAL_PLATFORM_NETWORK[p]);
   const requested=platforms.map(p=>SOCIAL_PLATFORM_NETWORK[p]).filter(Boolean);
-  const nativeReady=new Set(["facebook","instagram","tiktok","youtube"]);
-  const disconnected=[...new Set(requested.filter(n=>!nativeReady.has(n) || !connected.has(n)))];
-  return {ok:!unknown.length&&!disconnected.length,unknown,disconnected,connected};
+  const supported=new Set(["facebook","instagram","tiktok","youtube"]);
+  const disconnected=[...new Set(requested.filter(n=>!supported.has(n)))];
+  return {ok:!unknown.length&&!disconnected.length,unknown,disconnected,connected:supported};
 }
 
 async function socialApi(request, env, url, ctx){
