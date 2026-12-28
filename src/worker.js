@@ -2198,10 +2198,8 @@ function routePlan({mime='',width=0,height=0,duration_s=0,has_audio=0}){
 }
 
 /* Yayindaki yeni haberlerden sosyal gonderi hazirlar.
-   Gorsel: haberin 4:5 JPEG sosyal karti (Instagram webp kabul etmez);
-   kart yoksa kapak. Metin: baslik + spot + haber adresi + kunye + etiket.
-   Otomatik planlama panelden acilir ve yalniz Metricool anahtari varken
-   ve haber taze ise calisir; aksi halde gonderi "onayda" bekler. */
+   Görsel ve metin haber kaynağından türetilir. Planlama, resmi OAuth
+   bağlantılı Direct Social hesaplarına gönderim kuyruğu açar; Metricool gerekmez. */
 function sosyalPlatformlariMedyaIleUyumla(platformlar, mediaKey){
   const isVideo=/\.(mp4|mov|m4v|webm)(?:$|\?)/i.test(String(mediaKey||''));
   return [...new Set((Array.isArray(platformlar)?platformlar:[]).map(String).map(p=>{
@@ -2276,7 +2274,7 @@ async function autoPrepareSocialDrafts(env, limit=3){
       }
       const fresh=newsFreshness(n,{now:Date.now(),maxAgeHours:48,sourceOnly:true});
       const sosyalAglar=platformlar.filter(p=>p!=='instagram-post' || /\.jpe?g$/i.test(mediaKey));
-      const otomatik=Boolean(mediaKey) && (mediaKey!=='static/sosyal-kart/'+n.slug+'.jpg' || await varlikVar(env,kart)) && fresh.ok && ayar.otomatikPlanla && Boolean(env.METRICOOL_USER_TOKEN) && sosyalAglar.length>0;
+      const otomatik=Boolean(mediaKey) && (mediaKey!=='static/sosyal-kart/'+n.slug+'.jpg' || await varlikVar(env,kart)) && fresh.ok && ayar.otomatikPlanla && sosyalAglar.length>0;
       const yuva=otomatik ? await sonrakiYuva(env,ayar) : null;
       const status=yuva ? 'planlandi' : 'onayda';
       const now=new Date().toISOString();
