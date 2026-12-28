@@ -16,19 +16,27 @@ export function metricoolConnectedNetworks(_env) {
 }
 
 export function socialProviderStatus(env = {}) {
-  const missing = [];
-  if (!String(env.META_APP_ID || "").trim()) missing.push("META_APP_ID");
-  if (!String(env.META_APP_SECRET || "").trim()) missing.push("META_APP_SECRET");
-  if (!String(env.SOCIAL_TOKEN_ENCRYPTION_KEY || "").trim()) missing.push("SOCIAL_TOKEN_ENCRYPTION_KEY");
-  if (!env.DB) missing.push("DB");
-  if (!env.KV) missing.push("KV");
+  const metaMissing = [];
+  if (!String(env.META_APP_ID || "").trim()) metaMissing.push("META_APP_ID");
+  if (!String(env.META_APP_SECRET || "").trim()) metaMissing.push("META_APP_SECRET");
+  if (!String(env.SOCIAL_TOKEN_ENCRYPTION_KEY || "").trim()) metaMissing.push("SOCIAL_TOKEN_ENCRYPTION_KEY");
+  if (!env.DB) metaMissing.push("DB");
+  if (!env.KV) metaMissing.push("KV");
+  const tiktokMissing = ["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"].filter(k => !String(env[k] || "").trim());
+  const youtubeMissing = ["YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET"].filter(k => !String(env[k] || "").trim());
+  const readiness = {
+    facebook: metaMissing,
+    instagram: metaMissing,
+    tiktok: tiktokMissing,
+    youtube: youtubeMissing
+  };
   return Object.fromEntries(Object.entries(NATIVE).map(([id, p]) => [id, {
     label: p.label,
     api: "Official platform API",
     managedBy: p.managedBy,
-    configured: missing.length === 0,
+    configured: readiness[id].length === 0,
     connected: false,
-    missing: id === "facebook" || id === "instagram" ? [...missing] : [...missing, id === "tiktok" ? "TIKTOK_CLIENT_KEY/TIKTOK_CLIENT_SECRET" : id === "youtube" ? "YOUTUBE_CLIENT_ID/YOUTUBE_CLIENT_SECRET" : "OAuth connection"],
+    missing: readiness[id],
     note: "Hesap bazlı OAuth bağlantısı Direct Social çalışma alanında ayrıca doğrulanır."
   }]));
 }
