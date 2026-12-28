@@ -75,7 +75,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .section-head .kicker,.kicker{color:var(--bt-clean-accent)!important;letter-spacing:.12em!important}
 .section-head h2,.display{letter-spacing:-.025em!important;line-height:.96!important}
 .section-side{max-width:440px!important}
-.section-side p,.hero-paths-head>p,.bt-world-intro p{color:var(--bt-clean-muted)!important;line-height:1.65!important}
+.section-side p,.hero-paths-head>p{color:var(--bt-clean-muted)!important;line-height:1.65!important}
 .inline-links{gap:10px!important}
 .text-link{min-height:42px;display:inline-flex;align-items:center;color:#f2d58d!important}
 .button,.button-dark,.top-cta,.quote{
