@@ -119,7 +119,7 @@ h1{max-width:1000px;font-size:clamp(48px,7.5vw,112px);line-height:.88;letter-spa
     <button class="btn" id="save">Taslak kaydet</button>
     <button class="btn primary" id="publish">Yayınla</button>
   </div>
-  <div id="status" class="status">1. Yolu seç → 2. kaynağı doğrula → 3. üret → 4. kontrol et → 5. yayınla.</div>
+  <div id="status" class="status">1. Kategori seç → 2. İçeriği gir → 3. Görsel / YouTube ekle → 4. Önizle ve yayınla.</div>
   <section class="path-guide" aria-label="BTMEDYA üç ana yol">
     <a class="path-card is-active" href="/admin/editor/"><span>01</span><b>HABER &amp; MEDYA</b><small>Kaynak · editör · SEO · yayın</small><i>↗</i></a>
     <a class="path-card" href="/admin/musteri-sosyal/"><span>02</span><b>SOSYAL &amp; DİJİTAL</b><small>İçerik · hesap · SEO · otomasyon</small><i>↗</i></a>
@@ -272,8 +272,8 @@ async function uploadCover(file){
  if(file.size>20*1024*1024)throw new Error('Görsel 20 MB sınırını aşıyor.');
  const status=$('#coverUploadStatus'),button=$('#coverPick');button.disabled=true;status.textContent='Görsel hazırlanıyor…';
  try{
-  const meta=await req('/api/media',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({original_name:file.name,mime:file.type,size:file.size,category:'haber',title:val('#title'),description:val('#excerpt'),alt_text:val('#title'),tags:[val('#category')].filter(Boolean),published:1,slot:'haber-kapak',sort_order:0,ai_generated:false,width:0,height:0})});
   const bitmap=await createImageBitmap(file).catch(()=>null),width=bitmap?.width||0,height=bitmap?.height||0;bitmap?.close?.();
+  const meta=await req('/api/media',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({original_name:file.name,mime:file.type,size:file.size,category:'haber',title:val('#title'),description:val('#excerpt'),alt_text:val('#title'),tags:[val('#category')].filter(Boolean),published:1,slot:'haber-kapak',sort_order:0,ai_generated:false,width,height})});
   const partSize=10*1024*1024,parts=[],total=Math.max(1,Math.ceil(file.size/partSize));
   for(let offset=0,n=1;offset<file.size;offset+=partSize,n++){
    const blob=file.slice(offset,Math.min(file.size,offset+partSize));
@@ -362,7 +362,8 @@ function taxonomyMeta(label){
  const x=fall[label]||fall.Gündem;return {taxonomy_path:x[0],taxonomy_group:x[1],taxonomy_item:x[2]};
 }
 async function save(publish=false){
- const s=seo(),title=val('#title');if(!title)return setStatus('Başlık gerekli.','err');
+ const s=seo(),title=val('#title'),video=val('#video');if(!title)return setStatus('Başlık gerekli.','err');
+ if(video&&!youtubeEmbedId(video)&&!/\.(mp4|webm)(\?|$)/i.test(video))return setStatus('Video alanına geçerli bir YouTube bağlantısı veya MP4/WebM adresi gir.','err');
  const tx=taxonomyMeta(val('#category'));
  const effectivePublish=publish||editingStatus==='published';
  const payload={title,slug:s.slug,excerpt:val('#excerpt'),body:val('#body'),category:val('#category'),...tx,
