@@ -453,7 +453,6 @@ async function newsApi(request, env, url, ctx){
     const aiQuota=await kvNum('autopilot:workers-ai-quota-until:v1');
     const d1Idx=await kvNum('btmedya:d1-read-indexes:retry-after');
     const archiveSync=await kvNum('news:archive-corrections-sync:v2:retry-after');
-    const overlayRetry=await kvNum('news:published-snapshot:archive-overlay:refresh-after');
     const otomasyon={
       heartbeat:await kvJson('automation:heartbeat'),
       autopilot:await kvJson('automation:autopilot:last'),
@@ -462,7 +461,7 @@ async function newsApi(request, env, url, ctx){
       aiQuotaUntil:aiQuota>nowMs?new Date(aiQuota).toISOString():null,
       d1IndexBackoffUntil:d1Idx>nowMs?new Date(d1Idx).toISOString():null,
       archiveSyncBackoffUntil:archiveSync>nowMs?new Date(archiveSync).toISOString():null,
-      snapshotOverlayBackoffUntil:overlayRetry>nowMs?new Date(overlayRetry).toISOString():null
+      snapshotOverlayBackoffUntil:null
     };
     // Direct Social durumu: Metricool aboneliği olmadan haber paylaşımının
     // nerede durduğunu panel girişi olmadan da görebilmek için yalnız sayım
