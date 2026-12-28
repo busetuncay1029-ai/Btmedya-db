@@ -35,8 +35,8 @@ export function socialProviderStatus(env = {}) {
     api: "Official platform API",
     managedBy: p.managedBy,
     configured: readiness[id].length === 0,
-    connected: false,
+    connected: readiness[id].length === 0,
     missing: readiness[id],
-    note: "Hesap bazlı OAuth bağlantısı Direct Social çalışma alanında ayrıca doğrulanır."
+    note: readiness[id].length ? "Gerekli geliştirici yapılandırması eksik." : "Geliştirici yapılandırması hazır; hesap OAuth durumu ayrıca doğrulanır."
   }]));
 }
