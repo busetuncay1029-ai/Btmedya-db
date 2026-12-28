@@ -631,24 +631,6 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
     }, {passive:true});
   }
 
-  const storyLab = d.querySelector('.story-lab');
-  if (storyLab && !reduced) {
-    let storyRaf = 0;
-    const updateStory = () => {
-      storyRaf = 0;
-      const rect = storyLab.getBoundingClientRect();
-      const travel = Math.max(1, storyLab.offsetHeight - window.innerHeight);
-      const progress = Math.min(1, Math.max(0, -rect.top / travel));
-      storyLab.style.setProperty('--story-progress', progress.toFixed(3));
-      storyLab.style.setProperty('--story-x', ((progress - .5) * 2).toFixed(3));
-      storyLab.style.setProperty('--story-y', (progress * 2 - 1).toFixed(3));
-    };
-    const requestStory = () => { if (!storyRaf) storyRaf = requestAnimationFrame(updateStory); };
-    window.addEventListener('scroll', requestStory, {passive:true});
-    window.addEventListener('resize', requestStory, {passive:true});
-    requestStory();
-  }
-
   /* Sinematik kimlik: sembol, imlecin yönünü takip eden küçük bir 3D obje
      gibi davranır; dokunmatik ve reduced-motion cihazlarda pasif kalır. */
   const logo = d.querySelector('[data-logo-3d]');
@@ -767,55 +749,6 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
     }
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',loadSocialFeedHome,{once:true});else loadSocialFeedHome();
-})();
-
-/* BT WORLD NAVIGATOR */
-(function(){
-  const stage=document.querySelector('[data-world-stage]');
-  if(!stage) return;
-  const frame=stage.querySelector('[data-world-image]');
-  const kicker=stage.querySelector('[data-world-kicker]');
-  const title=stage.querySelector('[data-world-title]');
-  const source=stage.querySelector('[data-world-source]');
-  const detail=stage.querySelector('[data-world-detail]');
-  const tabs=[...stage.querySelectorAll('[data-world]')];
-  function activate(tab){
-    tabs.forEach(t=>{const active=t===tab;t.classList.toggle('is-active',active);t.setAttribute('aria-selected',active?'true':'false');});
-    stage.dataset.world=tab.dataset.world;
-    stage.querySelector('.bt-world-visual').classList.add('is-changing');
-    window.setTimeout(()=>{
-      frame.style.backgroundImage='url("'+tab.dataset.image+'")';
-      kicker.textContent=tab.dataset.kicker||'';
-      title.textContent=tab.dataset.title||'';
-      source.textContent=tab.dataset.source||'';
-      detail.textContent=tab.dataset.desc||'';
-      stage.querySelector('.bt-world-visual').classList.remove('is-changing');
-    },180);
-  }
-  activate(tabs[0]);
-  /* Panelden "Sahada calisirken kare" yuvasina atanan gorsel 01/HABER
-     sekmesine gecer. Kaynak satiri da atanan dosyanin kaydindan turer. */
-  window.btYuvalar && window.btYuvalar.then(y=>{
-    tabs.forEach(tab=>{
-      const a=tab.dataset.slotImage && y[tab.dataset.slotImage];
-      if(!a || a.tur!=='image') return;
-      tab.dataset.image=a.url;
-      tab.dataset.source=(a.gercek?'GERÇEK ÇEKİM':'AI ÜRETİMİ')+' · BUSE TUNCAY';
-      if(tab.classList.contains('is-active')){
-        frame.style.backgroundImage='url("'+a.url+'")';
-        source.textContent=tab.dataset.source;
-      }
-    });
-  });
-  tabs.forEach(tab=>{
-    tab.addEventListener('mouseenter',()=>activate(tab));
-    tab.addEventListener('focus',()=>activate(tab));
-    tab.addEventListener('click',()=>{
-      const link=tab.dataset.link;
-      if(link && link.startsWith('#')) document.querySelector(link)?.scrollIntoView({behavior:'smooth',block:'start'});
-      else if(link) window.location.href=link;
-    });
-  });
 })();
 
 /* ===== CINEMATIC HERO STORY ENGINE ===== */
