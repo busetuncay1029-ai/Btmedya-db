@@ -1532,11 +1532,11 @@ async function socialApi(request, env, url, ctx){
     const row=await env.DB.prepare('SELECT id,title,platforms,media_key,status,scheduled_at FROM social_posts WHERE id=?').bind(id).first().catch(()=>null);
     if(!row) return json({ok:false,error:'Bulunamadı'},404);
     const teslim=await env.DB.prepare('SELECT durum,attempts,retryable,hata FROM metricool_gonderim WHERE post_id=?').bind(id).first().catch(()=>null);
-    if(!teslim || teslim.durum!=='hata') return json({ok:false,error:'Yalnızca Metricool teslim hatası olan içerikler yeniden denenebilir'},409);
+    if(!teslim || teslim.durum!=='hata') return json({ok:false,error:'Bu eski gönderi eski sağlayıcı kuyruğunda hata durumunda değil.'},409);
     const platforms=normalizeSocialPlatforms(JSON.parse(row.platforms||'[]'));
     const platformCheck=socialPlatformCheck(env,platforms);
     if(platformCheck.unknown.length) return json({ok:false,error:'Desteklenmeyen sosyal platformu',platforms:platformCheck.unknown},400);
-    if(platformCheck.disconnected.length) return json({ok:false,error:'Metricool bağlantısı doğrulanmamış ağ: '+platformCheck.disconnected.join(', '),disconnected:platformCheck.disconnected},409);
+    if(platformCheck.disconnected.length) return json({ok:false,error:'Direct Social için desteklenmeyen ağ: '+platformCheck.disconnected.join(', '),disconnected:platformCheck.disconnected},409);
     if(!platforms.length) return json({ok:false,error:'En az bir sosyal platform seçilmelidir'},400);
     if(!row.media_key && platforms.some(p=>SOCIAL_PLATFORM_NETWORK[p] && ['instagram','tiktok','youtube'].includes(SOCIAL_PLATFORM_NETWORK[p])))
       return json({ok:false,error:'Seçilen platformlar için görsel/video gerekli; medya anahtarı eksik'},400);
