@@ -59,8 +59,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .hero-paths-grid>a small{max-width:34ch;color:var(--bt-clean-muted)!important;line-height:1.55!important}
 .hero-paths-grid>a i{color:var(--bt-clean-accent)!important}
 
-/* Remove repeated decorative blocks; the primary paths, newsroom, services and portfolio remain. */
-.bt-world,.ticker,.manifesto,.editorial-compass,.story-lab,.nextgen-proof-section,.revenue-section{display:none!important}
+/* Duplicate legacy homepage sections are removed from markup and guarded by CI. */
 .vitrine-status{background:#0c1219!important;border-block:1px solid var(--bt-clean-line)!important}
 .vitrine-status-inner{max-width:var(--bt-clean-width)!important;min-height:58px!important}
 .vitrine-status-item b{font-size:10px!important;letter-spacing:.08em!important}
@@ -76,7 +75,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .section-head .kicker,.kicker{color:var(--bt-clean-accent)!important;letter-spacing:.12em!important}
 .section-head h2,.display{letter-spacing:-.025em!important;line-height:.96!important}
 .section-side{max-width:440px!important}
-.section-side p,.hero-paths-head>p,.bt-world-intro p{color:var(--bt-clean-muted)!important;line-height:1.65!important}
+.section-side p,.hero-paths-head>p{color:var(--bt-clean-muted)!important;line-height:1.65!important}
 .inline-links{gap:10px!important}
 .text-link{min-height:42px;display:inline-flex;align-items:center;color:#f2d58d!important}
 .button,.button-dark,.top-cta,.quote{

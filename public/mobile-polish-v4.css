@@ -20,11 +20,11 @@
   .language-switch{font-size:9px!important;gap:5px!important}
   .hamburger{min-width:44px!important;min-height:44px!important;padding-inline:8px!important;font-size:10px!important}
 
-  .section,.manifesto,.story-lab,.founder-section,.contact-section,.source-section,.archive-section,.revenue-section{padding-inline:var(--bt-mobile-gutter)!important}
-  .section,.manifesto,.founder-section,.source-section,.archive-section,.revenue-section{padding-block:56px!important}
-  .story-lab{padding-block:54px!important}
+  .section,.founder-section,.contact-section,.source-section,.archive-section{padding-inline:var(--bt-mobile-gutter)!important}
+  .section,.founder-section,.source-section,.archive-section{padding-block:56px!important}
+  
   .section-head{gap:14px!important;margin-bottom:20px!important}
-  .section-head h2,.manifesto h2,.bt-world-head h2{font-size:clamp(36px,11.2vw,52px)!important;line-height:.92!important;letter-spacing:-.045em!important}
+  .section-head h2{font-size:clamp(36px,11.2vw,52px)!important;line-height:.92!important;letter-spacing:-.045em!important}
   .section-side{font-size:13px!important;line-height:1.58!important}
   .section-side a,.section-head a{display:inline-flex;min-height:42px;align-items:center}
   .kicker{font-size:9px!important;letter-spacing:.16em!important}
@@ -36,15 +36,15 @@
   .cinematic-actions{gap:7px!important}
   .cinematic-actions .button{min-height:46px!important}
 
-  .bt-world{padding-block:54px!important;overflow:hidden!important}
-  .bt-world-head{padding-inline:0!important;margin-bottom:18px!important}
-  .bt-world-stage{display:flex!important;flex-direction:column!important;gap:12px!important;padding-inline:0!important;min-height:0!important}
-  .bt-world-visual{order:1!important;width:100%!important;min-height:0!important;height:auto!important;aspect-ratio:4/5!important;border-radius:var(--bt-mobile-radius)!important;overflow:hidden!important}
-  .bt-world-frame{width:100%!important;height:100%!important;min-height:0!important;aspect-ratio:auto!important;background-size:cover!important;background-position:center center!important}
-  .bt-world-caption{left:14px!important;right:14px!important;bottom:14px!important}
-  .bt-world-caption strong{font-size:clamp(22px,6.5vw,30px)!important;line-height:1!important}
-  .bt-world-nav{order:2!important;display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important;padding:0!important}
-  .bt-world-tab{min-height:58px!important;padding:11px 12px!important;text-align:left!important;border-radius:14px!important}
+  
+  
+  
+  
+  
+  
+  
+  
+  
 
   .service-grid,.ai-grid,.source-grid{grid-template-columns:1fr 1fr!important;gap:8px!important}
   .service-grid article,.ai-grid article,.source-grid a,.offer-card{padding:15px!important;min-height:132px!important;border-radius:var(--bt-mobile-radius)!important}
@@ -76,21 +76,6 @@
   .social-feed-grid{display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important}
   .social-feed-grid>*{min-width:0!important}
 
-  /* SAHADAN / STORY ENGINE: never let the cinematic desktop positioning
-     collapse the section on phones. The editorial cards are the primary
-     mobile content and must be visible without JavaScript or scroll triggers. */
-  .story-lab{display:block!important;visibility:visible!important;opacity:1!important;height:auto!important;min-height:0!important;overflow:visible!important;position:relative!important}
-  .story-stage{display:block!important;position:relative!important;inset:auto!important;top:auto!important;height:auto!important;min-height:0!important;padding-top:54px!important;padding-bottom:22px!important;visibility:visible!important;opacity:1!important;overflow:visible!important}
-  .story-copy{display:block!important;visibility:visible!important;opacity:1!important;position:relative!important;z-index:2!important;max-width:none!important;margin-bottom:24px!important}
-  .story-cards{display:flex!important;visibility:visible!important;opacity:1!important;height:auto!important;min-height:0!important;position:relative!important;inset:auto!important;overflow-x:auto!important;overflow-y:visible!important;gap:10px!important;padding:2px 0 16px!important;margin:0!important;scroll-snap-type:x mandatory!important;-webkit-overflow-scrolling:touch;scrollbar-width:none!important}
-  .story-cards::-webkit-scrollbar{display:none!important}
-  .story-card,.story-card.story-card-main,.story-card.story-card-side{display:block!important;visibility:visible!important;opacity:1!important;position:relative!important;inset:auto!important;flex:0 0 86vw!important;width:86vw!important;max-width:86vw!important;height:auto!important;min-height:0!important;margin:0!important;transform:none!important;rotate:none!important;scroll-snap-align:start!important;box-shadow:0 20px 60px rgba(0,0,0,.38)!important;border-radius:16px!important;overflow:hidden!important}
-  .story-card img,.story-card .story-card-media-fallback{display:block!important;visibility:visible!important;opacity:1!important;width:100%!important;height:54vw!important;min-height:190px!important;max-height:280px!important;object-fit:cover!important}
-  .story-card-copy{display:block!important;visibility:visible!important;opacity:1!important;padding:14px 15px 17px!important}
-  .story-card-copy h3{font-size:clamp(21px,6vw,29px)!important;line-height:1!important}
-  .story-card-copy p{font-size:12px!important;line-height:1.55!important}
-  .story-scroll{position:static!important;margin:4px 0 0!important;color:#7d8893!important}
-  .story-progress{position:static!important;width:100%!important;margin-top:12px!important}
 
   .founder-section .founder-grid,.founder-section .founder-layout{grid-template-columns:1fr!important}
   .founder-section img{width:100%!important;max-height:62svh!important;object-fit:cover!important;object-position:center center!important;border-radius:var(--bt-mobile-radius)!important}
@@ -126,9 +111,9 @@
 @media (max-width:360px){
   .service-grid,.ai-grid,.source-grid,.portfoy-grid,.archive-live-grid{grid-template-columns:1fr!important}
   .social-profiles,.social-feed-grid{grid-template-columns:1fr!important}
-  .bt-world-nav{grid-template-columns:1fr!important}
+  
 }
 
 @media (prefers-reduced-motion:reduce){
-  .offer-grid,.story-cards{scroll-behavior:auto!important;scroll-snap-type:none!important}
+  .offer-grid{scroll-behavior:auto!important;scroll-snap-type:none!important}
 }

@@ -5,6 +5,9 @@ const BASE = process.env.BTMEDYA_BASE_URL || 'https://btmedya.com.tr';
 const pages = [
   {path:'/', name:'home'},
   {path:'/haberler/', name:'news'},
+  {path:'/haberler/balikesir/', name:'category-balikesir'},
+  {path:'/haberler/balikesir/bandirma/', name:'district-bandirma'},
+  {path:'/haberler/balikesir/edremit/', name:'district-edremit'},
   {path:'/hizmetler/', name:'services'},
   {path:'/video-produksiyon/', name:'production'},
   {path:'/sosyal-medya/', name:'social'},
@@ -210,4 +213,4 @@ await adminPage.close();
 
 await browser.close();
 if(failures.length){ console.error('RESPONSIVE_A11Y_SMOKE_FAILED'); failures.forEach(x=>console.error(x)); process.exit(1); }
-console.log('BTMEDYA responsive/a11y smoke: OK · 3 viewports · 11 routes · no horizontal overflow or unnamed controls');
+console.log('BTMEDYA responsive/a11y smoke: OK · 3 viewports · 14 routes · no horizontal overflow or unnamed controls');
