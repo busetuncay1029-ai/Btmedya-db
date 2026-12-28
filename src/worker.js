@@ -2674,12 +2674,18 @@ export default { async scheduled(controller, env, ctx){
         }else{
           console.log("[btmedya] Metricool lane skipped: direct publisher is canonical");
         }
-        const h=await recordAutomationHeartbeat(env);
-        console.log("[btmedya] scheduled heartbeat",h.heartbeatAt,"queued",h.queued,"overdue",h.overdue);
+        // Queue delivery still runs on both half-hour slots; persist the
+        // dashboard heartbeat once per hour to reduce non-critical KV writes.
+        if(minute===0){
+          const h=await recordAutomationHeartbeat(env);
+          console.log("[btmedya] scheduled heartbeat",h.heartbeatAt,"queued",h.queued,"overdue",h.overdue);
+        }
       }else if(slot===1){
         const x=await processDirectSocialQueue(env,5);
         console.log("[btmedya] Direct Social handoff",JSON.stringify({enabled:x.enabled,processed:x.processed,published:x.published,failed:x.failed}));
-        if(env.KV) await env.KV.put('automation:direct-social:last',JSON.stringify({at:new Date().toISOString(),enabled:x.enabled,processed:x.processed,published:x.published,failed:x.failed,blocked:x.blocked||0,skipped:x.skipped||0}),{expirationTtl:604800}).catch(()=>{});
+        // Queue processing remains twice hourly; persist its dashboard status
+        // only on the first half-hour pass.
+        if(env.KV && minute===5) await env.KV.put('automation:direct-social:last',JSON.stringify({at:new Date().toISOString(),enabled:x.enabled,processed:x.processed,published:x.published,failed:x.failed,blocked:x.blocked||0,skipped:x.skipped||0}),{expirationTtl:604800}).catch(()=>{});
       }else if(slot===2){
         // Kaynak taraması yarım saatte bir döner (:10 ve :40); her koşu
         // farklı altı besleme grubunu tarar, autopilot 5 dakika sonra
@@ -2710,7 +2716,9 @@ export default { async scheduled(controller, env, ctx){
         }else{
           const x=await runAutopilot(env,{force:false,limit:2,skipRecentIntelligence:true});
           console.log("[btmedya] autopilot",JSON.stringify({ok:x.ok,scanned:x.scanned,candidates:x.candidates,news:x.created_news,published:x.published_news,social:x.social_created,blocked:x.blocked,errors:x.error_count}));
-          if(env.KV) await env.KV.put('automation:autopilot:last',JSON.stringify({at:new Date().toISOString(),ok:x.ok,scanned:x.scanned,candidates:x.candidates,created:x.created_news,published:x.published_news,social:x.social_created,blocked:x.blocked,errors:x.error_count||0,aiQuotaWait:!!x.aiQuotaWait,quotaRetryAt:x.aiQuotaRetryAt||null,qualityRejected:(x.quality_rejected||[]).length,rejectedSample:(x.quality_rejected||[]).slice(0,2).map(r=>({title:String(r.title||'').slice(0,90),reason:(Array.isArray(r.reason)?r.reason:[r.reason]).join('; ').slice(0,160)}))}),{expirationTtl:604800}).catch(()=>{});
+          // Autopilot continues on every active half-hour slot; persist the
+          // non-critical control-panel summary once per hour.
+          if(env.KV && minute===15) await env.KV.put('automation:autopilot:last',JSON.stringify({at:new Date().toISOString(),ok:x.ok,scanned:x.scanned,candidates:x.candidates,created:x.created_news,published:x.published_news,social:x.social_created,blocked:x.blocked,errors:x.error_count||0,aiQuotaWait:!!x.aiQuotaWait,quotaRetryAt:x.aiQuotaRetryAt||null,qualityRejected:(x.quality_rejected||[]).length,rejectedSample:(x.quality_rejected||[]).slice(0,2).map(r=>({title:String(r.title||'').slice(0,90),reason:(Array.isArray(r.reason)?r.reason:[r.reason]).join('; ').slice(0,160)}))}),{expirationTtl:604800}).catch(()=>{});
           // Autopilot otomatik yayınladıklarını IndexNow'a bildir.
           const apSluglar=(x.items||[]).filter(it=>it.status==="published"&&it.slug).map(it=>it.slug);
           if(apSluglar.length){ aramaMotoruBildir(ctx,"https://btmedya.com.tr",apSluglar); console.log("[btmedya] indexnow autopilot",apSluglar.length,"adres"); }
