@@ -41,7 +41,7 @@ assert.match(worker,/public-news-page-stale:v3:/,"stale article HTML cache key m
 assert.match(worker,/news:archive-page-cache-invalidation:v2/,"article cache invalidation must run once");
 assert.match(worker,/news:archive-corrections-sync:v2:complete/,"archive-to-D1 sync must use the upgraded idempotency key");
 assert.match(worker,/archiveAvailable=true/,"static archive data must be merged into the combined last-good snapshot");
-assert.match(worker,/source:'last-good\\+static-archive'/,"static archive must remain available when D1 quota is unavailable");
+assert.ok(worker.includes("source:'last-good+static-archive'"),"static archive must remain available when D1 quota is unavailable");
 assert.match(worker,/refresh_after:nextRefreshAt/,"combined snapshot must carry its own refresh cooldown");
 assert.doesNotMatch(worker,/overlayStaticArchiveOnPublishedSnapshot/,"standalone overlay KV job must be removed after merging into the snapshot refresh");
 assert.doesNotMatch(worker,/news:published-snapshot:archive-overlay:refresh-after/,"standalone overlay cooldown key must no longer be written or read");
