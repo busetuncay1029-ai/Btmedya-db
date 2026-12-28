@@ -40,7 +40,6 @@ import { sosyalTekillemeAyir, sosyalTekillemeBagla, sosyalTekillemeBirak, sosyal
 import { gmailIntegrationApi } from "./gmail-ingest.js";
 import { publicationGuard, appendMediaRightsNote } from "./editorial-guardrails.js";
 import { haberHavuzuApi } from "./haber-havuzu.js";
-import { createDailyKvWriteGuard } from "./daily-kv-write-guard.js";
 /* BTMEDYA Worker — birleşik API
  * 1) Haber CMS  (D1 tablo: news)        — /api/news, /api/admin/news
  * 2) Medya Kasası (D1 tablo: media, R2) — /api/media*, /api/public/media, /api/export, /media/*, /api/login, /api/logout
@@ -56,7 +55,6 @@ const json = (data, status=200, headers={}) => new Response(JSON.stringify(data)
    + oturum ister. Bayrağı elle yazan biri yalnız giriş ekranına giden
    bağlantılar görür. */
 const YONETICI_BAYRAGI = 'bt_yonetici=1; Path=/; Secure; SameSite=Lax';
-const newsPageKvWriteGuard = createDailyKvWriteGuard();
 function oturumYaniti(token) {
   const h = new Headers({'content-type':'application/json; charset=utf-8','cache-control':'no-store'});
   h.append('set-cookie', `bt_admin=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=86400; Priority=High`);
@@ -3225,13 +3223,36 @@ export default { async scheduled(controller, env, ctx){
                    'cache-control':'public, max-age=60, s-maxage=60, must-revalidate',
                    'cache-tag':'btmedya-html'}
         });
+        // Public article HTML uses Cloudflare's local Cache API instead of KV.
+        // Cache entries are isolated per Worker/colo and expire with the same
+        // 60-second freshness window as the previous hot HTML KV entries.
+        const articleCache=caches.default;
+        const articleCacheKey=new Request(new URL('/__bt-cache/article/'+encodeURIComponent(slug),url.origin).toString(),{method:'GET'});
+        const cacheArticleResponse=response=>{
+          if(request.method==='GET' && response.ok && (response.headers.get('content-type')||'').includes('text/html')){
+            try{
+              if(ctx?.waitUntil) ctx.waitUntil(articleCache.put(articleCacheKey,response.clone()).catch(e=>console.warn('[news-page] Cache API write failed:',e?.message||e)));
+            }catch(e){console.warn('[news-page] Cache API unavailable:',e?.message||e);}
+          }
+          return response;
+        };
+        if(request.method==='GET'){
+          try{
+            const edgeHit=await articleCache.match(articleCacheKey);
+            if(edgeHit){
+              const headers=new Headers(edgeHit.headers);
+              headers.set('x-btmedya-news-cache','EDGE-HIT');
+              return new Response(edgeHit.body,{status:edgeHit.status,statusText:edgeHit.statusText,headers});
+            }
+          }catch(e){console.warn('[news-page] Cache API read failed:',e?.message||e);}
+        }
         // 60 saniyelik sicak cache, tekrar eden ziyaretlerde D1 satir okumasini
         // azaltir. Uzun cache ise D1 kota/erisim hatasinda son dogrulanmis sayfayi
         // 6 saat korur; yalniz D1 basarisiz oldugunda kullanilir.
         if(env.KV){
           try{
             const cachedHtml=await env.KV.get(pageCacheKey);
-            if(cachedHtml) return pageResponse(cachedHtml,'KV-HIT');
+            if(cachedHtml) return cacheArticleResponse(pageResponse(cachedHtml,'KV-HIT'));
           }catch(e){console.warn('[news-page] hot KV cache unavailable:',e?.message||e);}
         }
         let n = null;
@@ -3248,7 +3269,7 @@ export default { async scheduled(controller, env, ctx){
             if(env.KV){
               try{
                 const staleHtml=await env.KV.get(stalePageCacheKey);
-                if(staleHtml) return pageResponse(staleHtml,'KV-STALE');
+                if(staleHtml) return cacheArticleResponse(pageResponse(staleHtml,'KV-STALE'));
               }catch(cacheError){console.warn('[news-page] stale KV cache unavailable:',cacheError?.message||cacheError);}
             }
           }
@@ -3319,35 +3340,11 @@ export default { async scheduled(controller, env, ctx){
         }
           const related=await ilgiliHaberler(env,n);
           const html=renderNewsPage(n, url.origin, vlib, related);
-          if(env.KV && newsPageKvWriteGuard.canWrite()){
-            try{
-              // Keep the hot HTML response in KV. Legacy stale HTML entries remain
-              // readable as fallback but are no longer refreshed; the combined
-              // published-news snapshot is the durable fallback source.
-              await env.KV.put(pageCacheKey,html,{expirationTtl:60});
-            }catch(e){
-              const kvWriteState=newsPageKvWriteGuard.recordError(e);
-              if(kvWriteState==='daily-limit') console.warn('[news-page] KV daily write limit reached; article-page cache writes paused until 00:00 UTC');
-              else if(kvWriteState==='other') console.warn('[news-page] KV page cache write failed:',e?.message||e);
-            }
-          }
-          return pageResponse(html,'ORIGIN');
+          return cacheArticleResponse(pageResponse(html,'ORIGIN'));
         }
       }
       const staticResponse=await servisEt(request,env);
-      if(slug && env.KV && newsPageKvWriteGuard.canWrite() && staticResponse.ok && (staticResponse.headers.get('content-type')||'').includes('text/html')){
-        try{
-          const staticHtml=await staticResponse.clone().text();
-          // Do not refresh the legacy long-lived HTML copy; retain only the
-          // short hot entry and use the published snapshot/static archive fallback.
-          await env.KV.put(pageCacheKey,staticHtml,{expirationTtl:60});
-        }catch(e){
-          const kvWriteState=newsPageKvWriteGuard.recordError(e);
-          if(kvWriteState==='daily-limit') console.warn('[news-page] KV daily write limit reached; article-page cache writes paused until 00:00 UTC');
-          else if(kvWriteState==='other') console.warn('[news-page] static HTML KV cache write failed:',e?.message||e);
-        }
-      }
-      return staticResponse;
+      return cacheArticleResponse(staticResponse);
     }
     return servisEt(request, env);
   }
