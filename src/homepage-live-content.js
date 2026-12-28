@@ -127,8 +127,11 @@ export async function buildHomepageContent(env,kapaklar){
     if(env.KV){
       const value=JSON.stringify(data);
       const writes=[env.KV.put(HOMEPAGE_HOT_KEY,value,{expirationTtl:300}).catch(()=>{})];
-      // Keep the previous last-good snapshot when D1 returns no published news.
-      if(news.length) writes.push(env.KV.put(HOMEPAGE_STALE_KEY,value,{expirationTtl:21600}).catch(()=>{}));
+      // Avoid spending a write on an unchanged last-good payload. The stale value
+      // was already read above on this cache miss, so the comparison adds no KV read.
+      if(news.length && (!stale || JSON.stringify(homepageFreshData(stale))!==value)){
+        writes.push(env.KV.put(HOMEPAGE_STALE_KEY,value,{expirationTtl:21600}).catch(()=>{}));
+      }
       await Promise.all(writes);
     }
     return data;
