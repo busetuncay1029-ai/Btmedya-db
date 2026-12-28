@@ -299,46 +299,6 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
     }
     return `<div class="news-media news-no-cover">${editoryalGorsel(n)}<div class="news-scrim"></div></div>`;
   };
-  const storyMedia = n => {
-    const yt = String(n.video_url || '').match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
-    if (yt) return `https://i.ytimg.com/vi/${yt[1]}/hqdefault.jpg`;
-    return kartGorseli(n);
-  };
-  const renderStoryLab = items => {
-    const root = d.getElementById('storyCards');
-    if (!root || !items.length) return;
-    const current = items.filter(n => {
-      const y = String(n.published_at || '').slice(0, 4);
-      const oy = String(n.original_date || '').slice(0, 4);
-      return n.status === 'published' && (y === '2026' || oy === '2026');
-    });
-    const adaylar = (current.length ? current : items).slice().sort((a,b) => {
-      const kind = n => kapakKaynagi[n.slug] || '';
-      const score = n => (kind(n) === 'gercek' ? 30 : kind(n) === 'arsiv' ? 18 : kind(n) === 'grafik' ? 8 : 0)
-        + (n.video_url ? 8 : 0)
-        + (/balikesir|saha|yerel/i.test(String(n.category || '') + ' ' + String(n.title || '')) ? 6 : 0);
-      return score(b) - score(a) || (Date.parse(b.published_at || '') || 0) - (Date.parse(a.published_at || '') || 0);
-    });
-    const sec = [];
-    adaylar.forEach(n => {
-      if (sec.length < 2 && !sec.some(x => String(x.category || '') === String(n.category || ''))) sec.push(n);
-    });
-    adaylar.forEach(n => { if (sec.length < 2 && !sec.includes(n)) sec.push(n); });
-    const [main, side] = sec;
-    // Mobilde iki kart da gerçek içeriğe dönüşür; masaüstü dekor düzeni CSS ile korunur.
-    const card = (n, extra) => {
-      const media = storyMedia(n);
-      const visual = media
-        ? `<img src="${esc(media)}" alt="${esc(n.title || 'BTMEDYA haber görseli')}" loading="lazy" decoding="async" data-kapak-yedegi="1">`
-        : editoryalGorsel(n,'story-card-media-fallback');
-      return `<article class="story-card ${extra}">
-        ${visual}
-        <div class="story-card-copy"><small>${esc(n.category || 'HABER')} · ${esc(dateText(n))}</small><h3>${esc(n.title || '')}</h3><p>${esc(String(n.excerpt || '').replace(/\s+/g, ' ').slice(0, 150))}</p><a href="/haberler/${encodeURIComponent(n.slug)}">Haberi aç ↗</a></div>
-      </article>`;
-    };
-    root.innerHTML = card(main, 'story-card-main') + (side ? card(side, 'story-card-side') : '');
-    kapakYedegiKur(root);
-  };
   /* Homepage media safety: video hatası kartı/görseli bozmasın; poster görünür kalsın. */
   document.querySelectorAll('.cinematic-video video').forEach(v=>{
     v.addEventListener('error',()=>v.closest('.cinematic-video')?.classList.add('video-load-failed'),{once:true});
@@ -482,7 +442,7 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
       ).join('');
     }
     render(allNews);
-    renderStoryLab(allNews);
+
     updateBreakingBand(allNews);
   };
 
@@ -1255,41 +1215,6 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
 
 /* BTMEDYA Vitrine health layer — 29 Sep 2026 */
 (()=>{const healthEl=document.querySelector('[data-vitrine-health]'),mediaEl=document.querySelector('[data-vitrine-media]'),socialEl=document.querySelector('[data-vitrine-social]');const set=(el,t)=>{if(el)el.textContent=t};Promise.all([fetch('/api/health',{headers:{accept:'application/json'}}).then(r=>r.ok?r.json():{}).catch(()=>({})),fetch('/api/public/social-feed',{headers:{accept:'application/json'}}).then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([h,s])=>{set(healthEl,h.ok?'CANLI':'KONTROL GEREKLİ');set(mediaEl,h.r2?'R2 / ASSETS':'ASSETS');set(socialEl,s.source==='Metricool'?'METRICOOL':'SOCIAL FEED')})})();
-
-/* BTMEDYA · International Growth Bridge */
-(function(){
-  function bootGrowthBridge(){
-    if(document.querySelector('.growth-bridge') || !document.querySelector('.ticker')) return;
-    if(!document.querySelector('link[data-growth-bridge-css]')){
-      var l=document.createElement('link');
-      l.rel='stylesheet';
-      l.href='/growth-bridge.css?v=20260930-1';
-      l.dataset.growthBridgeCss='1';
-      document.head.appendChild(l);
-    }
-    var el=document.createElement('section');
-    el.className='growth-bridge';
-    el.id='global-desk';
-    el.setAttribute('aria-label','BTMEDYA uluslararası medya ve hizmet masası');
-    el.innerHTML=[
-      '<div class="growth-bridge-inner">',
-      '<div class="growth-bridge-head">',
-      '<div><p class="kicker">05 / INTERNATIONAL MEDIA DESK</p><h2 class="display">BALIKESİR\'DEN<br><span>DÜNYAYA.</span></h2></div>',
-      '<p class="growth-bridge-lead">Haber, görsel hikâye, video prodüksiyon ve sosyal dağıtımı tek üretim zincirinde buluşturuyoruz. Gerçek çekim ve doğrulanabilir kaynaklar ana omurga; AI üretimleri yalnızca açıkça etiketlenmiş AI LAB içinde yer alır.</p>',
-      '</div>',
-      '<div class="growth-bridge-grid">',
-      '<a class="growth-card" href="/haberler/"><span class="growth-card-index">01 / NEWSROOM</span><h3>Haber ve saha içeriği</h3><p>Balıkesir odaklı gündem, röportaj, ekonomi, kültür ve özel dosyalar. Kaynak ve tarih görünür tutulur.</p><span class="growth-card-meta">HABER AKIŞI ↗</span></a>',
-      '<a class="growth-card" href="/video-produksiyon/"><span class="growth-card-index">02 / PRODUCTION</span><h3>Marka için hareketli hikâye</h3><p>Tanıtım filmi, belgesel, reklam, röportaj ve sosyal video üretimini aynı görsel dilde planlıyoruz.</p><span class="growth-card-meta">PRODÜKSİYON ↗</span></a>',
-      '<a class="growth-card" href="/sosyal-medya/"><span class="growth-card-index">03 / DISTRIBUTION</span><h3>Webden sosyal yayına</h3><p>İçerik fikrini platforma göre varyantlıyor, yayın planını ölçüyor ve uygun ağlara dağıtıyoruz.</p><span class="growth-card-meta">SOSYAL MEDYA ↗</span></a>',
-      '</div>',
-      '<div class="growth-bridge-foot"><small>GERÇEK MEDYA ÖNCELİKLİ · AI LAB AÇIK ETİKETLİ · TÜRKİYE / AVRUPA / ORTA DOĞU</small><div class="growth-bridge-actions"><a href="/en/">International desk</a><a class="primary" href="/iletisim/">Proje anlat ↗</a></div></div>',
-      '</div>'
-    ].join('');
-    document.querySelector('.ticker').before(el);
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',bootGrowthBridge,{once:true});
-  else bootGrowthBridge();
-})();
 
 /* ===== MOBILE QUICK NAV =====
    Uzun ana sayfada mobil kullanıcıyı tekrar tekrar menüye göndermeden
