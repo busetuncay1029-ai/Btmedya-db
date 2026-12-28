@@ -74,7 +74,8 @@ button[disabled]{opacity:.6;cursor:wait}
       const r=await fetch('/api/login',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({username:document.getElementById('kullanici').value.trim(),password:sifre})});
       const j=await r.json().catch(()=>({}));
       if(r.status===429) throw new Error(j.error||'Çok fazla deneme. 15 dakika sonra tekrar deneyin.');
-      if(!r.ok) throw new Error('Kullanıcı adı ya da şifre hatalı.'+(typeof j.remaining==='number'?' Kalan deneme: '+j.remaining+'.':''));
+      if(r.status===401) throw new Error('Kullanıcı adı ya da şifre hatalı.'+(typeof j.remaining==='number'?' Kalan deneme: '+j.remaining+'.':''));
+      if(!r.ok) throw new Error(j.error||'Giriş hizmeti şu anda yanıt veremiyor. Lütfen daha sonra tekrar deneyin.');
       mesaj.className='mesaj ok'; mesaj.textContent='Giriş başarılı, panel açılıyor…';
       location.replace(hedef);
     }catch(err){
