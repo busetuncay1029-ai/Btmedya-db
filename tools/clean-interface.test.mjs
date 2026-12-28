@@ -3,6 +3,9 @@ import fs from "node:fs";
 
 const css=fs.readFileSync("public/btmedya-clean-interface-v1.css","utf8");
 const home=fs.readFileSync("public/index.html","utf8");
+const homeJs=fs.readFileSync("public/home.js","utf8");
+const homeCss=fs.readFileSync("public/home.css","utf8");
+const mobilePolish=fs.readFileSync("public/mobile-polish-v4.css","utf8");
 const portal=fs.readFileSync("public/haberler/index.html","utf8");
 const pkg=JSON.parse(fs.readFileSync("package.json","utf8"));
 const navigation=fs.readFileSync("public/navigation-simplification.css","utf8");
@@ -17,7 +20,29 @@ assert.match(css,/\.hm-kat-manset/,"category lead story must be styled");
 assert.match(css,/\.hm-kart/,"news cards must be styled");
 assert.match(css,/\.hm-ray/,"news category navigation must be styled");
 assert.match(css,/outline:2px solid var\(--bt-clean-accent\)/,"keyboard focus must remain visible");
-assert.match(css,/\.bt-world,.ticker,.manifesto,.editorial-compass,.story-lab,.nextgen-proof-section,.revenue-section\{display:none!important\}/,"repeated decorative and duplicate sections should be suppressed");
-assert.doesNotMatch(navigation,/\.mobile-quick-nav\s*\{\s*display\s*:\s*none\s*!important\s*\}/,"navigation simplification must not globally hide the mobile quick navigation");
+
+for(const [name,source] of [
+  ["homepage markup",home],["homepage JavaScript",homeJs],
+  ["homepage stylesheet",homeCss],["mobile polish stylesheet",mobilePolish],
+  ["clean interface stylesheet",css]
+]){
+  assert.doesNotMatch(source,/bt-world|nextgen-proof-section|revenue-section|story-lab|\.ticker\b|\.manifesto\b/i,
+    name+" must not retain removed legacy homepage sections or styling/controllers");
+}
+assert.doesNotMatch(home,/class="ticker"|class="manifesto"|class="bt-world"|class="section nextgen-proof-section"|class="revenue-section"/,
+  "duplicate homepage sections must be removed from HTML");
+assert.doesNotMatch(home,/bt-home-hero-v3|revenue-engine\.css/,"inactive v3 hero CSS and revenue stylesheet must not load");
+assert.doesNotMatch(homeJs,/BT WORLD NAVIGATOR|storyLab/,"removed homepage sections must not keep dead JavaScript controllers");
+assert.doesNotMatch(css,/\.bt-world,.ticker,.manifesto/,"clean interface must not rely on display:none for removed blocks");
+assert.equal(fs.existsSync("public/revenue-engine.css"),false,"unused revenue-only stylesheet must be deleted");
+
+for(const id of ["news","medya","programlar","hizli-baslangic","portfoy","sosyal-akis","gercek-arsiv","ai-lab","kaynaklar","dosyalar","iletisim"]){
+  assert.ok(home.includes('id="'+id+'"'),"active homepage section must remain: "+id);
+}
+assert.match(home,/data-giris-v5/,"current v10 intro experience must remain");
+assert.match(home,/class="hero-paths-static"/,"primary three-path navigation must remain");
+assert.match(home,/class="mobile-quick-nav"/,"mobile quick navigation must remain");
+assert.doesNotMatch(navigation,/\.mobile-quick-nav\s*\{\s*display\s*:\s*none\s*!important\s*\}/,
+  "navigation simplification must not globally hide mobile quick navigation");
 assert.match(pkg.scripts["ci:verify"],/clean-interface\.test\.mjs/,"clean interface regression test must run in CI");
 console.log("BTMEDYA_CLEAN_INTERFACE_TESTS_OK");
