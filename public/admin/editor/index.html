@@ -87,7 +87,17 @@ h1{max-width:1000px;font-size:clamp(48px,7.5vw,112px);line-height:.88;letter-spa
 @media(max-width:980px){.shell{padding:25px 14px 50px}.grid{grid-template-columns:1fr}.preview{top:auto}.frame-wrap,.frame{height:620px;min-height:620px}}
 @media(max-width:680px){.top{height:56px;padding:0 11px}.top-meta{display:none}.shell{padding:22px 10px 44px}h1{font-size:clamp(43px,14vw,72px)}.hero p{font-size:13px}.hero-rail{overflow:auto;white-space:nowrap}.path-guide{grid-template-columns:1fr}.path-card{min-height:70px}.grid{margin-top:16px}.grid>section{padding:8px}.panel{padding:14px}.frame-wrap,.frame{height:520px;min-height:520px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.path-card{transition:none}}
-.category-policy{margin-top:12px;border:1px solid #30421c;border-radius:10px;background:linear-gradient(180deg,#10170d,#0a0f0b);padding:11px}.policy-title{color:var(--lime);font-weight:900;font-size:12px}.policy-rule{color:#9aa991;font-size:11px;margin-top:3px}.policy-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.policy-grid span{border:1px solid #263422;border-radius:7px;padding:7px;background:#0d130b}.policy-grid b{display:block;font-size:18px}.policy-grid small{color:#8fa08a;font-size:9px;text-transform:uppercase}@media(max-width:680px){.policy-grid{grid-template-columns:1fr 1fr}}</style></head>
+.category-policy{margin-top:12px;border:1px solid #30421c;border-radius:10px;background:linear-gradient(180deg,#10170d,#0a0f0b);padding:11px}.policy-title{color:var(--lime);font-weight:900;font-size:12px}.policy-rule{color:#9aa991;font-size:11px;margin-top:3px}.policy-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.policy-grid span{border:1px solid #263422;border-radius:7px;padding:7px;background:#0d130b}.policy-grid b{display:block;font-size:18px}.policy-grid small{color:#8fa08a;font-size:9px;text-transform:uppercase}@media(max-width:680px){.policy-grid{grid-template-columns:1fr 1fr}}</style><style>
+.editor-media{margin-top:14px;padding:13px;border:1px solid #2b393e;border-radius:12px;background:#0a1012}
+.media-step{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.media-step b{display:block;color:var(--lime);font:800 11px ui-monospace,monospace;letter-spacing:.08em}
+.media-step small{display:block;color:var(--muted);font-size:11px;margin-top:4px}
+.cover-preview{display:flex;align-items:center;gap:12px;margin:10px 0}
+.cover-preview img{width:128px;height:76px;object-fit:cover;border-radius:8px;border:1px solid #334047}
+.editor-media .status{font-size:11px}
+@media(max-width:640px){.media-step{align-items:flex-start;flex-direction:column}.cover-preview{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
 <body>
 <header class="top">
   <div class="brand">BT<span>MEDYA</span> / HABER ODASI</div>
@@ -109,7 +119,7 @@ h1{max-width:1000px;font-size:clamp(48px,7.5vw,112px);line-height:.88;letter-spa
     <button class="btn" id="save">Taslak kaydet</button>
     <button class="btn primary" id="publish">Yayınla</button>
   </div>
-  <div id="status" class="status">1. Yolu seç → 2. kaynağı doğrula → 3. üret → 4. kontrol et → 5. yayınla.</div>
+  <div id="status" class="status">1. Kategori seç → 2. İçeriği gir → 3. Görsel / YouTube ekle → 4. Önizle ve yayınla.</div>
   <section class="path-guide" aria-label="BTMEDYA üç ana yol">
     <a class="path-card is-active" href="/admin/editor/"><span>01</span><b>HABER &amp; MEDYA</b><small>Kaynak · editör · SEO · yayın</small><i>↗</i></a>
     <a class="path-card" href="/admin/musteri-sosyal/"><span>02</span><b>SOSYAL &amp; DİJİTAL</b><small>İçerik · hesap · SEO · otomasyon</small><i>↗</i></a>
@@ -169,7 +179,19 @@ h1{max-width:1000px;font-size:clamp(48px,7.5vw,112px);line-height:.88;letter-spa
   <label class="label">KAYNAK NOTLARI / SAHA</label><textarea id="sourceText" class="field" rows="5" placeholder="Doğrulanmış bilgi, saha notu, açıklama veya alıntı…"></textarea>
   <label class="label">ÖZET / META</label><textarea id="excerpt" class="field" rows="3" placeholder="50–170 karakterlik arama ve kart özeti"></textarea>
   <label class="label">HABER METNİ</label><textarea id="body" class="field" rows="13" placeholder="Haber metnini burada üret, düzenle ve kaynakla ilişkilendir."></textarea>
-  <div class="row"><div><label class="label">KAPAK</label><input id="cover" class="field" placeholder="/assets/...webp"></div><div><label class="label">GÖRSEL HAKKI</label><select id="mediaRights" class="field"><option value="">Seçin</option><option value="btmedya">BTMEDYA arşiv/özgün</option><option value="licensed">Lisanslı kullanım izni</option><option value="cc0">CC0</option><option value="public_domain">Kamu malı</option><option value="cc_by">CC BY</option><option value="cc_by_sa">CC BY-SA</option><option value="ai_original">BTMEDYA özgün AI görseli</option></select></div><div><label class="label">VİDEO</label><input id="video" class="field" placeholder="https://... veya /assets/...mp4"></div></div>
+  <section class="editor-media" aria-label="Kategori medya yükleme">
+    <div class="media-step"><div><b>03 · GÖRSEL VE VİDEO</b><small>Bu medya seçilen kategoriye ve habere bağlanır.</small></div><button type="button" class="btn" id="coverPick">＋ Görsel yükle</button></div>
+    <input id="coverFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+    <div id="coverUploadStatus" class="status" aria-live="polite">JPG, PNG veya WebP · en fazla 20 MB</div>
+    <div id="coverPreview" class="cover-preview" hidden><img id="coverPreviewImage" alt="Haber kapak önizlemesi"><button type="button" class="btn" id="coverRemove">Görseli kaldır</button></div>
+    <div class="row">
+      <div><label class="label">GÖRSEL ADRESİ</label><input id="cover" class="field" placeholder="Yükleme sonrası otomatik dolar veya adres yapıştır"></div>
+      <div><label class="label">GÖRSEL HAKKI</label><select id="mediaRights" class="field"><option value="">Seçin</option><option value="btmedya">BTMEDYA arşiv/özgün</option><option value="licensed">Lisanslı kullanım izni</option><option value="cc0">CC0</option><option value="public_domain">Kamu malı</option><option value="cc_by">CC BY</option><option value="cc_by_sa">CC BY-SA</option><option value="ai_original">BTMEDYA özgün AI görseli</option></select></div>
+    </div>
+    <label class="label">YOUTUBE VİDEO LİNKİ (İSTEĞE BAĞLI)</label>
+    <input id="video" class="field" inputmode="url" placeholder="YouTube bağlantısını yapıştır · youtube.com / youtu.be">
+    <small class="muted">Video bağlantısı haber sayfasında güvenli gömülü oynatıcı olarak gösterilir. Video yüklemek yerine YouTube bağlantısı kullan.</small>
+  </section>
   <label class="label">SLUG</label><input id="slug" class="field" placeholder="otomatik üretilecek url">
 </div>
 
@@ -234,6 +256,40 @@ const $=s=>document.querySelector(s),catMenu=$('#catMenu'),catBtn=$('#catMenuBtn
 function setStatus(t,c=''){const x=$('#status');x.textContent=t;x.className='status '+c}
 function slugify(s){return String(s||'haber').toLocaleLowerCase('tr-TR').replace(/ı/g,'i').replace(/ğ/g,'g').replace(/ü/g,'u').replace(/ş/g,'s').replace(/ö/g,'o').replace(/ç/g,'c').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,120)}
 async function req(url,opt={}){const r=await fetch(url,{credentials:'same-origin',...opt});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j}
+function youtubeEmbedId(raw){
+ const value=String(raw||'').trim();if(!value)return '';
+ try{
+  const u=new URL(value);if(!['youtube.com','www.youtube.com','m.youtube.com','youtu.be','www.youtu.be','youtube-nocookie.com','www.youtube-nocookie.com'].includes(u.hostname.toLowerCase()))return '';
+  let id='';if(u.hostname.toLowerCase().endsWith('youtu.be'))id=u.pathname.split('/').filter(Boolean)[0]||'';
+  else if(u.pathname==='/watch')id=u.searchParams.get('v')||'';
+  else {const m=u.pathname.match(/^\/(?:embed|shorts|live)\/([A-Za-z0-9_-]{11})/);id=m?.[1]||''}
+  return /^[A-Za-z0-9_-]{11}$/.test(id)?id:'';
+ }catch{return ''}
+}
+async function uploadCover(file){
+ if(!file)return;
+ if(!/^image\/(jpeg|png|webp|avif)$/.test(file.type))throw new Error('Yalnız JPG, PNG veya WebP görsel yükleyebilirsin.');
+ if(file.size>20*1024*1024)throw new Error('Görsel 20 MB sınırını aşıyor.');
+ const status=$('#coverUploadStatus'),button=$('#coverPick');button.disabled=true;status.textContent='Görsel hazırlanıyor…';
+ try{
+  const bitmap=await createImageBitmap(file).catch(()=>null),width=bitmap?.width||0,height=bitmap?.height||0;bitmap?.close?.();
+  const meta=await req('/api/media',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({original_name:file.name,mime:file.type,size:file.size,category:'haber',title:val('#title'),description:val('#excerpt'),alt_text:val('#title'),tags:[val('#category')].filter(Boolean),published:1,slot:'haber-kapak',sort_order:0,ai_generated:false,width,height})});
+  const partSize=10*1024*1024,parts=[],total=Math.max(1,Math.ceil(file.size/partSize));
+  for(let offset=0,n=1;offset<file.size;offset+=partSize,n++){
+   const blob=file.slice(offset,Math.min(file.size,offset+partSize));
+   const response=await fetch('/api/upload/'+encodeURIComponent(meta.key)+'/part?uploadId='+encodeURIComponent(meta.uploadId)+'&partNumber='+n,{method:'PUT',credentials:'same-origin',body:blob});
+   if(!response.ok)throw new Error('Görsel yükleme parçası başarısız ('+n+'/'+total+').');
+   parts.push(await response.json());status.textContent='Yükleniyor… %'+Math.round(n/total*100);
+  }
+  await req('/api/upload/'+encodeURIComponent(meta.key)+'/complete?uploadId='+encodeURIComponent(meta.uploadId),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({parts})});
+  const publicUrl='/pub/'+encodeURIComponent(meta.key);$('#cover').value=publicUrl;
+  $('#coverPreviewImage').src=publicUrl;$('#coverPreview').hidden=false;
+  status.textContent='Görsel R2’ye yüklendi ve haber kapağına bağlandı.';
+  scheduleLive();
+ }catch(error){status.textContent='Yükleme başarısız: '+error.message;throw error}
+ finally{button.disabled=false;$('#coverFile').value=''}
+}
+
 
 let editingNewsId=null, editingStatus='draft', currentArchiveNote='', currentOriginalDate='', currentAuthor='';
 function setEditorValue(selector,value){const el=$(selector);if(el)el.value=value==null?'':String(value)}
@@ -292,7 +348,7 @@ function seo(){const title=val('#title'),desc=val('#excerpt'),slug=val('#slug')|
 let previewMode='draft';
 function syncLivePreview(){const slug=val('#slug')||slugify(val('#title'));const url=slug?'https://btmedya.com.tr/haberler/'+encodeURIComponent(slug):'';const a=$('#publishedLink');if(a){a.href=url||'#';a.setAttribute('aria-disabled',String(!url));a.style.opacity=url?'1':'.45';}const b=$('#previewLive');if(b)b.disabled=!url;}
 function renderPreview(){if(previewMode==='live'){const slug=val('#slug')||slugify(val('#title'));if(slug){$('#frame').src='/haberler/'+encodeURIComponent(slug);$('#previewState').textContent='YAYINDAKİ SAYFA';return;}}
-const m=metrics(),s=seo(),title=m.title||'BTMEDYA haber başlığı',cover=m.cover,video=val('#video'),body=m.body||'Haber metni burada görünecek.',cat=val('#category')||'Haber';$('#miniMedia').textContent=cover?'Kapak hazır':(video?'Video hazır':'Yok');const html=`<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#fff;color:#171717;font:16px/1.65 system-ui,-apple-system,Segoe UI,sans-serif}main{max-width:680px;margin:auto;padding:22px}.k{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#5b6f20;font-weight:800}.h{font-size:clamp(28px,5vw,46px);line-height:1.05;margin:8px 0 14px}.meta{color:#777;font-size:12px;margin-bottom:16px}.cover{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;background:#eee}.body{white-space:pre-wrap;font-size:17px}.video{width:100%;margin-top:14px;border-radius:12px}.note{margin-top:18px;padding:10px;background:#f4f7ea;border-radius:10px;font-size:12px}</style></head><body><main><div class="k">${esc(cat)}</div><h1 class="h">${esc(title)}</h1><div class="meta">BTMEDYA Haber Merkezi · canlı taslak</div>${cover?`<img class="cover" src="${esc(cover)}" alt="${esc(title)}">`:''}${video&&/\.(mp4|webm)(\?|$)/i.test(video)?`<video class="video" controls src="${esc(video)}"></video>`:''}<p class="body">${esc(body)}</p><div class="note">Bu ekran kaydedilmemiş taslağın eş zamanlı önizlemesidir. Yayın için ayrıca onay gerekir.</div></main></body></html>`;$('#frame').srcdoc=html;$('#previewState').textContent='Canlı taslak'}
+const m=metrics(),s=seo(),title=m.title||'BTMEDYA haber başlığı',cover=m.cover,video=val('#video'),body=m.body||'Haber metni burada görünecek.',cat=val('#category')||'Haber';$('#miniMedia').textContent=cover?'Kapak hazır':(video?'Video hazır':'Yok');const html=`<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#fff;color:#171717;font:16px/1.65 system-ui,-apple-system,Segoe UI,sans-serif}main{max-width:680px;margin:auto;padding:22px}.k{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#5b6f20;font-weight:800}.h{font-size:clamp(28px,5vw,46px);line-height:1.05;margin:8px 0 14px}.meta{color:#777;font-size:12px;margin-bottom:16px}.cover{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;background:#eee}.body{white-space:pre-wrap;font-size:17px}.video{width:100%;margin-top:14px;border-radius:12px}.note{margin-top:18px;padding:10px;background:#f4f7ea;border-radius:10px;font-size:12px}</style></head><body><main><div class="k">${esc(cat)}</div><h1 class="h">${esc(title)}</h1><div class="meta">BTMEDYA Haber Merkezi · canlı taslak</div>${cover?`<img class="cover" src="${esc(cover)}" alt="${esc(title)}">`:''}${youtubeEmbedId(video)?`<iframe class="video" style="aspect-ratio:16/9;height:auto;border:0" src="https://www.youtube-nocookie.com/embed/${youtubeEmbedId(video)}" title="YouTube video player" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`:(video&&/\.(mp4|webm)(\?|$)/i.test(video)?`<video class="video" controls src="${esc(video)}"></video>`:'' )}<p class="body">${esc(body)}</p><div class="note">Bu ekran kaydedilmemiş taslağın eş zamanlı önizlemesidir. Yayın için ayrıca onay gerekir.</div></main></body></html>`;$('#frame').srcdoc=html;$('#previewState').textContent='Canlı taslak'}
 function localAdvice(){const m=metrics(),a=[];if(m.title.length<25)a.push(['Başlık','Daha somut ve merak uyandıran bir başlık deneyin. 25–65 karakter aralığını hedefleyin.']);if(m.body.length<400)a.push(['Derinlik','Metni doğrulanmış ayrıntılar, bağlam ve etkisi ile genişletin.']);if(!m.body.slice(0,240).match(/[?!:]/))a.push(['Giriş / hook','İlk 1–2 cümlede olayın ne olduğunu ve neden önemli olduğunu netleştirin.']);if(m.paras<4)a.push(['Akış','Kısa paragraflar ve ara geçişlerle mobil okumayı kolaylaştırın.']);if(!m.cover)a.push(['Görsel','Haberin özgün kapak görselini ekleyin. Görsel eklendiğinde önizleme anında değişir.']);if(!m.source)a.push(['Kaynak','Kaynak URL ekleyin ve doğrulanabilirliği koruyun.']);if(!a.length)a.push(['Hazır','Temel editoryal sinyaller güçlü. AI ikinci görüş için çalışıyor.']);$('#liveSuggestions').innerHTML=a.slice(0,5).map(x=>`<div class="suggestion"><strong>${esc(x[0])}</strong><small>${esc(x[1])}</small></div>`).join('');$('#aiAdvice').innerHTML=a.slice(0,6).map(x=>`<div class="suggestion"><strong>${esc(x[0])}</strong><small>${esc(x[1])}</small></div>`).join('')}
 let aiTimer=0,aiBusy=false,lastAi='';async function liveAI(){const title=val('#title'),text=val('#body')||val('#sourceText');if(aiBusy||text.length<80)return;const sig=title+'|'+text.slice(0,1200)+'|'+val('#excerpt');if(sig===lastAi)return;lastAi=sig;aiBusy=true;$('#aiLiveStatus').textContent='AI editoryal önerileri güncelliyor…';try{const d=await req('/api/admin/ai-draft',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({title,source:val('#source'),text,mode:'live-assist',category:val('#category')})});const x=d.draft||{};const tips=[];if(x.title&&x.title!==title)tips.push(['Alternatif başlık',x.title]);if(x.excerpt&&x.excerpt!==val('#excerpt'))tips.push(['Meta / özet önerisi',x.excerpt]);if(x.body&&x.body!==text)tips.push(['Metin geliştirme','AI taslağı yeni ayrıntılar ve daha akıcı bir yapı öneriyor. Tam metni görmek için “AI taslak üret” düğmesini kullanın.']);if(!tips.length)tips.push(['AI kontrolü','Mevcut içerik üzerinde belirgin bir ikinci taslak farkı bulunmadı.']);$('#aiAdvice').innerHTML=tips.slice(0,4).map(x=>`<div class="suggestion"><strong>${esc(x[0])}</strong><small>${esc(x[1])}</small></div>`).join('');$('#aiLiveStatus').textContent='AI önerileri güncel. Hiçbiri otomatik uygulanmadı.';$('#aiLiveStatus').className='status ok'}catch(e){$('#aiLiveStatus').textContent='AI canlı önerisi şu anda kullanılamıyor: '+e.message;$('#aiLiveStatus').className='status warn'}finally{aiBusy=false}}
 function scheduleLive(){clearTimeout(aiTimer);renderCategoryPolicy();localAdvice();renderPreview();aiTimer=setTimeout(liveAI,1800)}
@@ -306,7 +362,8 @@ function taxonomyMeta(label){
  const x=fall[label]||fall.Gündem;return {taxonomy_path:x[0],taxonomy_group:x[1],taxonomy_item:x[2]};
 }
 async function save(publish=false){
- const s=seo(),title=val('#title');if(!title)return setStatus('Başlık gerekli.','err');
+ const s=seo(),title=val('#title'),video=val('#video');if(!title)return setStatus('Başlık gerekli.','err');
+ if(video&&!youtubeEmbedId(video)&&!/\.(mp4|webm)(\?|$)/i.test(video))return setStatus('Video alanına geçerli bir YouTube bağlantısı veya MP4/WebM adresi gir.','err');
  const tx=taxonomyMeta(val('#category'));
  const effectivePublish=publish||editingStatus==='published';
  const payload={title,slug:s.slug,excerpt:val('#excerpt'),body:val('#body'),category:val('#category'),...tx,
@@ -336,5 +393,10 @@ async function social(){const title=val('#title')||'BTMEDYA güncel';const text=
 $('#previewDraft').onclick=()=>{previewMode='draft';$('#previewState').textContent='TASLAK';renderPreview()};$('#previewLive').onclick=()=>{previewMode='live';renderPreview()};
 $('#scan').onclick=scan;$('#draft').onclick=aiDraft;$('#save').onclick=()=>save(false);$('#publish').onclick=()=>{const m=metrics(),s=seo();const target=m.categoryRule.seo;if(!m.categoryReady){setStatus(m.categoryRule.label+' için minimum editoryal eşik karşılanmadı: '+m.words+'/'+m.categoryRule.minWords+' kelime ve '+m.hookScore+'/'+m.categoryRule.hook+' hook gerekiyor.','warn');return}if(s.score<target){setStatus(m.categoryRule.label+' için SEO skoru '+s.score+'/100; hedef '+target+'. Eksikleri tamamlamadan yayın kapısı açılmıyor.','warn');return}const note='Sınıf: '+m.category+' · SEO '+s.score+'/100 · hedef '+target; if(window.confirm('Bu içerik canlıya yayınlanacak. '+note+'. Devam edilsin mi?'))save(true)};$('#trend').onclick=trends;$('#finder').onclick=scan;$('#social').onclick=social;$('#refreshPreview').onclick=renderPreview;
 ['#title','#excerpt','#slug','#body','#cover','#video','#source','#sourceText','#category'].forEach(id=>$(id).addEventListener('input',scheduleLive));
-$('#slug').addEventListener('input',()=>{syncLivePreview();if(previewMode==='live')renderPreview();else renderPreview()});const qp=new URLSearchParams(location.search);if(qp.get('kategori')&&document.querySelector('#category option[value="'+CSS.escape(qp.get('kategori'))+'"]')){$('#category').value=qp.get('kategori');$('#catCurrent').textContent=qp.get('kategori')}system();trends();syncLivePreview();scheduleLive();loadExistingNews();
+$('#slug').addEventListener('input',()=>{syncLivePreview();if(previewMode==='live')renderPreview();else renderPreview()});$('#coverPick').onclick=()=>$('#coverFile').click();
+$('#coverFile').addEventListener('change',async e=>{try{await uploadCover(e.target.files?.[0])}catch(e){setStatus(e.message,'err')}});
+$('#coverRemove').onclick=()=>{$('#cover').value='';$('#coverPreview').hidden=true;$('#coverPreviewImage').removeAttribute('src');scheduleLive()};
+$('#cover').addEventListener('input',()=>{const value=val('#cover');if(value){$('#coverPreviewImage').src=value;$('#coverPreview').hidden=false}else $('#coverPreview').hidden=true});
+$('#video').addEventListener('input',()=>{const value=val('#video');if(value&&!youtubeEmbedId(value)&&!/^https?:\/\//i.test(value))$('#coverUploadStatus').textContent='YouTube bağlantısını kontrol et veya doğrudan MP4/WebM adresi kullan.';scheduleLive()});
+const qp=new URLSearchParams(location.search);if(qp.get('kategori')&&document.querySelector('#category option[value="'+CSS.escape(qp.get('kategori'))+'"]')){$('#category').value=qp.get('kategori');$('#catCurrent').textContent=qp.get('kategori')}system();trends();syncLivePreview();scheduleLive();loadExistingNews();
 </script></body></html><!-- SEO live preview is updated by scheduleLive() on every field change. -->
