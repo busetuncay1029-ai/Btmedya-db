@@ -45,7 +45,7 @@ assert.match(home,/data-giris-v5/,"current v10 intro experience must remain");
 assert.match(home,/class="hero-paths-static"/,"primary three-path navigation must remain");
 assert.match(home,/class="mobile-quick-nav"/,"mobile quick navigation must remain");
 assert.match(home,/id="menuToggle"[^>]*aria-controls="siteMenu"/,"hamburger must retain its accessible menu target");
-assert.match(home,/kategori-menu\\.js\\?v=20261011-v4c/,"the simplified category menu controller must remain loaded");
+assert.match(home,/kategori-menu\.js\?v=20261011-v4c/,"the simplified category menu controller must remain loaded");
 assert.match(menuJs,/role=['"]tablist['"]/,"the category menu must retain its accessible tab list");
 assert.match(menuJs,/aria-selected=/,"category menu tabs must retain their selection state");
 assert.match(menuJs,/const SIRA=\['haber','tanitim','sosyal'\]/,"the three primary menu groups must remain in editorial order");
