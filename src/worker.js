@@ -1386,10 +1386,11 @@ function normalizeSocialPlatforms(input){
   return [...new Set(raw.map(x=>String(x||'').trim().toLowerCase()).filter(Boolean))].slice(0,20);
 }
 function socialPlatformCheck(env,platforms){
-  const connected=metricoolConnectedNetworks(env);
   const unknown=platforms.filter(p=>!SOCIAL_PLATFORM_NETWORK[p]);
-  const disconnected=platforms.map(p=>SOCIAL_PLATFORM_NETWORK[p]).filter(Boolean).filter((n,i,a)=>a.indexOf(n)===i&&!connected.has(n));
-  return {ok:!unknown.length&&!disconnected.length,unknown,disconnected,connected};
+  const requested=platforms.map(p=>SOCIAL_PLATFORM_NETWORK[p]).filter(Boolean);
+  const supported=new Set(["facebook","instagram","tiktok","youtube"]);
+  const disconnected=[...new Set(requested.filter(n=>!supported.has(n)))];
+  return {ok:!unknown.length&&!disconnected.length,unknown,disconnected,connected:supported};
 }
 
 async function socialApi(request, env, url, ctx){
@@ -1434,6 +1435,7 @@ async function socialApi(request, env, url, ctx){
       delivery:{failed:failures.length,lastFailure:failures[0]||null},
       upcoming:parsedUpcoming,
       providers:socialProviderStatus(env),
+      publisher:{mode:"native-direct",metricoolRequired:false},
       settings:await ayarlariOku(env)
     });
   }
@@ -1481,7 +1483,7 @@ async function socialApi(request, env, url, ctx){
     const platforms=normalizeSocialPlatforms(b.platforms);
     const platformCheck=socialPlatformCheck(env,platforms);
     if(platformCheck.unknown.length) return json({ok:false,error:'Desteklenmeyen sosyal platformu',platforms:platformCheck.unknown},400);
-    if(status==='planlandi' && platformCheck.disconnected.length) return json({ok:false,error:'Metricool bağlantısı doğrulanmamış ağ: '+platformCheck.disconnected.join(', '),disconnected:platformCheck.disconnected},409);
+    if(status==='planlandi' && platformCheck.disconnected.length) return json({ok:false,error:'Direct Social için desteklenmeyen ağ: '+platformCheck.disconnected.join(', '),disconnected:platformCheck.disconnected},409);
     if(status==='planlandi' && !platforms.length) return json({ok:false,error:'Planlanan gönderi için en az bir sosyal platform seçilmelidir'},400);
 
     const now=new Date().toISOString();
@@ -1529,11 +1531,11 @@ async function socialApi(request, env, url, ctx){
     const row=await env.DB.prepare('SELECT id,title,platforms,media_key,status,scheduled_at FROM social_posts WHERE id=?').bind(id).first().catch(()=>null);
     if(!row) return json({ok:false,error:'Bulunamadı'},404);
     const teslim=await env.DB.prepare('SELECT durum,attempts,retryable,hata FROM metricool_gonderim WHERE post_id=?').bind(id).first().catch(()=>null);
-    if(!teslim || teslim.durum!=='hata') return json({ok:false,error:'Yalnızca Metricool teslim hatası olan içerikler yeniden denenebilir'},409);
+    if(!teslim || teslim.durum!=='hata') return json({ok:false,error:'Bu eski gönderi eski sağlayıcı kuyruğunda hata durumunda değil.'},409);
     const platforms=normalizeSocialPlatforms(JSON.parse(row.platforms||'[]'));
     const platformCheck=socialPlatformCheck(env,platforms);
     if(platformCheck.unknown.length) return json({ok:false,error:'Desteklenmeyen sosyal platformu',platforms:platformCheck.unknown},400);
-    if(platformCheck.disconnected.length) return json({ok:false,error:'Metricool bağlantısı doğrulanmamış ağ: '+platformCheck.disconnected.join(', '),disconnected:platformCheck.disconnected},409);
+    if(platformCheck.disconnected.length) return json({ok:false,error:'Direct Social için desteklenmeyen ağ: '+platformCheck.disconnected.join(', '),disconnected:platformCheck.disconnected},409);
     if(!platforms.length) return json({ok:false,error:'En az bir sosyal platform seçilmelidir'},400);
     if(!row.media_key && platforms.some(p=>SOCIAL_PLATFORM_NETWORK[p] && ['instagram','tiktok','youtube'].includes(SOCIAL_PLATFORM_NETWORK[p])))
       return json({ok:false,error:'Seçilen platformlar için görsel/video gerekli; medya anahtarı eksik'},400);
@@ -1560,7 +1562,7 @@ async function socialApi(request, env, url, ctx){
     if(!hedef) return json({ok:false,error:'Bulunamadı'},404);
     const hedefPlatformlari=normalizeSocialPlatforms(hedef.platforms?JSON.parse(hedef.platforms||'[]'):[]);
     const platformCheck=socialPlatformCheck(env,hedefPlatformlari);
-    if(status==='planlandi' && platformCheck.disconnected.length) return json({ok:false,error:'Metricool bağlantısı doğrulanmamış ağ: '+platformCheck.disconnected.join(', '),disconnected:platformCheck.disconnected},409);
+    if(status==='planlandi' && platformCheck.disconnected.length) return json({ok:false,error:'Direct Social için desteklenmeyen ağ: '+platformCheck.disconnected.join(', '),disconnected:platformCheck.disconnected},409);
     if(status==='planlandi' && !hedefPlatformlari.length) return json({ok:false,error:'Planlanan gönderi için en az bir sosyal platform seçilmelidir'},400);
     const now=new Date().toISOString();
     let r;
@@ -2198,10 +2200,8 @@ function routePlan({mime='',width=0,height=0,duration_s=0,has_audio=0}){
 }
 
 /* Yayindaki yeni haberlerden sosyal gonderi hazirlar.
-   Gorsel: haberin 4:5 JPEG sosyal karti (Instagram webp kabul etmez);
-   kart yoksa kapak. Metin: baslik + spot + haber adresi + kunye + etiket.
-   Otomatik planlama panelden acilir ve yalniz Metricool anahtari varken
-   ve haber taze ise calisir; aksi halde gonderi "onayda" bekler. */
+   Görsel ve metin haber kaynağından türetilir. Planlama, resmi OAuth
+   bağlantılı Direct Social hesaplarına gönderim kuyruğu açar; Metricool gerekmez. */
 function sosyalPlatformlariMedyaIleUyumla(platformlar, mediaKey){
   const isVideo=/\.(mp4|mov|m4v|webm)(?:$|\?)/i.test(String(mediaKey||''));
   return [...new Set((Array.isArray(platformlar)?platformlar:[]).map(String).map(p=>{
@@ -2276,7 +2276,7 @@ async function autoPrepareSocialDrafts(env, limit=3){
       }
       const fresh=newsFreshness(n,{now:Date.now(),maxAgeHours:48,sourceOnly:true});
       const sosyalAglar=platformlar.filter(p=>p!=='instagram-post' || /\.jpe?g$/i.test(mediaKey));
-      const otomatik=Boolean(mediaKey) && (mediaKey!=='static/sosyal-kart/'+n.slug+'.jpg' || await varlikVar(env,kart)) && fresh.ok && ayar.otomatikPlanla && Boolean(env.METRICOOL_USER_TOKEN) && sosyalAglar.length>0;
+      const otomatik=Boolean(mediaKey) && (mediaKey!=='static/sosyal-kart/'+n.slug+'.jpg' || await varlikVar(env,kart)) && fresh.ok && ayar.otomatikPlanla && sosyalAglar.length>0;
       const yuva=otomatik ? await sonrakiYuva(env,ayar) : null;
       const status=yuva ? 'planlandi' : 'onayda';
       const now=new Date().toISOString();
