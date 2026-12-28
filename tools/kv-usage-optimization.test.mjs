@@ -24,6 +24,15 @@ const refresh = worker.match(/async function refreshPublishedNewsSnapshot\(env\)
 assert.ok(refresh, "combined published snapshot refresher must exist");
 assert.match(refresh, /refresh_after:/, "cooldown must be embedded in the published snapshot");
 assert.equal((refresh.match(/env\.KV\.put\(/g) || []).length, 1, "combined D1 + static archive snapshot must use one KV write");
+assert.match(refresh,/let nextRefreshAt=Date\\.now\\(\\)\\+15\\*60\\*1000/,"last-good public news snapshot must refresh within 15 minutes for freshness");
+const heartbeatSlot=worker.slice(worker.indexOf("if(slot===0){"),worker.indexOf("}else if(slot===1){"));
+assert.match(heartbeatSlot,/if\\(minute===0\\)\\{\\s*const h=await recordAutomationHeartbeat\\(env\\)/,"heartbeat telemetry should write at most once per hour");
+const socialSlot=worker.slice(worker.indexOf("}else if(slot===1){"),worker.indexOf("}else if(slot===2){"));
+assert.match(socialSlot,/if\\(env\\.KV && minute===5\\) await env\\.KV\\.put\\('automation:direct-social:last'/,"direct-social telemetry should write once per hour");
+assert.match(socialSlot,/processDirectSocialQueue\\(env,5\\)/,"direct-social queue must keep its existing processing cadence");
+const autopilotSlot=worker.slice(worker.indexOf("}else if(slot===3){"),worker.indexOf("}else if(slot===4){"));
+assert.match(autopilotSlot,/if\\(env\\.KV && minute===15\\) await env\\.KV\\.put\\('automation:autopilot:last'/,"autopilot telemetry should write once per hour");
+assert.match(autopilotSlot,/runAutopilot\\(env,/,"autopilot execution must remain enabled");
 
 const homepage = await readFile(new URL("../src/homepage-live-content.js", import.meta.url), "utf8");
 assert.match(homepage, /JSON\.stringify\(homepageFreshData\(stale\)\)!==value/, "homepage last-good KV writes must be skipped when payload is unchanged");
