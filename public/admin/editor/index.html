@@ -181,8 +181,8 @@ h1{max-width:1000px;font-size:clamp(48px,7.5vw,112px);line-height:.88;letter-spa
   <label class="label">HABER METNİ</label><textarea id="body" class="field" rows="13" placeholder="Haber metnini burada üret, düzenle ve kaynakla ilişkilendir."></textarea>
   <section class="editor-media" aria-label="Kategori medya yükleme">
     <div class="media-step"><div><b>03 · GÖRSEL VE VİDEO</b><small>Bu medya seçilen kategoriye ve habere bağlanır.</small></div><button type="button" class="btn" id="coverPick">＋ Görsel yükle</button></div>
-    <input id="coverFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif" hidden>
-    <div id="coverUploadStatus" class="status" aria-live="polite">JPG, PNG, WebP veya AVIF · en fazla 20 MB</div>
+    <input id="coverFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+    <div id="coverUploadStatus" class="status" aria-live="polite">JPG, PNG veya WebP · en fazla 20 MB</div>
     <div id="coverPreview" class="cover-preview" hidden><img id="coverPreviewImage" alt="Haber kapak önizlemesi"><button type="button" class="btn" id="coverRemove">Görseli kaldır</button></div>
     <div class="row">
       <div><label class="label">GÖRSEL ADRESİ</label><input id="cover" class="field" placeholder="Yükleme sonrası otomatik dolar veya adres yapıştır"></div>
@@ -268,7 +268,7 @@ function youtubeEmbedId(raw){
 }
 async function uploadCover(file){
  if(!file)return;
- if(!/^image\/(jpeg|png|webp|avif)$/.test(file.type))throw new Error('Yalnız JPG, PNG, WebP veya AVIF görsel yükleyebilirsin.');
+ if(!/^image\/(jpeg|png|webp|avif)$/.test(file.type))throw new Error('Yalnız JPG, PNG veya WebP görsel yükleyebilirsin.');
  if(file.size>20*1024*1024)throw new Error('Görsel 20 MB sınırını aşıyor.');
  const status=$('#coverUploadStatus'),button=$('#coverPick');button.disabled=true;status.textContent='Görsel hazırlanıyor…';
  try{
