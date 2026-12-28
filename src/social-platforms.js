@@ -40,3 +40,17 @@ export function socialProviderStatus(env = {}) {
     note: readiness[id].length ? "Gerekli geliştirici yapılandırması eksik." : "Geliştirici yapılandırması hazır; hesap OAuth durumu ayrıca doğrulanır."
   }]));
 }
+
+/* Legacy Metricool compatibility exports. Legacy queue is disabled in production
+ * publisher mode, but existing modules still import these named functions.
+ */
+export const SOCIAL_ACCOUNT_SCOPES = {
+  company: { label: "Legacy company", brandEnv: "METRICOOL_BRAND_ID", networksEnv: "METRICOOL_CONNECTED_NETWORKS" },
+  personal: { label: "Legacy personal", brandEnv: "METRICOOL_PERSONAL_BRAND_ID", networksEnv: "METRICOOL_PERSONAL_CONNECTED_NETWORKS" }
+};
+export function metricoolAccountConfig(env = {}, scope = "company") {
+  const cfg = SOCIAL_ACCOUNT_SCOPES[scope === "personal" ? "personal" : "company"];
+  const connectedNetworks = new Set();
+  return { scope: scope === "personal" ? "personal" : "company", label: cfg.label, brandId: "", connectedNetworks, configured: false };
+}
+export function metricoolAccountCanPublish(_env, _scope, _network) { return false; }
