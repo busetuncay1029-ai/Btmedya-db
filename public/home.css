@@ -290,4 +290,4 @@ footer .footer-logo{display:block;width:auto;height:54px;max-width:100%;margin-b
 .bt-editorial-cover b{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;max-width:100%;font:800 clamp(16px,2vw,27px)/1.08 Space,Arial,sans-serif;color:#fff;text-align:left}
 .bt-editorial-cover small{display:block;font:700 8px/1.2 Jet,Arial,sans-serif;letter-spacing:.12em;color:#ffcf54;text-align:left}
 .news-no-cover .bt-editorial-cover{position:absolute;inset:0}
-.story-card-media-fallback.bt-editorial-cover{min-height:220px}
+
