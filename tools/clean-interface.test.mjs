@@ -34,7 +34,7 @@ for(const [name,source] of [
 assert.doesNotMatch(home,/class="ticker"|class="manifesto"|class="bt-world"|class="section nextgen-proof-section"|class="revenue-section"/,
   "duplicate homepage sections must be removed from HTML");
 assert.doesNotMatch(home,/bt-home-hero-v3|revenue-engine\.css/,"inactive v3 hero CSS and revenue stylesheet must not load");
-assert.doesNotMatch(homeJs,/BT WORLD NAVIGATOR|storyLab|renderStoryLab|International Growth Bridge|growth-bridge\\.css/,"removed homepage sections must not keep dead JavaScript controllers");
+assert.doesNotMatch(homeJs,/BT WORLD NAVIGATOR|storyLab|renderStoryLab|International Growth Bridge|growth-bridge\.css/,"removed homepage sections must not keep dead JavaScript controllers");
 assert.doesNotMatch(css,/\.bt-world,.ticker,.manifesto/,"clean interface must not rely on display:none for removed blocks");
 assert.equal(fs.existsSync("public/revenue-engine.css"),false,"unused revenue-only stylesheet must be deleted");
 
