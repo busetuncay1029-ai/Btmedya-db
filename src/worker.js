@@ -1388,7 +1388,9 @@ function normalizeSocialPlatforms(input){
 function socialPlatformCheck(env,platforms){
   const connected=metricoolConnectedNetworks(env);
   const unknown=platforms.filter(p=>!SOCIAL_PLATFORM_NETWORK[p]);
-  const disconnected=platforms.map(p=>SOCIAL_PLATFORM_NETWORK[p]).filter(Boolean).filter((n,i,a)=>a.indexOf(n)===i&&!connected.has(n));
+  const requested=platforms.map(p=>SOCIAL_PLATFORM_NETWORK[p]).filter(Boolean);
+  const nativeReady=new Set(["facebook","instagram","tiktok","youtube"]);
+  const disconnected=[...new Set(requested.filter(n=>!nativeReady.has(n) || !connected.has(n)))];
   return {ok:!unknown.length&&!disconnected.length,unknown,disconnected,connected};
 }
 
@@ -1434,6 +1436,7 @@ async function socialApi(request, env, url, ctx){
       delivery:{failed:failures.length,lastFailure:failures[0]||null},
       upcoming:parsedUpcoming,
       providers:socialProviderStatus(env),
+      publisher:{mode:"native-direct",metricoolRequired:false},
       settings:await ayarlariOku(env)
     });
   }
@@ -1481,7 +1484,7 @@ async function socialApi(request, env, url, ctx){
     const platforms=normalizeSocialPlatforms(b.platforms);
     const platformCheck=socialPlatformCheck(env,platforms);
     if(platformCheck.unknown.length) return json({ok:false,error:'Desteklenmeyen sosyal platformu',platforms:platformCheck.unknown},400);
-    if(status==='planlandi' && platformCheck.disconnected.length) return json({ok:false,error:'Metricool bağlantısı doğrulanmamış ağ: '+platformCheck.disconnected.join(', '),disconnected:platformCheck.disconnected},409);
+    if(status==='planlandi' && platformCheck.disconnected.length) return json({ok:false,error:'Direct Social için desteklenmeyen ağ: '+platformCheck.disconnected.join(', '),disconnected:platformCheck.disconnected},409);
     if(status==='planlandi' && !platforms.length) return json({ok:false,error:'Planlanan gönderi için en az bir sosyal platform seçilmelidir'},400);
 
     const now=new Date().toISOString();
@@ -1560,7 +1563,7 @@ async function socialApi(request, env, url, ctx){
     if(!hedef) return json({ok:false,error:'Bulunamadı'},404);
     const hedefPlatformlari=normalizeSocialPlatforms(hedef.platforms?JSON.parse(hedef.platforms||'[]'):[]);
     const platformCheck=socialPlatformCheck(env,hedefPlatformlari);
-    if(status==='planlandi' && platformCheck.disconnected.length) return json({ok:false,error:'Metricool bağlantısı doğrulanmamış ağ: '+platformCheck.disconnected.join(', '),disconnected:platformCheck.disconnected},409);
+    if(status==='planlandi' && platformCheck.disconnected.length) return json({ok:false,error:'Direct Social için desteklenmeyen ağ: '+platformCheck.disconnected.join(', '),disconnected:platformCheck.disconnected},409);
     if(status==='planlandi' && !hedefPlatformlari.length) return json({ok:false,error:'Planlanan gönderi için en az bir sosyal platform seçilmelidir'},400);
     const now=new Date().toISOString();
     let r;
