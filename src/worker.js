@@ -3388,13 +3388,13 @@ function cspKur(pathname, nonce) {
   const scriptInline = panel ? " 'unsafe-inline'" : '';
   return [
     "default-src 'self'",
-    `script-src 'self'${scriptInline} ${CF_ANALYTICS_BETIK} https://tracker.metricool.com`,
+    `script-src 'self'${scriptInline} ${CF_ANALYTICS_BETIK}`,
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
-    "img-src 'self' data: blob: https://i.ytimg.com https://tracker.metricool.com https://assets.btmedya.com.tr",
+    "img-src 'self' data: blob: https://i.ytimg.com https://assets.btmedya.com.tr",
     "media-src 'self' blob: https://cdn.jsdelivr.net https://assets.btmedya.com.tr",
     "frame-src https://www.youtube-nocookie.com https://www.youtube.com",
-    `connect-src 'self' ${CF_ANALYTICS_UC} https://tracker.metricool.com`,
+    `connect-src 'self' ${CF_ANALYTICS_UC}`,
     "form-action 'self'",
     "frame-ancestors 'self'",
     "base-uri 'self'",
