@@ -48,7 +48,7 @@ PLAN = os.path.join(KOK, "public", "data", "haber-kapak-plani.json")
 _spec = importlib.util.spec_from_file_location("kapak_uyum", os.path.join(KOK, "tools", "kapak-uyum-denetimi.py"))
 _uyum = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_uyum)
-VARSAYILAN_KAYNAK = "https://btmedya.com.tr/api/news?limit=400&ozet=1"
+VARSAYILAN_KAYNAK = "https://btmedya.com.tr/api/news?limit=100&live=1"
 PLAKA = re.compile(r"/assets/kategori-kapak/")
 KARE_VARYANT_SURUMU = 2
 
@@ -137,6 +137,10 @@ def main():
     mevcut_kayit = {h["slug"]: h for h in plan}
 
     haberler = akis_oku(kaynak)
+    print(f"Kapak kaynağından {len(haberler)} haber alındı: {kaynak}")
+    if not haberler:
+        print("UYARI: canlı haber akışı boş döndü; kapak planına dokunulmadı.")
+        return 0
     yeni = []
     guncellenecek = []
     yeniden_uretilecek = []
