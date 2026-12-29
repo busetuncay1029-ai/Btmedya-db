@@ -70,17 +70,17 @@
     const social=(cc&&cc.social)||{};
     const status=function(name){
       const s=social[name]||{};
-      if(s.configured)return {txt:'● bağlı + Worker hazır',cls:'ops-ok'};
-      if(s.connected)return {txt:'● hesap bağlı · Worker bekliyor',cls:'ops-warn'};
-      return {txt:'○ bağlantı doğrulanmadı',cls:'ops-warn'};
+      if(s.connected)return {txt:'● platform hesabı bağlı',cls:'ops-ok'};
+      if(s.configured)return {txt:'● API yapılandırması hazır · hesap yetkisi ayrıca kontrol edilir',cls:'ops-warn'};
+      return {txt:'○ platform API / OAuth yapılandırması bekleniyor',cls:'ops-warn'};
     };
-    const metricool=cc&&cc.metricool&&cc.metricool.yapilandirildi
-      ?{txt:'● Worker token hazır',cls:'ops-ok'}
-      :{txt:'○ Worker secret bekliyor',cls:'ops-warn'};
+    const directSocial=cc&&cc.social
+      ?{txt:'● Doğrudan yayın motoru yapılandırıldı',cls:'ops-ok'}
+      :{txt:'⚠ Sosyal yayın altyapısı kontrol edilmeli',cls:'ops-warn'};
     const items=[
       ['GitHub','Production repo + Actions','● bağlı','connected','https://github.com/BTmedyajans/Btmedya-db'],
       ['Cloudflare','Worker / D1 / R2 production',cc&&cc.storage&&cc.storage.d1&&cc.storage.r2?'● D1 + R2 hazır':'⚠ altyapı kontrolü gerekli','connected','https://dash.cloudflare.com/'],
-      ['Metricool','Sosyal yayın + analitik',metricool.txt,metricool.cls,'https://app.metricool.com/'],
+      ['BTMEDYA Direct Social','Resmî platform API + Cloudflare Cron',directSocial.txt,directSocial.cls,'/admin/social-os/'],
       ['TikTok','@btmedya1010',status('tiktok').txt,status('tiktok').cls,'https://www.tiktok.com/@btmedya1010'],
       ['YouTube','@BTmedyaAjans',status('youtube').txt,status('youtube').cls,'https://www.youtube.com/@BTmedyaAjans'],
       ['Instagram','@btmedyajans',status('instagram').txt,status('instagram').cls,'https://www.instagram.com/btmedyajans/'],

@@ -401,11 +401,11 @@ async function newsApi(request, env, url, ctx){
     }
     const live=socialProviderStatus(env);
     const fallbackProfiles=[
-      {key:'instagram',label:'Instagram',url:'https://www.instagram.com/btmedyajans/',status:'verification_pending',note:'Metricool bağlantısı doğrulanıyor.'},
-      {key:'facebook',label:'Facebook · busetuncayy10',url:'https://www.facebook.com/profile.php?id=100080226545931',status:'connected_identity',note:'Metricool Brand 6858384 içinde doğrulanmış Facebook Sayfası; Page ID 107923075188798'},
-      {key:'threads',label:'Threads · @busetuncayy10',url:'https://www.threads.com/@busetuncayy10',status:'profile_only',note:'Profil bağlantısı eklendi; resmi otomatik yayın adapteri henüz etkin değil.'},
-      {key:'youtube',label:'YouTube',url:'https://www.youtube.com/@BTmedyaAjans',status:'connected_identity',note:'YouTube kanal kimliği doğrulandı.'},
-      {key:'tiktok',label:'TikTok',url:'https://www.tiktok.com/@btmedya1010',status:'publishing_verified',note:'TikTok yayın durumu doğrulandı.'}
+      {key:'instagram',label:'Instagram · @btmedyajans',url:'https://www.instagram.com/btmedyajans/',status:'verification_pending',note:'Profil bağlantısı mevcut; otomatik yayın için Meta OAuth yetkisi bekleniyor.'},
+      {key:'facebook',label:'Facebook · BTMEDYA',url:'https://www.facebook.com/profile.php?id=100080226545931',status:'connected_identity',note:'BTMEDYA Facebook hesabı Direct Social ile bağlı; son gönderi akışı ayrıca doğrulanmadı.'},
+      {key:'threads',label:'Threads · @busetuncayy10',url:'https://www.threads.com/@busetuncayy10',status:'profile_link',note:'Profil bağlantısı mevcut; otomatik yayın adaptörü etkin değil.'},
+      {key:'youtube',label:'YouTube · @BTmedyaAjans',url:'https://www.youtube.com/@BTmedyaAjans',status:'profile_link',note:'Resmî kanal bağlantısı mevcut; otomatik yayın yetkisi doğrulanmadı.'},
+      {key:'tiktok',label:'TikTok · @btmedya1010',url:'https://www.tiktok.com/@btmedya1010',status:'profile_link',note:'Resmî profil bağlantısı mevcut; otomatik yayın yetkisi doğrulanmadı.'}
     ];
     const sourceProfiles=Array.isArray(snapshot.profiles)&&snapshot.profiles.length?snapshot.profiles:fallbackProfiles;
     const profiles=sourceProfiles.map(p=>{
