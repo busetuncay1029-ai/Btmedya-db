@@ -46,8 +46,9 @@ function card(item) {
   const published=String(item.published_at||"");
   const date=dateLabel(published);
   const image=cardImage(item,label);
+  const hasStorySpecificCover=Boolean(safeCover(item.cover_card_url));
   const kind=String(item.kapak_turu||"");
-  const imageLabel=kind==="gercek"?"Gerçek çekim":kind==="arsiv"?"Arşiv fotoğrafı":kind==="grafik"?"BTMEDYA grafik":kind==="harita"?"Harita":kind==="ai"?"Yapay zekâ üretimi":item.cover_card_url?"Temsili görsel":"BTMEDYA özgün editoryal grafik";
+  const imageLabel=kind==="gercek"?"Gerçek çekim":kind==="arsiv"?"Arşiv fotoğrafı":kind==="grafik"?"BTMEDYA grafik":kind==="harita"?"Harita":kind==="ai"?"Yapay zekâ üretimi":hasStorySpecificCover?"Temsili görsel":"BTMEDYA özgün editoryal grafik";
   return '<article class="hm-kat-sunucu-kart"><a class="hm-kart" data-kat="'+escapeHtml(item.kategori_anahtari||"gundem")+'" href="/haberler/'+slug+'"><figure>'+image+'<span class="hm-kaynak">'+imageLabel+'</span></figure><span class="hm-ust-bilgi"><span class="hm-kat">'+escapeHtml(label)+'</span><time class="hm-zaman" datetime="'+escapeHtml(published)+'">'+escapeHtml(date)+'</time></span><h3>'+title+'</h3><p class="hm-kat-spot">'+excerpt+'</p></a></article>';
 }
 
