@@ -4,6 +4,7 @@ import { WorkflowStatusDO } from "./workflow-status-do.js";
 import { shouldRunKvMaintenance } from "./kv-maintenance-schedule.js";
 import { renderNewsPage } from "./news-page.js";
 import { renderLiveHomepage } from "./homepage-live-content.js";
+import { renderNewsCenterFeed } from "./news-center-renderer.js";
 import { enrichNewsCoverItems } from "./news-cover-enrichment.js";
 import { icerikStudyosuApi } from "./icerik-studyosu.js";
 import { socialProviderStatus, metricoolConnectedNetworks } from "./social-platforms.js";
@@ -3188,6 +3189,33 @@ export default { async scheduled(controller, env, ctx){
   if(url.pathname==='/haberler/' && url.searchParams.has('kategori')){
     const key=String(url.searchParams.get('kategori')||'').toLowerCase();
     if(HABER_KATEGORILERI[key]) return Response.redirect(new URL('/haberler/'+key+'/',url.origin).toString(),301);
+  }
+
+  // Haber merkezi ilk içerik katmanını sunucuda üretir: botlar ve JS kapalı
+  // tarayıcılar da güncel haber başlıklarını ve bağlantılarını ilk HTML'de görür.
+  if(url.pathname==='/haberler/' && request.method==='GET'){
+    const base=await env.ASSETS.fetch(new Request(new URL('/haberler/index.html',url.origin),{headers:{accept:'text/html'}}));
+    if(base.ok){
+      let html=await base.text();
+      try{
+        const feedUrl=new URL('/api/news?limit=100&live=1',url.origin);
+        const feedResponse=await newsApi(new Request(feedUrl,{headers:{accept:'application/json'}}),env,feedUrl,ctx);
+        const feedData=await feedResponse.json().catch(()=>null);
+        if(feedResponse.ok && Array.isArray(feedData?.items)){
+          const rendered=renderNewsCenterFeed(feedData.items);
+          html=html.replace('<div class="hm-sur-iz" data-hm-sur></div>','<div class="hm-sur-iz" data-hm-sur>'+rendered.cardsHtml+'</div>');
+          html=html.replace('<ol data-hm-akis></ol>','<ol data-hm-akis>'+rendered.timelineHtml+'</ol>');
+        }
+      }catch(e){console.warn('[news-center] server render unavailable; client feed remains active:',e?.message||e);}
+      return new Response(html,{status:200,headers:{
+        ...guvenlikBasliklari(url.pathname),
+        'content-type':'text/html; charset=utf-8',
+        'x-robots-tag':robotsBasligi(url.pathname),
+        'cache-control':'public, max-age=60, s-maxage=60, must-revalidate',
+        'cache-tag':'btmedya-html',
+        'x-btmedya-news-center':'server-rendered'
+      }});
+    }
   }
 
   const ilceMatch=url.pathname.match(/^\/haberler\/balikesir\/([a-z]+)\/$/);
