@@ -89,7 +89,7 @@
 .article-eyebrow{font-size:10px;letter-spacing:.18em;color:var(--cyan);font-weight:800}
 .article-page h1{font-size:clamp(32px,5vw,52px);line-height:1.08;letter-spacing:-.03em;margin:14px 0 18px}
 .article-meta{display:flex;gap:14px;flex-wrap:wrap;color:#7d91a2;font-size:11px;letter-spacing:.04em;margin-bottom:36px;border-bottom:1px solid var(--line);padding-bottom:24px}
-.article-body p{color:#c3d1db;font-size:16px;line-height:1.85;margin:0 0 22px}
+.article-body p{color:#c3d1db;font-size:17px;line-height:1.82;margin:0 0 22px}
 .article-note{margin-top:40px;padding:18px 20px;border:1px solid var(--line);color:#7d91a2;font-size:11px;line-height:1.6}
 .article-source{margin-top:14px;font-size:11px}
 .article-source a{color:var(--cyan)}
