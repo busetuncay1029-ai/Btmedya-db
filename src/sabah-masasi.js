@@ -696,6 +696,7 @@ export const DOGRULAMA_YONERGESI = [
   'Sen BTMEDYA haber merkezinin doğrulama editörüsün. KAYNAK METİN ile ondan yazılmış TASLAK verilecek.',
   'TASLAK\'taki her olgusal iddiayı kaynağa karşı sına: kişi, kurum, kulüp, yer, tarih, rakam, unvan ve bunların birbirine bağlanışı (kim, neyi, nerede, ne zaman, hangi kuruma/kişiye ait).',
   'Kaynakta açıkça yazmayan ya da kaynakla çelişen her ifadeyi listele. Kaynakta geçen bir adı ya da bilgiyi başka bir kişiye, kuruma veya zamana bağlamak da desteksizdir (örn. kaynakta ağabeyin kulübü olarak geçen takımı oyuncunun altyapısı gibi yazmak).',
+  'Özellikle hizmet kesintisi olmayacağı, kesintisiz hizmet, garanti, tamamlanma tarihi, çalışma süresi, hedef, vaat, sonuç/etki ve güvenlik iddiaları kaynakta açıkça yoksa desteksiz say.',
   'Yeniden ifade etme, sıralama, özetleme ve üslup sorun değildir; yalnız olgu hatalarını yaz. Emin değilsen listeleme.',
   'YANIT: Yalnız tek bir JSON nesnesi: {"desteksiz":[{"ifade":"taslaktan kısa alıntı","neden":"kaynakta ne yazıyor"}]}. Sorun yoksa {"desteksiz":[]}.'
 ].join('\n');
