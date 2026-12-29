@@ -3214,28 +3214,28 @@ export default { async scheduled(controller, env, ctx){
       const slug = decodeURIComponent(url.pathname.slice('/haberler/'.length).replace(/\.html$/,'').replace(/\/$/,''));
       const pageCacheKey=`public-news-page:v3:${slug}`;
       const stalePageCacheKey=`public-news-page-stale:v3:${slug}`;
+      const pageResponse=(html,cacheState)=>new Response(html,{
+        headers:{...guvenlikBasliklari(url.pathname),
+                 'content-type':'text/html; charset=utf-8',
+                 'x-robots-tag':robotsBasligi(url.pathname),
+                 'x-btmedya-news-cache':cacheState,
+                 'cache-control':'public, max-age=60, s-maxage=60, must-revalidate',
+                 'cache-tag':'btmedya-html'}
+      });
+      // Public article HTML uses Cloudflare's local Cache API instead of KV.
+      // Cache entries are isolated per Worker/colo and expire with the same
+      // 60-second freshness window as the previous hot HTML KV entries.
+      const articleCache=caches.default;
+      const articleCacheKey=new Request(new URL('/__bt-cache/article/'+encodeURIComponent(slug),url.origin).toString(),{method:'GET'});
+      const cacheArticleResponse=response=>{
+        if(request.method==='GET' && response.ok && (response.headers.get('content-type')||'').includes('text/html')){
+          try{
+            if(ctx?.waitUntil) ctx.waitUntil(articleCache.put(articleCacheKey,response.clone()).catch(e=>console.warn('[news-page] Cache API write failed:',e?.message||e)));
+          }catch(e){console.warn('[news-page] Cache API unavailable:',e?.message||e);}
+        }
+        return response;
+      };
       if(slug){
-        const pageResponse=(html,cacheState)=>new Response(html,{
-          headers:{...guvenlikBasliklari(url.pathname),
-                   'content-type':'text/html; charset=utf-8',
-                   'x-robots-tag':robotsBasligi(url.pathname),
-                   'x-btmedya-news-cache':cacheState,
-                   'cache-control':'public, max-age=60, s-maxage=60, must-revalidate',
-                   'cache-tag':'btmedya-html'}
-        });
-        // Public article HTML uses Cloudflare's local Cache API instead of KV.
-        // Cache entries are isolated per Worker/colo and expire with the same
-        // 60-second freshness window as the previous hot HTML KV entries.
-        const articleCache=caches.default;
-        const articleCacheKey=new Request(new URL('/__bt-cache/article/'+encodeURIComponent(slug),url.origin).toString(),{method:'GET'});
-        const cacheArticleResponse=response=>{
-          if(request.method==='GET' && response.ok && (response.headers.get('content-type')||'').includes('text/html')){
-            try{
-              if(ctx?.waitUntil) ctx.waitUntil(articleCache.put(articleCacheKey,response.clone()).catch(e=>console.warn('[news-page] Cache API write failed:',e?.message||e)));
-            }catch(e){console.warn('[news-page] Cache API unavailable:',e?.message||e);}
-          }
-          return response;
-        };
         if(request.method==='GET'){
           try{
             const edgeHit=await articleCache.match(articleCacheKey);
@@ -3344,7 +3344,7 @@ export default { async scheduled(controller, env, ctx){
         }
       }
       const staticResponse=await servisEt(request,env);
-      return staticResponse;
+      return cacheArticleResponse(staticResponse);
     }
     return servisEt(request, env);
   }
