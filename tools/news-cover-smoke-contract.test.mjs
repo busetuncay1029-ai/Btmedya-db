@@ -12,5 +12,5 @@ assert.match(workflow,/SMOKE news center/,"production smoke must verify the serv
 assert.match(workflow,/class="hm-kat-sunucu-kart"/,"news center smoke must require server-rendered article cards");
 assert.match(workflow,/data-hm-sur/,"news center smoke must verify the live feed container");
 assert.ok(coverAutomation.includes('VARSAYILAN_KAYNAK = "https://btmedya.com.tr/api/news?limit=100&live=1"'),"cover automation must use the live 14-day news feed");
-assert.ok(coverWorkflow.includes("push:")&&coverWorkflow.includes("branches: [main]"),"cover automation must run immediately when its script, workflow or plan changes");
+assert.ok(coverWorkflow.includes("push:")&&coverWorkflow.includes("      - main"),"cover automation must run immediately when its script, workflow or plan changes");
 console.log("BTMEDYA_NEWS_COVER_SMOKE_CONTRACT_OK");
