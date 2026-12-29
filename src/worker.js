@@ -22,8 +22,6 @@ import { ensureBtmedyaCore, btmedyaCoreApi } from "./btmedya-core.js";
 import { siteOsApi, runSiteOsChecks } from "./site-os.js";
 import { windsorAnalyticsApi } from "./windsor-analytics.js";
 import { manualIntegrationApi } from "./manual-integrations.js";
-// Panelde "Planlandı" yapilan sosyal gonderileri Metricool'a teslim eder.
-// src/metricool-scheduler.js yazilmis ama hicbir yere baglanmamisti.
 import { processMetricoolQueue, metricoolDurumu, disTeslimKaydet, teslimDurumlari, ensureSocialPostKind } from "./metricool-scheduler.js";
 import { newsFreshness, ensureNewsSourcePublicationSchema } from "./news-quality.js";
 import { processDirectSocialQueue, directSocialApi, queueAutopilotSocial } from "./direct-social.js";
@@ -34,7 +32,7 @@ import { whatsappApi } from "./whatsapp-cloud.js";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { aiGorunurluk, ICERIK_SINYALI } from "./ai-gorunurluk.js";
 import { sabahMasasi, sabahAyarlari, sabahAyarlariYaz, sabahRaporu, KATEGORILER, kategoriIsle, yanitMetni, jsonAyikla, kapakMetinleriOku } from "./sabah-masasi.js";
-import { ayarlariOku, ayarlariYaz, platformSluglari, sonrakiYuva, altyazi, varlikVar, kapakKunyesi, yayinlananlariIsaretle, gecikenleriKaydir, statikGorselAiMi } from "./sosyal-otomasyon.js";
+import { ayarlariOku, ayarlariYaz, platformSluglari, sonrakiYuva, altyazi, varlikVar, kapakKunyesi, gecikenleriKaydir, statikGorselAiMi } from "./sosyal-otomasyon.js";
 import { zincirDurumu } from "./yayin-zinciri.js";
 import { kaynakKaydet, kaynakListele, kaynakGuncelle, kaynakOzeti, kaynakBaglaHaber, ensureKaynakMasasiTables } from "./kaynak-masasi.js";
 import { sosyalTekillemeAyir, sosyalTekillemeBagla, sosyalTekillemeBirak, sosyalTekillemeSil, ensureSosyalParmakTablosu } from "./sosyal-dedupe.js";
@@ -462,7 +460,7 @@ async function newsApi(request, env, url, ctx){
       archiveSyncBackoffUntil:archiveSync>nowMs?new Date(archiveSync).toISOString():null,
       snapshotOverlayBackoffUntil:null
     };
-    // Direct Social durumu: Metricool aboneliği olmadan haber paylaşımının
+    // Direct Social durumu: resmi OAuth yetkisi olmadan haber paylaşımının
     // nerede durduğunu panel girişi olmadan da görebilmek için yalnız sayım
     // ve hedef bilgisi (token, ad, erişim bilgisi yok).
     let directSocial={publisher:String(env.BTMEDYA_SOCIAL_PUBLISHER||'direct'),connections:[],queue:{queued:0,publishing:0,published:0,errors:0,next_at:null}};
@@ -1294,12 +1292,6 @@ async function controlCenterApi(request, env, url){
       !env.ADMIN_SESSION_SECRET_SECRET?'Cloudflare Worker secret: ADMIN_SESSION_SECRET_SECRET ekle':null,
       !env.MEDIA_SIGNING_SECRET?'Cloudflare Worker secret: MEDIA_SIGNING_SECRET ekle':null,
       !env.GEMINI_API_KEY?'Sabah Masası: Gemini API anahtarı eksik; Cloudflare Workers AI yedeği kullanılacak.':null,
-      !env.METRICOOL_USER_TOKEN?'Metricool: Worker secret METRICOOL_USER_TOKEN eksik.':null,
-      metricool.igBagli===false?'Metricool: Instagram bağlantısı doğrulanmamış.':null,
-      metricool.fbBagli===false?'Metricool: Facebook bağlantısı doğrulanmamış.':null,
-      metricool.youtubeBagli===false?'Metricool: YouTube bağlantısı doğrulanmamış.':null,
-      metricool.tiktokBagli===false?'Metricool: TikTok bağlantısı doğrulanmamış.':null,
-      metricool.hatali?`Metricool: ${metricool.hatali} gönderi teslim edilemedi — ${metricool.sonHata||'ayrıntı için Sosyal İçerik'}`:null
     ].filter(Boolean)
   });
 }
@@ -2209,7 +2201,7 @@ function sosyalPlatformlariMedyaIleUyumla(platformlar, mediaKey){
     if(p==='instagram-post' && isVideo) return 'instagram-reel';
     return p;
   }).filter(p=>{
-    // Metricool YouTube only accepts video uploads; image-only news cards stay on TikTok/other image-capable networks.
+    // YouTube API only accepts video uploads; image-only news cards stay on image-capable networks.
     if((p==='youtube'||p==='youtube-short') && !isVideo) return false;
     return true;
   }))];
@@ -2250,8 +2242,8 @@ async function autoPrepareSocialDrafts(env, limit=3){
         : 'static/sosyal-kart/'+n.slug+'.jpg';
       const body=altyazi(n,await kapakKunyesi(env,n.slug),new Date(),ayar.sablon,mediaKey?await statikGorselAiMi(env,mediaKey):null);
       const platformlar=sosyalPlatformlariMedyaIleUyumla(platformSluglari(ayar),mediaKey);
-      // Metricool aboneliği olmadan, bağlı resmi hesaplara doğrudan kuyruğa al.
-      // Bağlı hesap yoksa eski onay/Metricool akışı korunur; böylece panelde
+      // Bağlı resmi hesaplara Direct Social kuyruğu aç.
+      // Bağlı hesap yoksa içerik onay taslağı olarak korunur; böylece panelde
       // otomasyon sessizce kaybolmaz ve kullanıcı hesap bağlayana dek içerik
       // taslak olarak görünür kalır.
       const nativeNetworks=platformlar.map(x=>({
@@ -2731,8 +2723,7 @@ export default { async scheduled(controller, env, ctx){
           const x=await gecikenleriKaydir(env,settings,5);
           if(x) console.log("[btmedya] geciken sosyal planlar kaydirildi",x);
         }else{
-          const x=await yayinlananlariIsaretle(env);
-          if(x) console.log("[btmedya] Metricool yayın durumu",x);
+          console.log("[btmedya] Legacy external-provider status sync retired; Direct Social is authoritative.");
         }
       }
       // 15 dakikalık izleme döngüsü artık bu tetikleyicinin 15. dakikalarında döner.
@@ -2884,7 +2875,7 @@ export default { async scheduled(controller, env, ctx){
   }
 
   /* KALICI PUBLIC BAGLANTI — yalnizca "Siteye ekle" isaretli dosyalar.
-     Metricool gibi disaridan cagiran servisler imzali/suresi dolan baglantiyi
+     Dis servisler imzali/suresi dolan baglantiyi
      kullanamaz; yayindaki dosya icin sabit adres gerekir. Yayindan cikarilan
      dosya aninda 404'e doner. */
   if(url.pathname.startsWith('/pub/')){
