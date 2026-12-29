@@ -1,6 +1,6 @@
-/* BTMEDYA okur ölçümü (Metricool, marka 6858384).
-   Kamuya açık her sayfada yüklenir; haber başına okunma Metricool'da
-   "pages" raporunda görünür.
+/* BTMEDYA site etkileşim ölçümü.
+   Kamuya açık her sayfada yüklenir; yalnız WhatsApp, telefon ve e-posta
+   temaslarını sayfa yolu düzeyinde kaydeder. Üçüncü taraf yayın analitiği yoktur.
 
    Ölçüme girmeyenler, çünkü gerçek okur değiller ve rakamı şişirirler:
    - otomatik tarayıcılar (Playwright, Puppeteer, başsız Chrome):
@@ -31,11 +31,5 @@
       navigator.sendBeacon('/api/sales/temas', new Blob([JSON.stringify({ kanal: kanal, sayfa: location.pathname })], { type: 'application/json' }));
     } catch (e) { /* Ölçüm tıklamayı asla engellemez. */ }
   }, { capture: true, passive: true });
-  const betik = document.createElement('script');
-  betik.src = 'https://tracker.metricool.com/resources/be.js';
-  betik.async = true;
-  betik.onload = function () {
-    if (window.beTracker) window.beTracker.t({ hash: 'c8e19cd28971fcef340713b1f1b81555' });
-  };
-  /* Metricool devre dışı (24 Aralık 2026): betik sayfaya eklenmiyor. */
+  // Üçüncü taraf Metricool izleme kodu tamamen kaldırıldı.
 })();
