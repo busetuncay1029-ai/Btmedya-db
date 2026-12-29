@@ -53,31 +53,16 @@ MEDIA_PUBLIC_TTL = "86400"
 ADMIN_USERNAME = "busetuncay74@gmail.com"
 # Gmail bridge yalnız bu posta kutusundan gelen, Balıkesir ilgili adayları kabul eder.
 GMAIL_MAILBOX = "busetuncay74@gmail.com"
-# Metricool Brand 6858384'te 29 Eylül 2026 itibarıyla doğrulanan yayın ağları.
-# Bu değişiklik aynı zamanda sync-worker-secrets workflow'unun mevcut GitHub -> Cloudflare secret zincirini yeniden çalıştırır.
-# Yeni bir ağ Metricool Connections'a bağlandığında bu liste güncellenir.
-METRICOOL_CONNECTED_NETWORKS = "facebook,instagram,tiktok,youtube"
-# Kişisel hesaplar ayrı Metricool Brand olmadan hiçbir zaman otomatik yayın ağı olarak etkinleşmez.
-METRICOOL_PERSONAL_CONNECTED_NETWORKS = ""
-# Metricool kullanıcı numarası kimlik bilgisi değil (API her çağrıda ayrıca
-# METRICOOL_USER_TOKEN ister). Burada durduğu için GitHub'a yalnız anahtar
-# eklemek yeter. Secret adı METRICOOL_USER_ID ile çakışmasın diye farklı ad.
-METRICOOL_KULLANICI_NO = "5278969"
-# Non-secret metadata read from the connected Metricool BTMEDYA brand.
-# This does not change the primary publisher; the native direct OAuth route remains active.
-METRICOOL_USER_ID = "5278969"
-METRICOOL_BRAND_ID = "6858384"
-METRICOOL_CREATOR_EMAIL = "busetuncay74@gmail.com"
-METRICOOL_ACCOUNT_EMAIL = "busetuncay74@gmail.com"
-METRICOOL_TIMEZONE = "Europe/Istanbul"
+# Sosyal yayın tek sağlayıcı üzerinden yürür: resmi platform OAuth bağlantıları.
+BTMEDYA_SOCIAL_PUBLISHER = "direct"
 # Güvenli kaynak/doğrulama kapılarını geçen haberlerde otomatik yayın açıktır;
 # hassas, tanıtım, tekrar veya denetimden kalan içerikler yine taslak kalır.
 BTMEDYA_AUTO_PUBLISH = "true"
 # Sabah Masası için model seçimi. Fallback yalnızca model/çağrı hatalarında
 # devreye girer; toplam Workers AI günlük kotası dolduğunda ikinci çağrı
 # yapılmaz, içerik güvenli biçimde yeniden denemeye bırakılır.
-AI_PRIMARY_MODEL = "@cf/openai/gpt-oss-120b"
-AI_FALLBACK_MODEL = "@cf/openai/gpt-oss-20b"
+AI_PRIMARY_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast"
+AI_FALLBACK_MODEL = "@cf/meta/llama-3.2-1b-instruct"
 
 # Secret değerleri GitHub'a veya bu dosyaya yazılmaz.
 # Production security sync: main değişikliği, GitHub secret -> Cloudflare Worker secret senkronizasyonunu da tetikler.
