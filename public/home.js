@@ -688,7 +688,7 @@ window.btYuvalar = fetch('/api/public/slots', {headers:{accept:'application/json
       }
       profiles.innerHTML=(Array.isArray(data.profiles)?data.profiles:[]).map(profileCardSocial).join('');
       const count=Array.isArray(data.items)?data.items.length:0;
-      meta.textContent='Kaynak: '+String(data.source||'Metricool')+' · '+count+' doğrulanmış yayın · '+String(data.generated_at||'');
+      meta.textContent='Kaynak: '+String(data.source||'BTMEDYA Direct Social')+' · '+count+' doğrulanmış yayın · '+String(data.generated_at||'');
       grid.innerHTML=count?data.items.map(feedCardSocial).join(''):'<div class="social-feed-empty">Doğrulanmış yayın kaydı yok.</div>';
       // Snapshot yalnızca kullanılabilir sosyal veri geldiyse kaldırılır.
       if(count || (Array.isArray(data.profiles) && data.profiles.length)){
