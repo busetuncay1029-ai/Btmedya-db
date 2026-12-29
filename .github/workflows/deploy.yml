@@ -499,7 +499,8 @@ jobs:
           news_cover_credit="$(jq -r '.items[0].cover_credit // ""' <<<"$news_live")"
           echo "SMOKE news cover: $news_cover | $news_cover_credit"
           test -n "$news_slug"
-          news_covers="$(curl_url btmedya.com.tr "$HOME_IP" 'https://btmedya.com.tr/api/news?limit=20')"
+           # The cover fixtures are archive records; fetch the full public archive so a recent 20-item window does not hide them.
+          news_covers="$(curl_url btmedya.com.tr "$HOME_IP" 'https://btmedya.com.tr/api/news?limit=500')"
           for cover_slug in \
             "ulastirma-aginda-kis-mesaisi-4-bin-124-personel-demir-yollarinda" \
             "turkiye-nin-dis-hat-ucus-noktasi-sayisi-356-ya-ulasti" \
@@ -545,6 +546,14 @@ jobs:
               exit 1
               ;;
           esac
+          # News center must include current published cards in the first HTML response,
+          # not only after the client-side feed script executes.
+          news_center="$(curl_url btmedya.com.tr "$HOME_IP" https://btmedya.com.tr/haberler/)"
+          echo "SMOKE news center: ${news_center:0:500}"
+          echo "$news_center" | grep -q 'class="hm-kat-sunucu-kart"'
+          echo "$news_center" | grep -q 'data-hm-sur'
+          echo "$news_center" | grep -q 'href="/haberler/'
+
           home_type="$(curl --resolve "btmedya.com.tr:443:$HOME_IP" -sS -o /dev/null -w "%{content_type}" --max-time 30 https://btmedya.com.tr/)"
           echo "SMOKE home content-type: $home_type"
           echo "$home_type" | grep -qi "^text/html"
