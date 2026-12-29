@@ -1,5 +1,7 @@
 name: BTMedya haber kapak otomasyonu
 
+# 29.12.2026: refresh the scheduled cover sweep after production cover inventory audit.
+
 # Üretim zincirinin eksik halkası: Worker (Cloudflare) Python/Pillow
 # çalıştıramadığı için Sabah Masası ve Autopilot otomatik yayınladığında
 # haberin gerçek kapağı üretilemiyordu; kart genel kategori plakası
