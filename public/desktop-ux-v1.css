@@ -63,12 +63,13 @@
   .news-card.featured{grid-column:span 6!important}
   .news-card .news-media{aspect-ratio:16/10!important}
   .news-body{padding:20px!important}
-  .news-body h3{font-size:clamp(20px,1.7vw,30px)!important;line-height:1.02!important}
+  .news-body h3{font-size:clamp(21px,1.8vw,30px)!important;line-height:1.14!important}
+  .news-body p{font-size:14px!important;line-height:1.6!important}
 
   .service-grid,.ai-grid,.source-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:14px!important}
   .service-grid article,.ai-grid article,.source-grid a{min-height:190px!important;padding:22px!important;border-radius:20px!important}
   .service-grid h3,.ai-grid h3,.source-grid h3{font-size:18px!important}
-  .service-grid p,.ai-grid p,.source-grid p{font-size:12px!important;line-height:1.55!important}
+  .service-grid p,.ai-grid p,.source-grid p{font-size:14px!important;line-height:1.6!important}
 
   /* Portfolio and archive: image first, metadata second. */
   .portfoy-grid,.archive-live-grid{grid-template-columns:repeat(12,minmax(0,1fr))!important;gap:16px!important}
@@ -76,6 +77,7 @@
   .portfoy-kart.featured,.archive-live-card.featured{grid-column:span 6!important}
   .portfoy-kapak,.archive-live-card .archive-media{aspect-ratio:16/10!important;height:auto!important;object-fit:cover!important}
   .portfoy-metin,.archive-live-card .archive-copy{padding:18px!important}
+  .portfoy-metin p,.archive-live-card p{font-size:13.5px!important;line-height:1.55!important}
 
   /* Social desk: the cards read like a live newsroom feed rather than a
      dashboard squeezed into the page. */
