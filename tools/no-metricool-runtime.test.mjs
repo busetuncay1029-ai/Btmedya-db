@@ -18,7 +18,7 @@ const workerFallback=worker.slice(worker.indexOf("const fallbackProfiles=["),wor
 
 assert.match(wrangler,/BTMEDYA_SOCIAL_PUBLISHER\s*=\s*"direct"/,"native Direct Social must be the only configured publisher");
 assert.match(wrangler,/AI_PRIMARY_MODEL\s*=\s*"@cf\/meta\/llama-3\.1-8b-instruct-fp8-fast"/,"use a free-tier efficient primary model");
-assert.match(wrangler,/AI_FALLBACK_MODEL\s*=\s*"@cf\/meta\/llama-3\.2-1b-instruct"/,"use a low-neuron fallback model");
+assert.match(wrangler,/AI_FALLBACK_MODEL\s*=\s*"@cf\/qwen\/qwen3\.8-27b"/,"use a current structured-output fallback model");
 assert.doesNotMatch(wrangler,/^\s*METRICOOL_[A-Z0-9_]+\s*=/m,"paid Metricool environment variables must not be configured");
 assert.doesNotMatch(worker,/https:\/\/tracker\.metricool\.com/i,"Metricool must not be allowed by the production CSP");
 assert.doesNotMatch(home,/tracker\.metricool\.com/i,"homepage must not preconnect to Metricool");
