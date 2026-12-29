@@ -56,8 +56,8 @@ jobs:
       - name: Run code and news-quality checks
         run: npm run ci:verify
 
-      - name: Deploy from canonical Wrangler configuration
-        run: npx wrangler deploy --config wrangler.toml --keep-vars
+      - name: Deploy from canonical Wrangler configuration (remove retired dashboard vars)
+        run: npx wrangler deploy --config wrangler.toml
 
       - name: Verify the new production version is serving
         shell: bash
