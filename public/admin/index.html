@@ -5,32 +5,71 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="btmedya-agency-os" content="/admin/agency-os/">
-<title>BTMEDYA Yönetim Merkezi · Haber Odası</title>
+<title>BTMEDYA Yönetim Merkezi</title>
 <meta name="theme-color" content="#050607">
 <style>
-html,body{margin:0;min-height:100%;background:#050607;color:#f4f7f8;font:15px/1.5 system-ui,sans-serif}
-main{min-height:100svh;display:grid;place-items:center;padding:24px;text-align:center}
-a{color:#d9ff3f}
-.card{max-width:520px;padding:28px;border:1px solid #243037;border-radius:20px;background:#0c1215}
+body{margin:0;background:#050607;color:#f4f7f8;font:16px/1.4 system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:20px}
+h2{margin:28px 0 10px;font-size:14px;color:#d9ff3f}
+nav{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+a{display:block;padding:14px;border:1px solid #243037;border-radius:14px;background:#0c1215;color:inherit;text-decoration:none;font-weight:700}
+small{display:block;font-weight:400;color:#9fb0b8}
+p{color:#9fb0b8}
 </style>
-<!-- BTMEDYA supervisor home: three-path editorial control center -->
 </head>
 <body>
-<main><section class="card" aria-label="BTMEDYA tek çalışma alanı">
-<div>BTMEDYA YÖNETİM MERKEZİ / HABER ODASI</div>
-<h1>Tek çalışma alanına geçiliyor.</h1>
-<p>Haber, sosyal medya ve tanıtım akışları artık tek arayüzde, üç ana yol üzerinden yönetiliyor.</p>
-<p><a href="/admin/agency-os/">Haber Odası'nı aç ↗</a></p>
-<p><a href="/admin/site-os/">Site OS sağlık ve yayın kontrolünü aç ↗</a></p>
-</section></main>
+<main>
+<h1>Yönetim Merkezi</h1>
+<a href="/admin/giris/">Giriş yap<small>Önce oturum açın</small></a>
+
+<h2>1 · İÇERİK YÜKLE</h2>
+<nav>
+<a href="/admin/app.html">Fotoğraf ve video<small>Arşiv, haber, portföy, AI LAB, sosyal</small></a>
+<a href="/admin/ai-reklam/">AI reklam videosu<small>Reklam videoları sayfasına yükler</small></a>
+</nav>
+
+<h2>2 · HABER</h2>
+<nav>
+<a href="/admin/agency-os/">Haber Odası<small>Ana çalışma alanı</small></a>
+<a href="/admin/haber-havuzu/">Haber havuzu</a>
+<a href="/admin/taslaklar/">Taslaklar</a>
+<a href="/admin/yayin/">Yayın</a>
+<a href="/admin/kategori/">Kategoriler</a>
+<a href="/admin/kaynak-masasi/">Kaynak masası</a>
+</nav>
+
+<h2>3 · SOSYAL MEDYA VE MÜŞTERİ</h2>
+<nav>
+<a href="/admin/social-os/">Sosyal medya</a>
+<a href="/admin/connect/">Hesap bağlantıları</a>
+<a href="/admin/musteri-merkezi/">Müşteri merkezi</a>
+<a href="/admin/sales/">Satış</a>
+<a href="/admin/mesajlar/">Gelen mesajlar</a>
+</nav>
+
+<h2>4 · SİSTEM</h2>
+<nav>
+<a href="/admin/site-os/">Site sağlığı</a>
+<a href="/admin/operasyon-raporu/">Operasyon raporu</a>
+<a href="/admin/autopilot/">Otomatik pilot</a>
+<a href="/admin/yapay-zeka/">Yapay zekâ</a>
+</nav>
+
+<h2>BULUTTAN DOSYA EKLEME</h2>
+<p>Yükleme ekranında dosya seçerken telefonunuzun seçicisinden Drive, Dropbox veya Google Fotoğraflar’ı açın (uygulaması kurulu olmalı). Görünmüyorsa dosyayı önce telefona indirin.</p>
+<nav>
+<a href="https://drive.google.com/" target="_blank" rel="noopener">Google Drive ↗</a>
+<a href="https://www.dropbox.com/home" target="_blank" rel="noopener">Dropbox ↗</a>
+<a href="https://photos.google.com/" target="_blank" rel="noopener">Google Fotoğraflar ↗</a>
+</nav>
+</main>
 <script>
 (()=>{
+  // Giriş sonrası dönüş adresi verilmişse eski davranış korunur.
   const sonra=new URLSearchParams(location.search).get('sonra');
-  if(!(sonra&&/^\/admin\/(?!giris\/)[a-z0-9\-\/.?=&%]*$/i.test(sonra))){
-    location.replace('/admin/agency-os/');
-    return;
+  if(sonra&&/^\/admin\/(?!giris\/)[a-z0-9\-\/.?=&%]*$/i.test(sonra)){
+    location.replace('/admin/giris/?sonra='+encodeURIComponent(sonra));
   }
-  location.replace('/admin/giris/?sonra='+encodeURIComponent(sonra));
 })();
 </script>
 </body>
