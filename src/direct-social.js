@@ -235,6 +235,42 @@ async function startMeta(request,env,url){
   return Response.redirect("https://www.facebook.com/"+graphVersion(env)+"/dialog/oauth?"+q.toString(),302);
 }
 
+/* Agency Meta OAuth is deliberately scoped by page/IG identity.
+   /me/accounts can return every Page the signed-in user manages; do not copy
+   unrelated brands into the selected BTMEDYA workspace. */
+const AGENCY_META_WORKSPACE_TARGETS=Object.freeze({
+  btmedya:Object.freeze({
+    facebook:Object.freeze(["575215109000565"]),
+    instagram:Object.freeze([])
+  }),
+  "btmedya-haber":Object.freeze({
+    facebook:Object.freeze(["1485951311258323"]),
+    instagram:Object.freeze(["17841472055154668"])
+  })
+});
+
+export function metaPageTargetsForWorkspace(pages,workspaceType,workspaceId){
+  const list=Array.isArray(pages)?pages:[];
+  if(workspaceType!=="agency"){
+    return list.map(page=>({
+      page,
+      allowFacebook:true,
+      allowInstagram:Boolean(page?.instagram_business_account?.id)
+    }));
+  }
+  const policy=AGENCY_META_WORKSPACE_TARGETS[String(workspaceId||"").trim()];
+  if(!policy)return [];
+  return list.map(page=>{
+    const pageId=String(page?.id||"");
+    const instagramId=String(page?.instagram_business_account?.id||"");
+    return {
+      page,
+      allowFacebook:policy.facebook.includes(pageId),
+      allowInstagram:policy.instagram.includes(instagramId)
+    };
+  }).filter(target=>target.allowFacebook||target.allowInstagram);
+}
+
 async function upsertConnection(env,row){
   const now=new Date().toISOString();
   const cipher=await encryptSecret(env,row.accessToken);
@@ -272,19 +308,24 @@ async function metaCallback(request,env,url){
     const pages=await graph(env,"/me/accounts?fields=id,name,access_token,tasks,instagram_business_account&access_token="+encodeURIComponent(userToken));
     const data=Array.isArray(pages.data)?pages.data:[];
     if(!data.length)throw new Error("Bu Meta hesabında erişilebilir Facebook Page bulunamadı.");
+    const targets=metaPageTargetsForWorkspace(data,meta.workspace_type,meta.workspace_id);
+    if(!targets.length)throw new Error("Seçilen çalışma alanı için izinli Facebook/Instagram hesabı bulunamadı. Doğru Meta hesabıyla giriş yapın.");
     const added=[];
-    for(const page of data){
+    for(const target of targets){
+      const page=target.page;
       const pageToken=String(page.access_token||userToken);
       const pageId=String(page.id||"");if(!pageId)continue;
-      await upsertConnection(env,{
-        workspace_type:meta.workspace_type,workspace_id:meta.workspace_id,provider:"facebook",
-        external_id:pageId,account_name:String(page.name||pageId),
-        handle:String(page.name||pageId),profile_url:"https://www.facebook.com/"+pageId,
-        page_id:pageId,ig_user_id:"",accessToken:pageToken,scopes:META_SCOPES
-      });
-      added.push({provider:"facebook",name:page.name||pageId,id:pageId});
+      if(target.allowFacebook){
+        await upsertConnection(env,{
+          workspace_type:meta.workspace_type,workspace_id:meta.workspace_id,provider:"facebook",
+          external_id:pageId,account_name:String(page.name||pageId),
+          handle:String(page.name||pageId),profile_url:"https://www.facebook.com/"+pageId,
+          page_id:pageId,ig_user_id:"",accessToken:pageToken,scopes:META_SCOPES
+        });
+        added.push({provider:"facebook",name:page.name||pageId,id:pageId});
+      }
       const ig=page.instagram_business_account?.id;
-      if(ig){
+      if(target.allowInstagram && ig){
         let igName=ig;
         try{const info=await graph(env,"/"+encodeURIComponent(String(ig))+"?fields=id,username,name&access_token="+encodeURIComponent(pageToken));igName=info.username||info.name||ig;}catch{}
         await upsertConnection(env,{
@@ -296,6 +337,7 @@ async function metaCallback(request,env,url){
         added.push({provider:"instagram",name:igName,id:String(ig)});
       }
     }
+    if(!added.length)throw new Error("Meta bağlantısında bu çalışma alanına eklenebilecek hesap bulunamadı.");
     return html(`<main style="font:16px system-ui;max-width:720px;margin:60px auto;padding:24px"><h1>BTMEDYA Social OS</h1><h2>Meta bağlantısı tamamlandı</h2><p>${added.length} hesap çalışma alanına eklendi.</p><pre>${JSON.stringify(added,null,2).replace(/</g,"&lt;")}</pre><p><a href="${clean(meta.return_to||"/admin/social-os/",300)}">Panele dön</a></p></main>`);
   }catch(e){
     return html(`<main style="font:16px system-ui;max-width:720px;margin:60px auto;padding:24px"><h1>BTMEDYA Social OS</h1><h2>Meta bağlantısı başarısız</h2><p>${clean(e?.message||e,1000).replace(/</g,"&lt;")}</p><p><a href="${clean(meta.return_to||"/admin/social-os/",300)}">Panele dön</a></p></main>`,400);
