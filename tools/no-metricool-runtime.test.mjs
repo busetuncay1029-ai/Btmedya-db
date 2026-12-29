@@ -29,6 +29,7 @@ assert.equal(socialSnapshot.source,"BTMEDYA Direct Social","public feed must use
 assert.equal(socialSnapshot.items.length,0,"unverified legacy posts must not be shown as current");
 assert.doesNotMatch(JSON.stringify(socialSnapshot),/METRICOOL|Metricool/i,"public social snapshot must not expose retired provider metadata");
 assert.doesNotMatch(homeJs,/data\.source\|\|[\x27\"]Metricool/i,"public feed must not default its source label to Metricool");
+assert.match(adminYayinHtml,/href="\/admin\/social-os\/">Hesap bağlantısı ve doğrudan yayın yönetimi/,"legacy publishing workspace must route users to the native social console");
 assert.doesNotMatch(workerFallback,/Metricool|METRICOOL/i,"fallback social profiles must not claim Metricool verification");
 for (const [name,content] of [["admin operations",adminOps],["agency social",agencySocial],["admin publishing",adminYayin],["admin publishing HTML",adminYayinHtml],["social OS",socialOs]]) assert.doesNotMatch(content,/Metricool|METRICOOL/i, name+" must use Direct Social rather than the retired provider");
 console.log("BTMEDYA_NO_METRICOOL_RUNTIME_TESTS_OK");
