@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>AI Reklam Video Yükle | BTMEDYA</title>
+<style>
+body{margin:0;background:#050607;color:#f4f7f8;font:16px/1.5 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:20px}
+a{color:#d9ff3f}
+label{display:block;margin-top:14px}
+input,select,button{box-sizing:border-box;width:100%;min-height:46px;margin-top:4px;font:inherit}
+input[type=checkbox]{width:auto;min-height:0;margin-right:8px}
+button{margin-top:18px;background:#d9ff3f;color:#050505;border:0;font-weight:800}
+</style>
+</head>
+<body>
+<main>
+<h1>AI Reklam Video Yükle</h1>
+<p><a href="/sosyal-medya/ai-reklam-videolari/">Sayfayı gör ↗</a> · <a href="/admin/giris/?sonra=/admin/ai-reklam/">Giriş yap</a></p>
+<label>Video (MP4)<input id="dosya" type="file" accept="video/*"></label>
+<label>Başlık<input id="baslik" type="text"></label>
+<label>Etiket<select id="tur"><option value="ai">AI ÜRETİMİ</option><option value="gercek">GERÇEK ÇEKİM</option></select></label>
+<label><input id="yayinda" type="checkbox" checked>Hemen yayınla</label>
+<button id="yukle">Yükle</button>
+<p id="durum" role="status"></p>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  async function istek(url, secenek) {
+    const r = await fetch(url, { credentials: 'same-origin', ...secenek });
+    if (r.status === 401 || r.status === 403) throw new Error('Önce “Giriş yap” bağlantısından oturum açın.');
+    if (!r.ok) throw new Error('İstek başarısız (' + r.status + ')');
+    return r.json();
+  }
+  const json = govde => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(govde) });
+  $('yukle').onclick = async () => {
+    const f = $('dosya').files[0];
+    if (!f) { $('durum').textContent = 'Önce bir video seçin.'; return; }
+    $('yukle').disabled = true;
+    try {
+      $('durum').textContent = 'Hazırlanıyor…';
+      const gercek = $('tur').value === 'gercek';
+      // Yuva boş kalır: AI işleri ana sayfanın gerçek çekim vitrinine düşmemeli.
+      const kayit = await istek('/api/media', json({
+        original_name: f.name, mime: f.type || 'video/mp4', size: f.size,
+        category: 'ai-reklam', title: $('baslik').value.trim(),
+        tags: [gercek ? 'gercek' : 'ai-uretimi'], ai_generated: gercek ? 0 : 1,
+        published: $('yayinda').checked ? 1 : 0, slot: ''
+      }));
+      const adres = '/api/upload/' + encodeURIComponent(kayit.key);
+      const oturum = '?uploadId=' + encodeURIComponent(kayit.uploadId);
+      const boy = 10 * 1024 * 1024;
+      const parcalar = [];
+      for (let bas = 0, n = 1; bas < f.size; bas += boy, n++) {
+        parcalar.push(await istek(adres + '/part' + oturum + '&partNumber=' + n, { method: 'PUT', body: f.slice(bas, bas + boy) }));
+        $('durum').textContent = '%' + Math.min(100, Math.round((bas + boy) / f.size * 100)) + ' yüklendi';
+      }
+      await istek(adres + '/complete' + oturum, json({ parts: parcalar }));
+      $('durum').textContent = '✓ Video yüklendi.';
+      $('dosya').value = '';
+      $('baslik').value = '';
+    } catch (hata) {
+      $('durum').textContent = 'Hata: ' + hata.message;
+    }
+    $('yukle').disabled = false;
+  };
+})();
+</script>
+</body>
+</html>
